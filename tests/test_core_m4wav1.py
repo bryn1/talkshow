@@ -13,11 +13,11 @@ re-authored: the same `_inl_defer` set gains the emission face; the
 splice law (W-P/W-R) is UNMOVED.
 
 RED-FIRST (own hands at base 352955d, BLCC_REPO=the base worktree,
-logs/battery-red-base.log): rows w01/w02/w09/w10/w12 are the NAMED RED
-legs at base bytes — base EMITS every dead copy (the W-Q law this wave
-supersedes in-place). The posture-preservation rows (w03/w04/w05/w07/
-w08/w11) were green at base and MUST stay green: they are the
-live-intact controls — suppression must never eat a live symbol.
+logs/battery-red-base*.log): rows w01/w02/w09/w10/w12/w14 are the NAMED
+RED legs at base bytes — base EMITS every dead copy (the W-Q law this
+wave supersedes in-place). The posture-preservation rows (w03/w04/w05/
+w06/w13/w07/w08/w11) were green at base and MUST stay green: they are
+the live-intact controls — suppression must never eat a live symbol.
 
 The `used` legs (w06/w07/w08) are the OVER-REDUCTION plant's shape:
 gcc -Os KEEPS a `used`-marked copy (own-hands nm probe; corpus carries
@@ -110,6 +110,14 @@ int answer(void){ return 4; }""",
 static inline unsigned long rd12(void){ return ext_data; }
 int answer(void){ return 4; }""",
         ("NOU", ["ext_data"])),
+    "w14_shadowed_name_gone": (  # the amd_bus FAMILY (ship harvest-1's
+        # 32 survivors): a PARAMETER of another body shares the helper's
+        # name — the local mention is NOT an address-taken reference to
+        # the global copy. Kept-live by a shadow = copies gcc DCEs.
+        """static inline int sh14(void){ return 14; }
+int use14(unsigned int sh14){ return sh14 + 1; }
+int answer(void){ return use14(3); }""",
+        ("GONE", ["sh14"])),
     # --- live-intact controls (green at base, green at ship) ----------
     "w03_addr_taken_kept": (
         """static inline int t3(int a){ return a; }
