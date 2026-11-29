@@ -233,6 +233,50 @@ int answer(void)
 }''',
 }
 
+# EXCL_ROWS (M4b WAVE 2, MC 12404.2.173 / card 12923 — W-AS gate F-GATE-1):
+# the two define-gate EXCLUSIONs that rode BARE at the W-AS close — probes
+# moved there, the shipped instruments never flipped, so a probe is NOT the
+# witness: these LAW rows ARE. Each is pinned `gcc rc0 exit=N vs blcc WALL`
+# (measured own hands at a8d2f38, .tmp/m4-waw-build/logs/r234-base.txt): the
+# boundary can only move BY NAME — deleting `not at_file` flips r23 (the
+# file-scope self-decl answers 44 instead of WALLing), deleting the
+# ArrayType exclusion flips r24 (48), and each plant flips EXACTLY its own
+# row (file-scope stays walled under the array smuggle, block-scope array
+# stays walled under the file-scope one). The WALL sentence is asserted
+# too: a plant that CRASHES answers neither wall nor value (F-GATE-2 — an
+# ICE is not a law-witness, see the LEDGER plant-hygiene row).
+EXCL_ROWS = {
+    "r23_filescope_selfdecl": (LAYOUT + '''struct sd fp_sd = { { 1 },
+    (int)__builtin_offsetof(typeof(fp_sd), data) + 40 };
+int answer(void) { return fp_sd.data; }''', 44),
+    "r24_arraydecl_selfdecl": (LAYOUT + '''struct pairT { int a; long b; };
+int answer(void)
+{
+    struct pairT ap[2] = { { (int)__builtin_offsetof(typeof(ap[0]), b) + 40,
+                             1 }, { 3, 4 } };
+    return ap[0].a;
+}''', 48),
+}
+
+
+def _excl_wall(name, src, gexit):
+    grc, g = _side(name, src, "gcc")
+    assert grc == 0 and g == gexit, (
+        name + ": gcc moved off the exit measured own hands at a8d2f38 (now "
+        "rc=" + str(grc) + " " + repr(g) + ") — re-measure before believing "
+        "this row")
+    brc, b = _side(name, src, "blcc")
+    assert brc != 0 and "internal compiler error" not in str(b), (
+        name + ": rc=" + str(brc) + " — the EXCLUSION is gone: the define-"
+        "gate now answers this boundary shape where the shipped posture "
+        "WALLs (a crash rc2 is equally NOT the law):\n" + str(b)[:300])
+    assert "is a member path into a non struct/union type (§2.13)" in str(b), (
+        name + ": blcc refused, but not with the pinned §2.13 wall sentence "
+        "— the row no longer witnesses the exclusion it names:\n"
+        + str(b)[:300])
+    return brc, b
+
+
 STREAMS = os.environ.get("BLCC_STREAMS") or os.path.join(
     REPO, "..", ".tmp", "m4-plan", "streams")
 # The TEN free-ride streams (sims WALK-NEXT MAP, SET-EQUAL to the kill-sim
@@ -441,3 +485,20 @@ def test_was_one_home_the_define_home_extends_not_duplicates():
     assert src.count('self.define(name, ("var", ty), pos)') == 2, (
         "ONE early define + the shipped define home = TWO; a third is a "
         "duplicated scope home")
+
+
+def test_was_exclusion_r23_filescope_stays_walled():
+    # F-GATE-1 teeth leg: the FILE-SCOPE exclusion. Plants g_filescope (the
+    # `not at_file` term deleted, tree copy never the repo) MUST see this
+    # leg RED — blcc answers exit 44 where the shipped bytes WALL — and no
+    # other leg of this battery moves (the array row keeps its wall).
+    src, gexit = EXCL_ROWS["r23_filescope_selfdecl"]
+    _excl_wall("r23", src, gexit)
+
+
+def test_was_exclusion_r24_arraydecl_stays_walled():
+    # F-GATE-1 teeth leg: the ARRAY-DECLARATOR exclusion. Plant g_arraydecl
+    # (the `not isinstance(ty, ast.ArrayType)` term deleted) MUST see this
+    # leg RED (blcc answers exit 48), the file-scope row stays walled.
+    src, gexit = EXCL_ROWS["r24_arraydecl_selfdecl"]
+    _excl_wall("r24", src, gexit)
