@@ -100,16 +100,19 @@ def test_wai_mixed_defer_and_splice_post_rename():
     assert _pair("mixed_rename", src) == 11
 
 
-def test_wai_deferred_copy_keeps_symbol_zero_calls():
-    # THE materialization shape (sims §2.4, P5): the zero-site copy is
-    # NOT discarded (W-Q law UNMOVED — this is not the -485 discard door):
-    # blcc's object carries the standalone symbol EXACTLY ONCE with ZERO
-    # call refs into it (the body exists, nobody reaches it); gcc's object
-    # has NO symbol at all — the NAMED divergence the design records
-    # (placeholder imm-0 vs gcc's copy-ABSENT form, sims §7 residual 1).
-    # An instrument that swapped the copy-discard law in beside the door
-    # flips the FIRST assert RED; a door that materialized call refs flips
-    # the second.
+def test_wai_dead_copy_suppressed_zero_calls():
+    # SUPERSEDED-IN-PLACE (was `test_wai_deferred_copy_keeps_symbol_
+    # zero_calls`, the M4 W-AI sims §2.4/P5 materialization pin): at
+    # W-AI/W-Q bytes the zero-site copy was NOT discarded — blcc's
+    # object carried the symbol EXACTLY ONCE with zero call refs, the
+    # NAMED divergence from gcc's copy-ABSENT form (sims §7 residual 1,
+    # the 22,163-item K1a mass behind it). M4b K1a (MC 12912) SHIPS
+    # gcc's form: the wall-bearing body is never COMPILED at all, the
+    # symbol is ABSENT (nm count 0, objdump token count 0) and the TU
+    # still LANDS rc0. Teeth inverted from the keeps-pin (it went RED
+    # when the copy VANISHED; this goes RED when it COMES BACK), never
+    # dropped; the gcc leg (copy-ABSENT is gcc's measured form) is
+    # UNMOVED.
     src = PRE + "char capb[64] = { 128 };\n" \
         + GOTO_BODY.replace("NAME", "_dcopy", 1) \
         + "int answer(void) { return 10 + 0; }\n"
@@ -122,20 +125,18 @@ def test_wai_deferred_copy_keeps_symbol_zero_calls():
                         capture_output=True, text=True,
                         env=dict(os.environ, PYTHONPATH=REPO), cwd=REPO)
     assert rb.returncode == 0, (
-        "shape TU refused — the door died:\n"
-        + (rb.stdout + rb.stderr)[:300])
+        "shape TU refused — the never-compiled law died (the body must "
+        "never reach the emitter):\n" + (rb.stdout + rb.stderr)[:300])
     nm = subprocess.run(["nm", "--defined-only", o],
                         capture_output=True, text=True).stdout
-    assert nm.count("_dcopy") == 1, (
-        "the deferred copy's symbol count moved off 1 (got %d) — the "
-        "door must NOT discard the standalone copy (W-Q law):\n%s"
-        % (nm.count("_dcopy"), nm))
+    assert nm.count("_dcopy") == 0, (
+        "the dead zero-site copy's symbol count is %d — K1a suppression "
+        "died (W-Q posture back):\n%s" % (nm.count("_dcopy"), nm))
     dis = subprocess.run(["objdump", "-dr", o],
                          capture_output=True, text=True).stdout
-    assert dis.count("<_dcopy>") == 1, (
-        "objdump shows call refs INTO the deferred copy (token count %d, "
-        "expected 1 = its own header) — the body must materialize with "
-        "ZERO callers (sims §2.4 shape)" % dis.count("<_dcopy>"))
+    assert dis.count("<_dcopy>") == 0, (
+        "objdump still shows the dead body (token count %d) — the copy "
+        "must be ABSENT, not merely unreferenced" % dis.count("<_dcopy>"))
     gexe = os.path.join(TMP, "shape.gcc.o")
     rg = subprocess.run(["gcc", "-c"] + GCC_REC + [c, "-o", gexe],
                         capture_output=True, text=True)

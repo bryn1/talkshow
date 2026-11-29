@@ -43,6 +43,7 @@ gcc 11.4 gnu89 -Os REC oracle — rows BEYOND the W-Q gate's 10):
 """
 import os
 import re
+import json
 import subprocess
 import sys
 
@@ -194,43 +195,71 @@ def test_wr_stream_spot_off_the_class():
 
 # the streams still ON the 'i' class are ALL ZERO-SITE: the stream
 # contains the `_static_cpu_has` DEFINITION and no call (grep -c
-# "_static_cpu_has(" == 1, checked own hands on 4 of them). The
-# measured-truth law (W-Q repair, MC 12712: zero-site keeps the copy)
-# STILL stands; what moved is the POSTURE of the kept copy: M4 W-AI
-# (MC 12404.2.153 / card 12846) opens the deferral door — the copy
-# materializes (no expansion context ever decided its `'i'(param)`).
-# This leg RETARGETED BY NAME from `test_wr_zero_site_copy_keeps_loud`
-# (the W-R pin the door INTENTIONALLY flips; teeth inverted, never
-# dropped): it now pins the LAND + the 1x-materialize shape, and goes
-# RED if the door silently DROPS the copy or the wall returns.
+# "_static_cpu_has(" == 1, checked own hands on 4 of them). SUPERSEDED
+# PARAGRAPH (M4b K1a MC 12912): the W-Q "zero-site keeps the copy" law
+# these legs rode is REPLACED — at K1a a zero-site `static inline` with
+# no live reference is never COMPILED at all (live-closure discard,
+# inliner._inl_analyze), so the wall-bearing body cannot answer and
+# cannot wall: the streams LAND rc0 with NO copy. The W-AI deferral
+# door stays BUILT for the `used`-forced copies
+# (tests/test_core_m4wav1.py w06). What NEVER moves: the wall must not
+# return, and the copy must not silently come back at one.
 ZERO_SITE = ["arch_x86_kernel_cpu_rdrand.c.i", "arch_x86_kernel_cpu_tsx.c.i",
-             "lib_irq_regs.c.i", "lib_uuid.c.i", "lib_rbtree.c.i",
-             "lib_refcount.c.i"]
+             "lib_irq_regs.c.i", "lib_rbtree.c.i", "lib_refcount.c.i",
+             "lib_uuid.c.i"]
+BASE_NM = "/home/claudecode/Blaha/.tmp/m4-wav-build/out/nm-base.jsonl"
 
 
-def test_wr_zero_site_copy_lands_at_wai():
-    """ZERO-SITE law at the cpufeature class AT THE W-AI DOOR: a
-    definition with NO call site keeps its standalone copy (never
-    silently dropped — the W-Q law UNMOVED) and the copy's `"i"(param)`
-    closure now MATERIALIZES as the placeholder imm (sims §2.1 S5).
-    Six streams LAND (rc0), each object carries `t _static_cpu_has`
-    EXACTLY ONCE (sims §2.4 shape own hands) and the wall sentence is
-    GONE."""
+def _base_syms(name):
+    """GLOBAL defs of a stream AT BASE (352955d harvest, the sealed
+    instrument's own rows); None when the lab is not linked."""
+    if not os.path.isfile(BASE_NM):
+        return None
+    for ln in open(BASE_NM):
+        r = __import__("json").loads(ln)
+        if r[0] == name and r[1] == 0 and r[5]:
+            return sorted(r[5]["defs"])
+    return None
+
+
+def test_wr_zero_site_copy_suppressed_at_k1a():
+    """ZERO-SITE law at the cpufeature class AT THE K1a DOOR: a
+    definition with NO live reference emits NO copy (sims §3 K1a) — the
+    six streams LAND (rc0), the wall sentence is GONE, and each object
+    carries `t _static_cpu_has` EXACTLY ZERO times (own hands at ship:
+    rc0/t=0 all six). Teeth inverted from the W-R/W-AI era (copy must
+    materialize EXACTLY ONCE), NEVER dropped: the wall leg stays RED if
+    the body ever compiles un-deferred again; the count leg goes RED if
+    the discard dies (count 1) — and the GLOBAL defs of every stream
+    are spot-checked UNCHANGED (suppression must never eat a live
+    symbol; the nm diff at ship extends the spot to >=10 streams)."""
     if not os.path.isdir(PINNED):
         import pytest
         pytest.skip("pinned corpus not linked (builder posture)")
+    n = 0
     for name in ZERO_SITE:
-        o = "/dev/shm/wai1_l_%s.o" % name[:12]
+        o = "/dev/shm/m4wav_l_%s.o" % name[:12]
         r = blcc(["-c", _clean_stream(name), "-o", o])
         assert r.returncode == 0, "%s refused at the door: %s" % (
             name, r.stderr[:200])
         assert "constraint 'i' operand is not a compile-time" \
-            not in r.stderr, "%s back on the zero-site wall" % name
+            not in r.stderr, "%s wall back" % name
         nm = subprocess.run(["nm", "--defined-only", o],
                             capture_output=True, text=True).stdout
-        assert nm.count(" t _static_cpu_has") == 1, (
-            "%s: the zero-site copy must materialize EXACTLY ONCE "
-            "(W-Q law unmoved):\n%s" % (name, nm))
+        assert nm.count(" t _static_cpu_has") == 0, (
+            "%s: the dead zero-site copy is back — K1a suppression "
+            "died:\n%s" % (name, nm))
+        base = _base_syms(name)
+        if base is not None:
+            nmp = subprocess.run(["nm", "-P", "--defined-only", o],
+                                 capture_output=True, text=True).stdout
+            glob = sorted(x.split()[0] for x in nmp.splitlines()
+                          if len(x.split()) >= 2
+                          and x.split()[1] in "TDRBVW")
+            assert glob == base, "%s: GLOBAL defs moved off base — " \
+                "suppression ate or invented a live symbol" % name
+        n += 1
+    assert n >= 6, "spot count"
 
 
 # ------------------------------------------------------- own law legs --

@@ -24,15 +24,24 @@ through nested splices, own table w02).
 What it REPLACES: (1) at a covered site, the `_stage_call` staging +
 `call sym` text; (2) for a static-inline whose sites are ALL spliced
 AND that HAS sites, the standalone `_emit_func` copy. MEASURED-TRUTH
-REPAIR (W-Q MC 12712, gate MC 12708 F-1 — the earlier "zero-site =
-never emitted" wording was CONTRADICTED): a ZERO-call-site static
-inline KEEPS its copy in all three spellings (nm pin
-test_wp1_zero_site_keeps_copy) where gcc -Os keeps none — W-R's honest
-accepts 50→50 with the cpufeature first-wall 483→14 proves the law
-stream-by-stream (the 14 remnant are ALL zero-site; the SIM's 54 was
-the copy-DISCARD instrument deleting even those). Gate nm sizing:
-W-P removed 1120 dead copies (local-text 12453→11333; gcc: 14); the
-zero-site discard routes to the code-size family (AMENDMENT-18 F-8).
+REPAIR (W-Q MC 12712, gate MC 12708 F-1): a ZERO-call-site static
+inline KEEPS its copy in all three spellings — THAT was the measured
+truth AT W-Q bytes; it is SUPERSEDED at M4b K1a (MC 12912, design
+truth .tmp/evidence/m4-wau-sims.md §3 K1a + plants p01/p08 + plants
+p10-family NAMED to the plain-`static` spelling): a static inline with
+NO live reference anywhere (no call site in any LIVE body, never
+address-taken, never an alias target, never `used`-marked — the
+closure below) emits NO standalone copy, exactly gcc -Os. The W-Q era was the
+honest reading of ITS OWN corpus of evidence (nm pin
+test_wp1_zero_site_keeps_copy, the 11319 extra copies over 46 accepts
+it measured): the W-AT/W-AU link-fate ledger turned those copies into
+22,163 UNDEFINED-with-no-definer F4 items — 89.57% of the unresolved
+mass (K1a) — and the AMENDMENT-18 F-8 route ("the real zero-site
+discard rides the code-size family") is what SHIPS here. The defer
+discrimination itself is UNMOVED — the SAME set seam (`_inl_defer`)
+now carries the live-closure face of the same shape, and every
+spliced-site law (W-P/W-R/W-W rename law) is untouched: emission is
+suppressed only where NOTHING LIVE ever referenced the copy.
 
 Universe guards — a MISS keeps today's call+copy posture untouched
 (including today's LOUD walls; never a silent rewrite):
@@ -70,9 +79,12 @@ class InlinerMixin:
     def _inl_init(self):
         self._inl_map = {}          # callee name -> fd (sites to splice)
         self._inl_discard = set()   # names whose standalone copy is gone
-        self._inl_defer = set()     # M4 W-AI (MC 12404.2.153): zero-site
-                                    # in-universe static inlines — the
-                                    # expansion-time DEFER SET (S1)
+        self._inl_defer = set()     # M4 W-AI (MC 12404.2.153): the DEFER
+                                    # SET (S1) — at K1a (MC 12912) its law
+                                    # extends: static inlines with NO LIVE
+                                    # reference; every member EXCEPT a
+                                    # `used`-marked one (gcc forces its
+                                    # copy) is ALSO discarded (no emit)
         self._inl_imm_off = {}      # fd name -> slot-only param names
         self._inl_imm = {}          # ACTIVE imm map during a splice body
         self._inl_goto = {}         # fd name -> asm-goto body-label names
@@ -129,6 +141,60 @@ class InlinerMixin:
             gl = _inl_goto_names(fd.body)
             if gl:
                 self._inl_goto[n] = gl
+        # M4b K1a (MC 12912 / card 12912): THE EMISSION FACE OF THE DEFER
+        # LAW. A gnu89 `static inline` that NOTHING LIVE references emits
+        # no standalone copy (gcc -Os; sims 12905 p01/p08 BITES — p10's
+        # bare-attribute spelling carries NO `inline` keyword and is the
+        # plain-`static` K1b family under BOTH the parser (keyword-only
+        # inline_kind) and the class law (wau_cause has_inline), NAMED,
+        # not chased here — K1b owns it, LAST wave; K1a is 89.57% of the
+        # F4 mass). "LIVE" is the call-graph closure from
+        # the always-emitted roots — NOT the syntactic zero-site test: a
+        # call site inside an already-dead copy is itself dead (the
+        # chain-uncalled shape; gcc's DCE drops the whole chain), while
+        # a copy with one live caller, one address-taken use anywhere
+        # (bodies AND global initializers — the shipped `taken` walk),
+        # an alias target, or a `used` mark (gcc -Os forces the copy —
+        # own-hands nm probe; the corpus carries ZERO used static-inline
+        # definitions, this guard is the LAW + the OVER-REDUCTION plant's
+        # shape) stays TODAY'S posture untouched (the K1d wave
+        # owns the live-call-discard seam, NOT this one). Universe
+        # (spliceability), variadic-ness and every `_inl_universe` guard
+        # stay SPLICE law — emission never consulted them and does not
+        # start here: an unspliced dead copy dangles exactly as loudly
+        # as a spliced one, so the suppression is universe-independent.
+        sid = {n for n, fd in self.funcs.items()
+               if fd.is_static and fd.inline_kind == "static-inline"
+               and fd.body is not None
+               # `used` forces emission at gcc -Os (measured own hands,
+               # MC 12912) — a used-marked copy is LIVE BY DECLARATION,
+               # outside the closure (the parser CAPTURES the marker into
+               # fd.attrs; every other consumer name-filters it away):
+               and not any(k == "used" for k, _v in
+                           getattr(fd, "attrs", ()))}
+        edges = {n: _g_calls(fd.body) for n, fd in self.funcs.items()
+                 if fd.body is not None}
+        taken_all = set()
+        for fd in self.funcs.values():
+            if fd.body is not None:
+                taken_all |= _g_addr(fd.body)
+        for vd in self.globals.values():
+            if vd.init is not None:
+                taken_all |= _g_addr(vd.init)
+        live = set(self.funcs) - sid           # every other definition is
+        stack = list(live)                     # emitted, hence live
+        for n in (taken_all | alias_tgt) & sid:  # address-taken / alias-
+            if n not in live:                  # target copies are live
+                live.add(n)
+                stack.append(n)
+        while stack:
+            for c in edges.get(stack.pop(), ()):
+                if c not in live:
+                    live.add(c)
+                    stack.append(c)
+        dead = sid - live
+        self._inl_defer |= dead                # the same seam, extended
+        self._inl_discard |= dead              # compile() emit loop: skip
 
     def _inl_universe(self, fd):
         """Reason the fd CANNOT be spliced, or None. Records per-param
@@ -464,3 +530,52 @@ def _inl_goto_names(body):
         if isinstance(s, ast.AsmStmt) and (s.goto_ or s.labels):
             names.update(s.labels)
     return names
+
+
+def _g_descend(node):
+    """M4b K1a (MC 12912): the GENERIC dataclass-graph walk — every AST
+    node anywhere below `node`. The splice walkers above are the SHIPPED
+    splice law and deliberately NOT widened (widening them would open
+    new splice seams — WALK law, not this wave); they miss call sites
+    nested under shapes like `return ({ … switch … })` (measured own
+    hands on the l12 verbatim stream shape), which at base were HARM-
+    LESS (zero-sites merely meant the defer face compiled the copy).
+    EMISSION liveness must not inherit that blind spot: a copy the
+    EMITTER calls must stay emitted (link bites otherwise). So the
+    dead-set consults this exhaustive walk only."""
+    stack = [node]
+    while stack:
+        x = stack.pop()
+        if x is None or isinstance(x, str):
+            continue
+        if isinstance(x, (list, tuple)):
+            stack.extend(x)
+            continue
+        if dataclasses.is_dataclass(x):
+            yield x
+            for f in dataclasses.fields(x):
+                v = getattr(x, f.name, None)
+                if v is not None and not isinstance(v, (str, int, float,
+                                                        bool)):
+                    stack.append(v)
+
+
+def _g_calls(body):
+    """Every direct-call callee name anywhere in the tree."""
+    return {n.callee.name for n in _g_descend(body)
+            if isinstance(n, ast.Call) and isinstance(n.callee,
+                                                     ast.Ident)}
+
+
+def _g_addr(body):
+    """Names used as VALUES anywhere in the tree (address-decay face of
+    the closure seed: every Ident mention minus direct-callee names) —
+    the exhaustive counterpart of `_inl_addr_names` for the SAME blind
+    spot."""
+    names, callees = set(), set()
+    for n in _g_descend(body):
+        if isinstance(n, ast.Ident):
+            names.add(n.name)
+        elif isinstance(n, ast.Call) and isinstance(n.callee, ast.Ident):
+            callees.add(n.callee.name)
+    return names - callees

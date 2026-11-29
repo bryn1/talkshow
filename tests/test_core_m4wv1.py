@@ -119,25 +119,39 @@ def test_wv1_free_initmem_verbatim_compiles():
     # syscall_64, vdso_vma, vsyscall_64, amd_core, amd_ibs — 304 streams
     # byte-identically). RED at dc6d94a: "extern local array
     # '__init_begin' has no size…"; GREEN at COMMIT-E.
+    # M4b WAVE 1 SUPERSEDES the nm-shape half of this pin IN PLACE: the
+    # `bare U __init_begin` reference existed ONLY because the never-
+    # called dead copy was emitted (the W-Q keep-all law). The K1a
+    # closure law (inliner, card 12912) suppresses that copy exactly as
+    # gcc -Os DCE does — own-hands nm probe at ship: BOTH objects carry
+    # `T main` and NOTHING else, pair-parity. The COMMIT-E lever (the
+    # idiom COMPILES) rides untouched: rc0 both sides. Corpus side
+    # (sims 12405 §3): the __init_begin/__init_end U-pair across those
+    # 304 streams is K1a-family mass — this leg is the same reduction.
     c = _w("fiv", FREE_INITMEM)
-    g = subprocess.run(["gcc"] + REC + ["-c", c, "-o", "/dev/null"],
+    g = subprocess.run(["gcc"] + REC + ["-c", c, "-o", "/dev/shm/wv1_fiv_gcc.o"],
                        capture_output=True, text=True)
     assert g.returncode == 0, "gcc compiles the idiom: " + g.stderr
     b = blcc(["-c", c, "-o", "/dev/shm/wv1_fiv.o"])
     assert b.returncode == 0, "RED-first witness — the lever: " + b.stderr
-    # nm shape (law-D b6 twin): the bare `U __init_begin` / `U
-    # __init_end` — a reference, NOT storage, NOT a per-TU copy.
-    nm = subprocess.run(["nm", "/dev/shm/wv1_fiv.o"], capture_output=True,
-                        text=True)
-    kind = {}
-    for l in nm.stdout.splitlines():
-        p = l.split()
-        if len(p) == 3:
-            kind[p[2]] = p[1]          # addr TYPE name
-        elif len(p) == 2:
-            kind[p[1]] = p[0]          # U name (undefined: no address)
-    assert kind.get("__init_begin") == "U" and \
-        kind.get("__init_end") == "U", nm.stdout
+    # nm shape (K1a law twin): NO copy, NO dangling reference — SET-
+    # EQUAL to the gcc object (measured above, not asserted blind).
+    def _kinds(p):
+        kind = {}
+        for l in subprocess.run(["nm", p], capture_output=True,
+                                text=True).stdout.splitlines():
+            q = l.split()
+            if len(q) == 3:
+                kind[q[2]] = q[1]
+            elif len(q) == 2:
+                kind[q[1]] = q[0]
+        return kind
+    gk, bk = _kinds("/dev/shm/wv1_fiv_gcc.o"), _kinds("/dev/shm/wv1_fiv.o")
+    assert bk == gk and bk.get("main") == "T", \
+        "blcc=%s gcc=%s — pair-parity moved" % (bk, gk)
+    assert "__init_begin" not in bk, \
+        "the dead copy is BACK: K1a suppression died for the 304-stream " \
+        "idiom (U __init_begin is exactly the F4 mechanism)"
 
 
 # ---- own shapes, sims run-pair postures (>=4 required; 8 shipped) ------

@@ -541,8 +541,18 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             # sentinel and `_asm_opnd` materializes the placeholder imm.
             # Every OTHER emit runs with the flag cleared — the splice
             # imm-map and the global-init closure keep their contexts
-            # UNTOUCHED (S5), and the W-Q law (the zero-site copy KEEPS
-            # its symbol) is UNMOVED: this is not the copy-discard door.
+            # UNTOUCHED (S5). SUPERSEDED-IN-PLACE at M4b K1a (MC 12912):
+            # the W-Q "zero-site copy KEEPS its symbol" law this hunk
+            # rode is REPLACED by the live-closure suppression in
+            # inliner._inl_analyze — an ordinary defer-set member now
+            # reaches this loop never (it is in `_inl_discard` too), so
+            # the sentinel context answers only the `used`-forced zero-
+            # site copies (gcc -Os forces those; own-hands nm probe) and
+            # copies emitted by OTHER doors. The door stays BUILT: the
+            # 13 W-AI corpus streams stay rc0 because the wall-bearing
+            # body is now never compiled at all (m4wai1/m4wai2 legs
+            # RETARGETED BY VALUE to that truth; the LOUD faces survive
+            # at the `used`-forced spelling, tests/test_core_m4wav1).
             _ai_saved = getattr(self, "_inl_defer_fd", None)
             self._inl_defer_fd = (
                 {p.name for p in fd.params if getattr(p, "name", "")}

@@ -94,13 +94,17 @@ ROWS = {
 \treturn r;
 }
 """, "return 3;", ("PAIR",)),
-    # '+i' at a dead copy: the DEFERRED answer must keep the SAME S5/L4
-    # LOUD — the door never opens a readwrite face (r2_readwrite plant):
+    # '+i' at a dead copy: SUPERSEDED PARAGRAPH (M4b K1a MC 12912) — at
+    # W-AI bytes the deferred copy COMPILED and this face stayed LOUD
+    # (the door never opened a readwrite face; r2_readwrite plant). At
+    # K1a the zero-site dead copy is never COMPILED at all, so the pair
+    # lands at gcc's answer. The LOUD face for a COMPILED dead body is
+    # NOT dropped — it survives at the `used`-forced spelling, where
+    # gcc -Os still emits the copy (tests/test_core_m4wav1.py w06):
     "ai08_dead_plus_i_pinned": (PRE + """static __inline__ void dead8(unsigned bit)
 {\tasm volatile("" : "+i"(bit));
 }
-""", "return 9;", ("LOUD", 9, "operand is not a "
-                               "compile-time constant")),
+""", "return 9;", ("PAIR",)),
     # a LIVE global (never an inline) keeps its LOUD refusal:
     "ai11_live_global": (PRE + """int g(int bit)
 {\tint r = 0;
@@ -136,25 +140,26 @@ ROWS = {
 {\treturn _my_cpu_has(q + 2);
 }
 """, "return 60 + outer(5) * 7;", ("PAIR",)),
-    # LOCALS under 'i' inside a dead copy STAY LOUD (param-anchoring law;
-    # r3_paramblind — deferral by BODY instead of OPERAND would turn these
-    # two SILENT rc0):
+    # LOCALS under 'i' inside a dead copy: SUPERSEDED PARAGRAPH (M4b K1a
+    # MC 12912) — these were LOUD at W-AI bytes (the copy compiled,
+    # param-anchoring law kept the refusal); under K1a the dead copy is
+    # never compiled so the pair lands. The param-anchoring teeth are
+    # NOT dropped: the same shapes stay LOUD at the `used`-forced copy
+    # (m4wav1 w07/w08 — deferral-by-BODY would still turn those SILENT).
     "ai17_dead_local_operand": (PRE + """static __inline__ int deadl(void)
 {\tint x = 5;
 \tint r = 0;
 \tasm("movl %1, %0" : "=r"(r) : "i"(x));
 \treturn r;
 }
-""", "return 5;", ("LOUD", 5, "constraint 'i' operand is not a "
-                              "compile-time constant")),
+""", "return 5;", ("PAIR",)),
     "ai18_dead_param_copy_local_operand": (PRE + """static __inline__ int deadp(unsigned bit)
 {\tint x = bit + 1;
 \tint r = 0;
 \tasm("movl %1, %0" : "=r"(r) : "i"(x));
 \treturn r;
 }
-""", "return 5;", ("LOUD", 5, "constraint 'i' operand is not a "
-                              "compile-time constant")),
+""", "return 5;", ("PAIR",)),
     "ai19_g_operand_in_template": (PRE + """static __inline__ int deadt(unsigned bit)
 {\tint r = 0;
 \tasm("movl %1, %0" : "=r"(r) : "g"(bit));

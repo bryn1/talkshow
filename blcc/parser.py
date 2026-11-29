@@ -1451,6 +1451,17 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                     # (params/typedefs/decl heads) the drop is pair-clean;
                     # only the attr+`;\` doors (_attr_decl_law) consult it.
                     sink.append(("fallthrough", None))
+                if nm == "used" and sink is not None:
+                    # M4b K1a (MC 12912): CAPTURE the emission-forcing
+                    # `used` marker — gcc -Os KEEPS the copy of a `used`
+                    # function even at zero sites (measured own hands:
+                    # nm keeps the local text at -Os, both spellings),
+                    # so the live-closure suppression in
+                    # inliner._inl_analyze MUST see it. The fallthrough
+                    # idiom: every other sink owner filters by name and
+                    # DROPS it (vd/fd consumers are name-filtered); the
+                    # underscore-strip above lands `__used__` here too.
+                    sink.append(("used", None))
                 if self.s.accept_punct("("):
                     depth = 1
                     while depth:
@@ -2616,7 +2627,8 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                         reg = self.struct_tag_attrs = {}
                     reg[self._unqual(ty).tag] = tuple(
                         list(reg.get(self._unqual(ty).tag, ())) + [(_nm, _a)])
-            oattr = tuple(x for x in sink if x[0] in ("aligned", "section"))
+            oattr = tuple(x for x in sink
+                          if x[0] in ("aligned", "section", "used"))
             _secs = {v for _k, v in oattr if _k == "section"}
             if len(_secs) > 1:
                 # M4 W-I (MC 12650): probe r19 — TWO DIFFERENT sections

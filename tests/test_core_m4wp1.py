@@ -20,11 +20,14 @@ alias target) is spliced AT the site by the existing statement emitter:
 params copy-in left-to-right with the §2.2 conversion (row i01:
 `f(i++, i)` = 8 both sides); the standalone copy of a candidate that
 HAS call sites and is fully spliced is DISCARDED. MEASURED-TRUTH
-REPAIR (M4 W-Q MC 12712, gate MC 12708 F-1): a ZERO-call-site static
-inline is NOT discarded — `_inl_analyze` skips site-less candidates and
-the copy survives in all three spellings (nm pin
-test_wp1_zero_site_keeps_copy; rows i03/i05/i08 measured GCC's -Os
-posture only: no symbol survives in GCC's .s). A param
+REPAIR (M4 W-Q MC 12712, gate MC 12708 F-1) — SUPERSEDED AT M4b K1a
+(MC 12912): at W-Q bytes a ZERO-call-site static inline was NOT
+discarded and its copy survived in all three spellings (the measured
+truth OF THAT ERA; nm pin now
+test_wp1_zero_site_copy_suppressed_at_k1a; rows i03/i05/i08 measured
+GCC's -Os posture only: no symbol survives in GCC's .s — the parity
+this wave reaches). At K1a a static inline with NO live reference
+emits NO copy; the splice law above is UNMOVED. A param
 whose caller-arg folds to a constant answers the imm closure with the
 LITERAL (`.word 245`), guarded: body writes/addresses the param →
 slot-only → the S5/L4 refusal stands (named LOUD twin — row i15).
@@ -128,35 +131,44 @@ def test_wp1_nospec_witness():
 
 def test_wp1_discard_site_inside_uncalled_caller():
     """MEASURED BEHAVIOR (renamed M4 W-Q MC 12712 from the misleading
-    `test_wp1_discard_zero_site`, gate MC 12708 F-1): the discarded
-    callee `alternative_msr_write` HAS a call site — inside the
-    uncalled barrier — is fully spliced there, and its standalone copy
-    is gone (gcc keeps neither symbol: the parity row below). The
-    ZERO-site barrier itself is NOT discarded (pin:
-    test_wp1_zero_site_keeps_copy); the walk's init/main.o never
-    needed a zero-site discard — its uncalled barrier copy compiles
-    because the callee splices INSIDE that copy."""
+    `test_wp1_discard_zero_site`, gate MC 12708 F-1; RETARGETED BY VALUE
+    at M4b K1a MC 12912): the discarded callee `alternative_msr_write`
+    HAS a call site — inside the uncalled barrier — and the barrier
+    itself is zero-site. SUPERSEDED PARAGRAPH: at W-Q bytes the barrier
+    copy was KEPT (the W-Q zero-site law) and the callee spliced inside
+    it; at K1a the live-closure calls that site DEAD (a call site in an
+    already-dead copy is itself dead), so gcc's whole-chain DCE shape
+    ships: NEITHER symbol survives in blcc — matching the gcc parity row
+    this leg always carried. Teeth inverted, never dropped: if a chain
+    member comes back (closure blind) the symbol reappears RED here; if
+    the splicing law leaked the callee's copy back, the first assert
+    flips."""
     g, b, gex, bex, btxt = _pair(
         "zero", NOSPEC + "\nint main(void){ return 3; }\n", want=3)
     assert b == 0
     assert "alternative_msr_write" not in btxt
-    assert re.search(r"^indirect_branch_prediction_barrier:", btxt,
-                     re.M), \
-        "measured truth: the ZERO-site caller keeps its copy"
+    assert not re.search(r"^indirect_branch_prediction_barrier:", btxt,
+                         re.M), \
+        "K1a: the ZERO-site caller's dead copy must be suppressed"
     gtxt = open("/dev/shm/wp1_zero.g.s").read()
     assert "alternative_msr_write" not in gtxt     # parity row
+    assert not re.search(r"^indirect_branch_prediction_barrier:", gtxt,
+                         re.M), \
+        "gcc oracle moved — re-measure before believing the chain law"
 
 
-def test_wp1_zero_site_keeps_copy():
-    """MEASURED-TRUTH pin (M4 W-Q MC 12712, gate F-1 repair-forward):
-    a ZERO-call-site static inline keeps its standalone copy in ALL
-    THREE spellings — plain / `always_inline` / `gnu_inline` (nm at
-    tip: t f_plain/f_alw/f_gnu, .tmp/m4-wq/out/c0-claim-red.txt) where
-    gcc -Os keeps none. The 11319 extra copies the gate measured over
-    the 46 accepts are THIS class — code-size story, routed to the
-    F-8 family with the real zero-site discard (plan AMENDMENT-18);
-    W-Q ships NO discard behavior. If a future wave lands the real
-    discard, re-pin this leg to gcc parity HERE, not silently."""
+def test_wp1_zero_site_copy_suppressed_at_k1a():
+    """SUPERSEDED-IN-PLACE (was `test_wp1_zero_site_keeps_copy`, the M4
+    W-Q MC 12712 gate-F-1 MEASURED-TRUTH pin): a ZERO-call-site static
+    inline KEEPT its copy in all three spellings AT W-Q bytes (nm
+    t f_plain/f_alw/f_gnu; the 11319 extra copies over 46 accepts) where
+    gcc -Os kept none — the honest reading of ITS corpus. M4b K1a (MC
+    12912) lands the real discard the W-Q text promised ("If a future
+    wave lands the real discard, re-pin this leg to gcc parity HERE,
+    not silently"): blcc now emits NO copy in the three spellings,
+    exactly gcc parity (sims 12905 K1a = 89.57% of the F4 mass). The
+    gcc oracle legs are UNMOVED — both sides of the parity re-measured
+    every gate."""
     src = ("static inline int f_plain(int a){ return a + 1; }\n"
            "static inline __attribute__((__always_inline__)) int "
            "f_alw(int a)\n{ return a + 2; }\n"
@@ -167,11 +179,12 @@ def test_wp1_zero_site_keeps_copy():
     assert g == 0 and b == 0
     gtxt = open("/dev/shm/wp1_zskeep.g.s").read()
     for fn in ("f_plain", "f_alw", "f_gnu"):
-        assert re.search("^%s:" % fn, btxt, re.M), \
-            "zero-site copy vanished — real discard shipped? re-pin " \
-            "this law to gcc parity in the same commit"
+        assert not re.search("^%s:" % fn, btxt, re.M), \
+            "zero-site copy of %s is back — K1a suppression died or a " \
+            "live reference appeared (then THIS leg is the tripwire, " \
+            "re-derive before shipping)" % fn
         assert not re.search("^%s:" % fn, gtxt, re.M), \
-            "oracle moved at -Os — re-measure before touching the law"
+            "gcc oracle moved at -Os — re-measure before touching the law"
 
 
 def test_wp1_slot_param_load():
