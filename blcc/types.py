@@ -581,6 +581,29 @@ class TypeMap(CompatLawMixin):
             # SAME width (no second oracle).
             v = self._fold_const(n.args[0], at)
             return bswap_const(n.callee.name, v)
+        if isinstance(n, ast.Call) and getattr(n.callee, "name", "") \
+                == "__builtin_types_compatible_p" and len(n.args) == 2:
+            # M4b WAVE 2 (MC 12404.2.173 / card 12923): THE FOLD ENTRY NOW
+            # CONSULTS THE ANSWER THAT ALREADY EXISTS. The §2.12 identity
+            # law has ONE home (`_types_compatible`, CompatLawMixin) and
+            # TWO doors already answer through it — the emitted identity
+            # fold (`expr_codegen._ex_call`, `_imm(1 if …)`) and the parse
+            # kernel (`parse_fold.fold_truthy`, W-AU §K3's own citation
+            # 88-97). Three homes, one law, ONE entry that RAISED while
+            # both answered: every `if (!(…__builtin_types_compatible_p
+            # …))` compile-time assert (K3: 1,511 items, 197 streams) and
+            # the wrong_branch &&-chain (K4: 13) reached THIS door and got
+            # the raise. NO fourth home, NO second evaluator — the consult
+            # is the SAME oracle, NAME+ARITY gated like the codegen door
+            # (a wrong arity still falls through to the LOUD law), and the
+            # TYPE nodes ride exactly as the other two consults carry
+            # them. An unmaterializable TYPE folds NOT-compatible (0):
+            # the safe direction the parse kernel already takes — `!0` = 1
+            # keeps an error arm LIVE (p11's own measured posture: the
+            # verbatim container_of spelling is a GENUINE mismatch and
+            # BOTH sides emit), never a silent prune of what the runtime
+            # may need.
+            return 1 if self._types_compatible(n.args[0], n.args[1]) else 0
         if isinstance(n, ast.Unary) and n.op == "~":
             v = self._fold_const(n.operand, at)
             oty = self._fold_ty(n.operand, at)

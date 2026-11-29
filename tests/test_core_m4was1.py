@@ -387,18 +387,26 @@ def test_was_saturating_pair_pins_the_fold_VALUE():
 
 
 @pytest.mark.parametrize("name", sorted(LINKFACE_ROWS))
-def test_was_linkface_named_not_chased(name):
-    # PRE-EXISTING face (sims §8 + NM control 0-28 U symbols in ACCEPTED tip
-    # objects): the compile passes at tip AND ship; the LINK fails on the
-    # dangling __compiletime_assert the compat fold fails to fold FALSE. If
-    # the compat-fold card lands, retarget these pins BY NAME (own card),
-    # never silently.
-    brc, b = _side(name, LINKFACE_ROWS[name], "blcc")
-    assert brc == 99, (name + ": rc=" + str(brc) + " — the dangling-assert "
-                       "face moved; retire this pin BY NAME if the compat "
-                       "fold was fixed:\n" + str(b)[:300])
-    assert "undefined reference" in str(b), (
-        name + ": link failed but not with the dangling-assert sentence:\n"
+def test_was_linkface_folded_pair_links_clean(name):
+    # RETARGETED BY VALUE, M4b WAVE 2 (MC 12404.2.173 / card 12923) —
+    # BY NAME, exactly as the base leg demanded ("if the compat-fold card
+    # lands, retarget these pins BY NAME, never silently"). THE COMPAT
+    # FOLD LANDED: the fold ENTRY now consults the §2.12 identity law
+    # (blcc/types.py `_fold_const`), so the dangling __compiletime_assert
+    # these rows spelled is PROVABLY DEAD and the face the base leg pinned
+    # LINK-FAILED (rc99) is DISSOLVED. New pin: the link SUCCEEDS and the
+    # blcc answer EQUALS the gcc twin's exit (PAIR incl the link-time
+    # face). The copy-BACK redline: if the fold regresses, rc99 returns
+    # and this leg goes RED again.
+    src = LINKFACE_ROWS[name]
+    grc, g = _side(name, src, "gcc")
+    brc, b = _side(name, src, "blcc")
+    assert brc == grc and brc != 99, (
+        name + ": rc blcc=" + str(brc) + " gcc=" + str(grc) + " — the "
+        "dangling-assert face is BACK (rc99 = link-fail here); the "
+        "fold-entry consult regressed:\n" + str(b)[:300])
+    assert "undefined reference" not in str(b), (
+        name + ": link noise appeared where the fold prunes the name:\n"
         + str(b)[:300])
 
 
