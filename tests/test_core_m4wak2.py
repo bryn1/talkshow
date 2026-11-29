@@ -277,14 +277,26 @@ def test_wak_bcp_deferral_law(name):
 # its NEXT wall — and STAYS refused (the 32-bit universe has ZERO
 # single-wall streams; the next-walls are the sims' named next-wave map:
 # pt_regs-r9 x5 / Assembler rc3 x4 / choose-control x3 / 6 singletons).
+# SUPERSEDED HALF-ROW (M4b WAVE 3 COMMIT-0, MC 12404.2.176 / card 12931):
+# "and STAYS refused" stands for 15 rows; 3 of the 18 (syscall_32,
+# vdso-image-32, irq_32) are ACCEPTED streams since the W1 zero-site law
+# (card 12912 GAINED-6, sealed in the 630) — MEASURED base-vs-tip receipts:
+# the same 7 legs fail IDENTICALLY at base bytes (this wave's own re-run,
+# .tmp/m4-wax-build/logs/pins-base.log, echoing the W2 base re-run of
+# a8d2f38) and pass at the retargeted BY-VALUE rows. The teeth stay
+# INVERTED: an ACCEPTED row is a pin TOO — a regression back to any wall
+# flips it. The other 4 stale rows pin their MEASURED-2026-11-29 next wall.
 
 from test_core_m4w1 import STREAMS                       # noqa: E402
 from test_core_m4w25b import _clean_i                    # noqa: E402
 
+ACCEPTED = "ACCEPTED (rc0 + object)"   # posture sentinel (identity-compared)
+
 MOVED_18 = {
-    "arch_x86_entry_syscall_32.c.i": "no member 'r9' in struct 'pt_regs'",
-    "arch_x86_entry_vdso_vdso-image-32.c.i": "Assembler messages",
-    "arch_x86_entry_vdso_vdso32-setup.c.i": "no member 'r9' in struct 'pt_regs'",
+    "arch_x86_entry_syscall_32.c.i": ACCEPTED,  # W1 GAINED-6 (12912)
+    "arch_x86_entry_vdso_vdso-image-32.c.i": ACCEPTED,  # W1 GAINED-6
+    "arch_x86_entry_vdso_vdso32-setup.c.i":
+        "sema: 'vdso_image_32' undeclared",       # retargeted BY VALUE 12931
     # SUPERSEDED (M4 W-AM, MC 12404.2.159 / card 12885): the {F} door
     # ANSWERS vdso32's addressable-l-value face (it is the frontier family
     # third member); the stream's first wall MOVES to the NAMED next wall,
@@ -295,12 +307,15 @@ MOVED_18 = {
     "arch_x86_kernel_cpu_cyrix.c.i": "unbraced",
     "arch_x86_kernel_cpu_transmeta.c.i": "Assembler messages",
     "arch_x86_kernel_doublefault_32.c.i": "control is not a compile-time constant expression",
-    "arch_x86_kernel_dumpstack_32.c.i": "no member 'r9' in struct 'pt_regs'",
+    "arch_x86_kernel_dumpstack_32.c.i":
+        "sema: 'softirq_stack_ptr' undeclared",   # retargeted BY VALUE 12931
     "arch_x86_kernel_head32.c.i": "no declaration for callable 'PAGE_TABLE_SIZE",
-    "arch_x86_kernel_irq_32.c.i": "Assembler messages",
+    "arch_x86_kernel_irq_32.c.i": ACCEPTED,             # W1 GAINED-6
     "arch_x86_kernel_process_32.c.i": "get_user_gs",
-    "arch_x86_kernel_sys_ia32.c.i": "no member 'r9' in struct 'pt_regs'",
-    "arch_x86_kernel_tls.c.i": "no member 'r9' in struct 'pt_regs'",
+    "arch_x86_kernel_sys_ia32.c.i":
+        "no member 'r10' in struct 'pt_regs'",    # retargeted BY VALUE 12931
+    "arch_x86_kernel_tls.c.i":
+        "no member 'lm' in struct 'user_desc'",   # retargeted BY VALUE 12931
     "arch_x86_lib_usercopy_32.c.i": "Assembler messages",
     "arch_x86_mm_init_32.c.i": "control is not a compile-time constant expression",
     "arch_x86_mm_iomap_32.c.i": "no declaration for callable 'kmap_atomic_idx_push",
@@ -324,9 +339,16 @@ def test_wak_bcp_first_wall_moved_to_next_wall(stream, tmp_path):
     assert "control is constant only after" not in first, (
         "%s STILL wears the C0 bcp sentence — the deferral missed it: %s"
         % (stream, first[:200]))
+    exp = MOVED_18[stream]
+    if exp is ACCEPTED:
+        assert r.returncode == 0, (
+            "%s REFUSED again — the W1-GAINED accept (sealed 630) is gone: %s"
+            % (stream, first[:220]))
+        assert o.exists(), "%s rc0 but NO object" % stream
+        return
     assert r.returncode != 0, (
         "%s ACCEPTED — a next-wall class that vanished is OUT of this "
         "lever's law (pt_regs/assembler/choose-control = future waves)"
         % stream)
-    assert MOVED_18[stream] in first, (
+    assert exp in first, (
         "%s moved to an UNEXPECTED next wall: %s" % (stream, first[:220]))
