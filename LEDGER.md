@@ -834,3 +834,75 @@ AM8 lawful, named with diff-identity: git diff HEAD~1 --name-only = LEDGER.md
 only). CI c3fc242 run 46378061266 success (last-code-sha; run-query).
 porcelain 0 at tip; git config NEVER touched; author code (MC 12955) via
 git -c only.
+
+M4b-W5 COMMIT-1 INLINE-RETIRE (card 12957 / MC 12404.2.181, base ab50f9d):
+THE 66-ITEM RETIRE WAVE — the K1a live-closure EMISSION law EXTENDED IN
+PLACE (blcc/inliner.py `_inl_analyze`: same sid / `_inl_defer` /
+`_inl_discard` / `_inl_map` mechanism, NO second home — AM18-F-8/W1-K1a
+"last wave" named) from the static-inline spelling to EVERY static
+spelling (plain statics join sid; `used`-marked, extern-inline, alias and
+address/live-referenced copies keep — the AMENDMENT-44 gcc-parity
+posture: gcc -Os emits NONE of the dropped shapes, twin-verified per row);
++ the SIM-A asm-string over-keep root, REFINED AT OWN HANDS: a flat
+whole-template token scan BOOTSTRAPS liveness from mnemonics and `%reg`
+tokens (measured at this commit's drafting: it kept header helpers
+outw/inw/outl/inl/ds/fs/gs alive through their OWN templates and EMITTED
+them in 588/630 streams — the K1b mass this wave RETIRES, INVERTED; a20
+bytes +336); the shipped face = gas-bindable operands only (`call/jmp/
+jcc/lea sym` incl. `*`-form) in LIVE bodies' templates + the full token
+set of file-scope TopAsm strings, riding a FIXED POINT over the live set
+(a dead copy's own template can never self-seed; TopAsm emits
+unconditionally, its strings are always roots); + THE K1d CALL-SITE LAW:
+the value seam (expr_codegen `_ex_call`) SPLICES void `_inl_map` members
+too — the W-R void-fallthrough emitted `call` against copies THE SAME
+PASS DISCARDS (mm/memory.c + mm/pgtable-generic.c `? native_pgd_clear(pgd)
+: 0`, lib/kobject.c `? kernfs_enable_ns(...) : 0`): RETIRE-OR-SPLICE, the
+inliner owns BOTH sides (m4-way-sims.md §4 correction 1 verbatim: "the
+ONLY way to take gcc's posture is retiring the CALL SITES alongside the
+copies"). RED-FIRST BATTERY tests/test_core_m4wba1.py 17 rows (9 NAMED
+RED at base b01-05/b12-15 logs/battery-red-base.log; 8 controls
+green-at-base: used/addr-taken/live-chain/asm-ref/alias/TopAsm/struct-
+param-regression/K1a-carryover), 17/17 GREEN at tip. STALE PINS MOVED BY
+THIS LAW, RETARGETED IN THIS COMMIT PER THEIR OWN PRINTED INSTRUCTIONS
+(W1 precedent): test_core_m4w0.py KSTYLE `bump` existence → retired-copy
+assert (BY VALUE); FOUR tests/test_core_m4waq1.py armcall-landing rows
+(t13_pgtable_verbatim/t22_gnuinline_bothvoid_AT_TIP/t25_plaininline_inarm_
+AT_TIP/i2_outside_ref) → retired BY NAME — the pin's own text said "if
+the landing family was FIXED, retire this pin BY NAME, never silently" —
+into W5_FIXED_LANDING_ROWS + test_w5_armcall_landing_fixed (the family
+now links CLEAN rc0: the arm splices, the copy retires WITH its sites).
+17-DELTA ADJUDICATION (PRE-WAVE, NAMED): SIMS-WORDING-DRIFT, NOT name-
+list drift — a 427-name green receipt list NEVER EXISTED: the shipped+
+gated receipt instrument (tests/test_core_m4waz1.py, W4) answers the
+universe "K7-RECEIPT items=410 expect=410"; the W4 ship row states
+"live-F4 = 578 − receipted 410 = 168 EXACT"; the sims' OWN §1.3 lawlet
+ran "K7 410 RESIDUAL=168 expect=168 GREEN"; their §4 "RECEIPTED (K6: 17)"
+was a PREDICTION-sheet word (own probes way_lcase/wau legs, not the
+shipped four-leg receipt). The 17 K6 items (12 names: __init_end,
+__invalid_size_argument_for_IOC, __retpoline_sites(+_end), __return_sites
+(+_end), _debug_pagealloc_enabled(_early), _head, _pgtable, video_cards
+(+_end)) STAY LIVE — no receipt, no drop (owner/next-wave territory;
+NAMED, not claimed). CENSUS LEDGER (harvest c1b on THIS commit's bytes,
+706 .i / rc0=630 accepted SET-EQUAL lost=[] gained=[]): c-F4 578→566,
+live-F4 168→156 (=566−410 EXACT); streams moved=20, 610 byte-FROZEN;
+DROP-SET via direct-nm pairs (wba_drops.py — the harvest jsonl defs list
+carries GLOBALS only; local `t` copies measured own hands are invisible
+there, first instrument run's lost=0 was THAT artifact): lost=20 gained=0
+stops=0. FAMILY 66 (K1a14+K1b47+K1c1+K1d4 @base) = 9 CLEARED with
+proof-listed objdump call-edge receipts (wba_drops.py rows: stream, item,
+edges@base, per-edge caller fates) — K1a ×4 (pm_wakeup_dev_event @atkbd/
+pci/8250_port + ratelimit_state_init @printk), K1b ×1 (bitmap_next_set_
+region @percpu), K1d ×4 (native_pgd_clear ×3 @pgtable/memory/
+pgtable-generic + kernfs_enable_ns @kobject) — + 57 SURVIVORS NAMED with
+per-item live faces (wba_surv.py: holder ENGINE face per item — 54
+CALLED-BY-LIVE text-truth, 2 ADDRESS-TAKEN riding blcc's SECTION-symbol
+data relocs (`.data+off`: nm/objdump cannot name these refs — the engine
+AST closure is the authority); the sims' zero_site face is RELOC-ONLY —
+internal calls leave no reloc — their "42 drop" census counted sites the
+object-text instrument could not see). BLAST SCOPE: 20 streams moved
+(every one a class stream or a splice-site stream — out-of-class
+byte-FROZEN 610); controls MEASURED: DETERMINISM + SENSITIVITY at final
+sha (close row), plant matrix incl. NEW ROOT-LAW-INFLATION +
+LABEL-STILL-UNDEF (close row). accepts 630 FROZEN (lost=[] gained=[]);
+walk/tier/DC-v4/bundle at FINAL sha — next rows. porcelain 0; git config
+NEVER touched; author code (MC 12957) via git -c only.

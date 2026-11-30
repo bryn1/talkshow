@@ -79,7 +79,13 @@ def test_a_c_mode_no_main_kernel_style_produces_object(tmp_path):
     undef = [ln for ln in nm.stdout.splitlines() if re.search(r"\bU\b", ln)]
     assert undef == [], "unexpected undefined symbols: %r" % undef
     defined = nm.stdout
-    assert "get" in defined and "bump" in defined
+    assert "get" in defined
+    # M4b W5 RETARGET BY VALUE (card 12957): `bump` is a file-scope static
+    # with NO live reference — the W5 INLINE-RETIRE extension of the K1a
+    # closure retires the copy (gcc -Os drops it identically); at W0 bytes
+    # it was emitted. The nm-clean law this leg exists for (undef == [])
+    # is UNMOVED — the copy simply no longer exists to ask for anything.
+    assert "bump" not in defined
     # Link-mode furniture stays OUT of a relocatable object: the runtime
     # blob (`_start`, `U main`) belongs to the M1 static-exe path only.
     assert "_start" not in defined

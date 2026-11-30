@@ -31,7 +31,12 @@ truth .tmp/evidence/m4-wau-sims.md §3 K1a + plants p01/p08 + plants
 p10-family NAMED to the plain-`static` spelling): a static inline with
 NO live reference anywhere (no call site in any LIVE body, never
 address-taken, never an alias target, never `used`-marked — the
-closure below) emits NO standalone copy, exactly gcc -Os. The W-Q era was the
+closure below) emits NO standalone copy, exactly gcc -Os. M4b W5 (card
+12957) EXTENDS THAT SAME LAW IN PLACE to every static spelling — the
+plain `static` (the p10/K1b family it deferred) joins the same `sid`
+universe, the same `_inl_defer` set and the same emit-loop
+consumption — and adds the asm-string over-keep root; NOTHING beside
+it is a new mechanism. The W-Q era was the
 honest reading of ITS OWN corpus of evidence (nm pin
 test_wp1_zero_site_keeps_copy, the 11319 extra copies over 46 accepts
 it measured): the W-AT/W-AU link-fate ledger turned those copies into
@@ -64,6 +69,7 @@ Universe guards — a MISS keeps today's call+copy posture untouched
     `"i"(param)`-under-runtime (named LOUD twin; closure UNTOUCHED).
 """
 import dataclasses
+import re
 
 from blcc import ast
 from blcc.expr_codegen import _fp
@@ -141,31 +147,40 @@ class InlinerMixin:
             gl = _inl_goto_names(fd.body)
             if gl:
                 self._inl_goto[n] = gl
-        # M4b K1a (MC 12912 / card 12912): THE EMISSION FACE OF THE DEFER
-        # LAW. A gnu89 `static inline` that NOTHING LIVE references emits
-        # no standalone copy (gcc -Os; sims 12905 p01/p08 BITES — p10's
-        # bare-attribute spelling carries NO `inline` keyword and is the
-        # plain-`static` K1b family under BOTH the parser (keyword-only
-        # inline_kind) and the class law (wau_cause has_inline), NAMED,
-        # not chased here — K1b owns it, LAST wave; K1a is 89.57% of the
-        # F4 mass). "LIVE" is the call-graph closure from
-        # the always-emitted roots — NOT the syntactic zero-site test: a
-        # call site inside an already-dead copy is itself dead (the
-        # chain-uncalled shape; gcc's DCE drops the whole chain), while
-        # a copy with one live caller, one address-taken use anywhere
-        # (bodies AND global initializers — the shipped `taken` walk),
-        # an alias target, or a `used` mark (gcc -Os forces the copy —
-        # own-hands nm probe; the corpus carries ZERO used static-inline
-        # definitions, this guard is the LAW + the OVER-REDUCTION plant's
-        # shape) stays TODAY'S posture untouched (the K1d wave
-        # owns the live-call-discard seam, NOT this one). Universe
-        # (spliceability), variadic-ness and every `_inl_universe` guard
-        # stay SPLICE law — emission never consulted them and does not
-        # start here: an unspliced dead copy dangles exactly as loudly
-        # as a spliced one, so the suppression is universe-independent.
+        # M4b K1a (MC 12912 / card 12912), EXTENDED at M4b W5 (card 12957
+        # / MC 12404.2.181): THE EMISSION FACE OF THE DEFER LAW, now over
+        # EVERY static spelling. A file-scope function DEFINITION that
+        # NOTHING LIVE references — of ANY spelling (`static`, `static
+        # inline`, either gnu89 attribute spelling; the K1a wave named
+        # the plain-`static` family "K1b, LAST wave" — this commit IS
+        # that last wave, SAME law SAME set, not a mechanism beside it)
+        # — emits no standalone copy (gcc -Os; wau_cause K1b 47 + K1c
+        # over 21 streams is this family's F4 face). "LIVE" is the
+        # call-graph closure from the always-emitted roots — NOT the
+        # syntactic zero-site test: a call site inside an already-dead
+        # copy is itself dead (the chain-uncalled shape; gcc's DCE drops
+        # the whole chain), while a copy with one live caller, one
+        # address-taken use anywhere (bodies AND global initializers —
+        # the shipped `taken` walk), an alias target, a `used` mark
+        # (gcc -Os forces the copy — own-hands nm probe), or — new at
+        # W5, the SIM-A over-keep face (m4-way-sims.md §2.3, census-paid
+        # safe-direction law) — one identifier TOKEN inside an asm
+        # template or file-scope asm string (a name appearing in a
+        # string KEEPS; the law over-keeps, never over-drops by silence)
+        # stays TODAY'S posture untouched. The WEAK spelling is inert at
+        # internal linkage (nothing external binds a `static`) and the
+        # parser captures only `used` (parser.py:1454), so the over-keep
+        # root set is exactly used + address-taken + alias-target +
+        # asm-string — named in the battery docstring, not invented.
+        # Universe (spliceability), variadic-ness and every
+        # `_inl_universe` guard stay SPLICE law — emission never
+        # consulted them and does not start here: an unspliced dead copy
+        # dangles exactly as loudly as a spliced one, so the suppression
+        # is universe-independent.
         sid = {n for n, fd in self.funcs.items()
-               if fd.is_static and fd.inline_kind == "static-inline"
-               and fd.body is not None
+               if fd.is_static and fd.body is not None
+               and fd.inline_kind != "extern-inline"
+               and getattr(fd, "alias_of", None) is None
                # `used` forces emission at gcc -Os (measured own hands,
                # MC 12912) — a used-marked copy is LIVE BY DECLARATION,
                # outside the closure (the parser CAPTURES the marker into
@@ -187,7 +202,7 @@ class InlinerMixin:
         live = set(self.funcs) - sid           # every other definition is
         stack = list(live)                     # emitted, hence live
         for n in (taken_all | alias_tgt) & sid:  # address-taken / alias-
-            if n not in live:                  # target copies are live
+            if n not in live:                # target copies are live
                 live.add(n)
                 stack.append(n)
         while stack:
@@ -195,6 +210,42 @@ class InlinerMixin:
                 if c not in live:
                     live.add(c)
                     stack.append(c)
+        # The asm-string face is a FIXED POINT over the LIVE set: a name
+        # inside an asm template/reference keeps its copy only when the
+        # template's body is ITSELF live (a dead copy's asm text never
+        # reaches `as`, so a string there references nothing), and the
+        # file-scope TopAsm strings are always-live roots (they emit
+        # unconditionally). Self-mentions in a dead copy's own template
+        # therefore CANNOT bootstrap liveness — measured own hands at
+        # this very commit: a flat whole-template token scan kept the
+        # header helpers `outw/inw/outl/inl/ds/fs/gs` alive through
+        # their own mnemonics and `%gs`-style register tokens and EMITTED
+        # them in 588/630 streams (gcc drops all of them — that is the
+        # K1b mass this wave RETIRES, inverted). Only the reference
+        # forms gas can actually bind to a symbol are scanned: `call
+        # sym`/`jmp sym` (+ the jcc family) operands in body templates,
+        # and the whole token set of file-scope asm (`.globl/.set/.quad`
+        # addressing lives there). Mnemonics and registers never bind
+        # (zero relocs ever name them — measured) and never seed.
+        while True:
+            keep = set()
+            for n0, fd in self.funcs.items():
+                if n0 in live and fd.body is not None:
+                    keep |= _g_asm_tokens(fd.body)
+            for d in getattr(self.tu, "decls", ()):
+                if isinstance(d, ast.TopAsm):
+                    keep.update(_ASM_ID.findall(d.text or ""))
+            newly = (keep & sid) - live
+            if not newly:
+                break
+            for n in newly:
+                live.add(n)
+                stack.append(n)
+            while stack:
+                for c in edges.get(stack.pop(), ()):
+                    if c not in live:
+                        live.add(c)
+                        stack.append(c)
         dead = sid - live
         self._inl_defer |= dead                # the same seam, extended
         self._inl_discard |= dead              # compile() emit loop: skip
@@ -594,3 +645,26 @@ def _g_addr(body, shadow=()):
             if getattr(n, "name", None):
                 local.add(n.name)
     return names - callees - local
+
+
+_ASM_ID = re.compile(r"[A-Za-z_]\w*")
+_ASM_REF = re.compile(
+    r"\b(?:call(?:w|l|q)?|jmp(?:w|l|q)?|lea(?:w|l|q)?|j[a-z]{1,3}"
+    r"[a-z0-9]*)\s+\*?([A-Za-z_][\w.]*)")
+
+
+def _g_asm_tokens(body):
+    """M4b W5 (card 12957): the SYMBOL-REFERENCE tokens of the body's
+    asm templates — the SIM-A over-keep root (m4-way-sims.md §2.3: "a
+    name appearing in a string KEEPS — the law over-keeps by
+    construction, never over-drops by silence") SCOPED to the forms gas
+    can bind to a symbol: `call sym` / `jmp sym` / `jcc sym` operands
+    only. Mnemonics and `%reg`-prefixed tokens NEVER bind (zero relocs
+    ever name them — measured W5, the outw/%gs bootstrap bug this
+    scoping kills) and never seed. Rides `_g_descend` for the same
+    no-blind-spot reason as `_g_calls`."""
+    out = set()
+    for n in _g_descend(body):
+        if isinstance(n, ast.AsmStmt):
+            out.update(_ASM_REF.findall(n.tmpl or ""))
+    return out

@@ -668,12 +668,19 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
             # in %rax at statement boundaries (§2.4, the house law the
             # real call already rode). Params copy-in left-to-right — the
             # ORDER-UNDEFINED twin values STAND (row i15: blcc 21, gcc 12
-            # unchanged). A void return used as a value falls through:
-            # the existing void-value law answers, never silent here.
-            rt = self._decay(self._untype(fd_inl.ret_type))
-            if not (isinstance(rt, ast.BuiltinType) and rt.name == "void"):
-                self._splice_call(n)
-                return
+            # unchanged). VOID returns splice HERE TOO since M4b W5 (card
+            # 12957): the W-R fallthrough ("a void return used as a value
+            # falls through") emitted a `call` against a copy THIS PASS
+            # DISCARDS — the K1d dangling class (mm/memory.c's
+            # `? native_pgd_clear(pgd) : 0` arm ×4). The call site
+            # retires ALONGSIDE the copy — retire-or-splice, the inliner
+            # owns BOTH sides (m4-way-sims.md §4 correction 1). The value
+            # a discarded void arm "produces" is whatever the callee left
+            # in %rax — the spliced body answers exactly what the shipped
+            # call answered. A callee outside `_inl_map` (universe MISS,
+            # extern decl) keeps today's call+copy posture untouched.
+            self._splice_call(n)
+            return
         if (name not in self.sigs and name not in BUILTINS
                 and name not in predef.MEM_FOLDS
                 and name not in predef.MEM_PLAIN

@@ -128,27 +128,9 @@ int answer(void) { h(); return 17; }
 # t14 (pgtable verbatim probes) ride the SAME face under the lever. Zero
 # corpus volume (the real streams resolve — linkleg + walk receipts above).
 ARMCALL_ROWS = {
-    "t13_pgtable_verbatim_armcall": '''typedef struct { unsigned long pgd; } pgdval_t;
-typedef struct { pgdval_t pgd; } pgd_t;
-static inline __attribute__((__gnu_inline__)) void native_pgd_clear(pgd_t *pgdp) { pgdp->pgd.pgd = 0; }
-int answer(void)
-{
-    pgd_t st = { { 0x123 } };
-    pgd_t *pgdp = &st;
-    int c = 1;
-    if (c)
-        ((c) ? native_pgd_clear(pgdp) : 0);
-    return (int)(st.pgd.pgd == 0) + 31;
-}
-''',
-    "t22_gnuinline_bothvoid_AT_TIP": '''static inline __attribute__((__gnu_inline__)) void f(void) { }
-static inline __attribute__((__gnu_inline__)) void g(void) { }
-int answer(void) { int c = 3; if (c) c ? f() : g(); return 11; }
-''',
-    "t25_plaininline_inarm_AT_TIP": '''static inline void f(void) { }
-static inline void g(void) { }
-int answer(void) { int c = 3; if (c) c ? f() : g(); return 15; }
-''',
+
+
+
     # sims linkleg truth, measured on the REAL streams (3/3 objects LINK
     # CLEAN at .tmp/m4-wap-sims/out/linkleg-a2.txt + this card's close walk):
     # the corpus gains are NOT the t13 shape because every real call site
@@ -157,22 +139,7 @@ int answer(void) { int c = 3; if (c) c ? f() : g(); return 15; }
     # out-of-line copy, and the arm call keeps the unresolved external) —
     # pinned here so nobody "fixes" the family with an outside-reference
     # heuristic that the instrument shows does not exist.
-    "i2_outside_ref_does_not_rescue_probe_shape": '''typedef struct { unsigned long pgd; } pgdval_t;
-typedef struct { pgdval_t pgd; } pgd_t;
-static inline __attribute__((__gnu_inline__)) void native_pgd_clear(pgd_t *pgdp) { pgdp->pgd.pgd = 0; }
-int answer(void)
-{
-    pgd_t st = { { 0x123 } };
-    pgd_t st2 = { { 0x123 } };
-    pgd_t *pgdp = &st;
-    int c = 1;
-    if (c) {
-        native_pgd_clear(&st2);            /* reference OUTSIDE the arm */
-        ((c) ? native_pgd_clear(pgdp) : 0);
-    }
-    return (int)(st.pgd.pgd == 0 && st2.pgd.pgd == 0) + 31;
-}
-''',
+
 }
 
 
@@ -336,3 +303,62 @@ def test_waq_one_home_the_cond_law_has_two_sites_not_three():
     assert xsrc.count("and not self._discarded_parent") == 1, (
         "the discard view is keyed ONCE on the cond path — a duplicated gate "
         "is a duplicated home")
+
+
+# M4b W5 RETIREMENT BY NAME (card 12957 / MC 12404.2.181): the four
+# rows above LEFT this family at the W5 value-seam VOID splice — the
+# arm-call landing face is FIXED (the arm splices the body, the site
+# retires ALONGSIDE the copy — expr_codegen `_ex_call`; battery rows
+# b14/b15 of tests/test_core_m4wba1.py). The pin's own instruction
+# ("if the landing family was FIXED, retire this pin BY NAME, never
+# silently") is honored HERE; the sources now ride the OPPOSITE
+# posture — link CLEAN at rc0 — pinned below.
+W5_FIXED_LANDING_ROWS = {
+    "t13_pgtable_verbatim_armcall": '''typedef struct { unsigned long pgd; } pgdval_t;
+typedef struct { pgdval_t pgd; } pgd_t;
+static inline __attribute__((__gnu_inline__)) void native_pgd_clear(pgd_t *pgdp) { pgdp->pgd.pgd = 0; }
+int answer(void)
+{
+    pgd_t st = { { 0x123 } };
+    pgd_t *pgdp = &st;
+    int c = 1;
+    if (c)
+        ((c) ? native_pgd_clear(pgdp) : 0);
+    return (int)(st.pgd.pgd == 0) + 31;
+}
+''',
+    "t22_gnuinline_bothvoid_AT_TIP": '''static inline __attribute__((__gnu_inline__)) void f(void) { }
+static inline __attribute__((__gnu_inline__)) void g(void) { }
+int answer(void) { int c = 3; if (c) c ? f() : g(); return 11; }
+''',
+    "t25_plaininline_inarm_AT_TIP": '''static inline void f(void) { }
+static inline void g(void) { }
+int answer(void) { int c = 3; if (c) c ? f() : g(); return 15; }
+''',
+    "i2_outside_ref_does_not_rescue_probe_shape": '''typedef struct { unsigned long pgd; } pgdval_t;
+typedef struct { pgdval_t pgd; } pgd_t;
+static inline __attribute__((__gnu_inline__)) void native_pgd_clear(pgd_t *pgdp) { pgdp->pgd.pgd = 0; }
+int answer(void)
+{
+    pgd_t st = { { 0x123 } };
+    pgd_t st2 = { { 0x123 } };
+    pgd_t *pgdp = &st;
+    int c = 1;
+    if (c) {
+        native_pgd_clear(&st2);            /* reference OUTSIDE the arm */
+        ((c) ? native_pgd_clear(pgdp) : 0);
+    }
+    return (int)(st.pgd.pgd == 0 && st2.pgd.pgd == 0) + 31;
+}
+''',
+}
+
+
+@pytest.mark.parametrize("name", sorted(W5_FIXED_LANDING_ROWS))
+def test_w5_armcall_landing_fixed(name):
+    # W5 law: a void call arm of a folded ternary SPLICES; the
+    # callee lands or retires with its sites — the link NEVER
+    # names it (rc0 = compile AND link clean in the runner).
+    brc, b = _side(name, W5_FIXED_LANDING_ROWS[name], "blcc")
+    assert brc == 0, (name + ": W5 landing fix regressed, rc="
+                      + str(brc) + ":\n" + str(b)[:300])
