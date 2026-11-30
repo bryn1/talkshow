@@ -757,3 +757,80 @@ IDENTITY). WALK rc2, FIRST-RED QUOTE UNCHANGED (events/core.c:9122:584 §8, unit
 2840 collected vs 2815 (+25 = the new file's leg ids), posture collection INVARIANT.
 SUITE plain 2636 passed 0 failed AT COMMIT-0 and 2639 (2636+3 new plain legs) 0 failed AT COMMIT-1; CI 541de04 46317779578 success,
 c1261a7 46325539920 success. porcelain 0.
+
+M4b WAVE 4 RECEIPT WAVE — REJECT-WITH-RECEIPT SHIPS AS LAW; F4 CENSUS LAW
+REDEFINED TOTAL-vs-LIVE (MC 12404.2.179 / card 12955, rides c3fc242 + this
+row; ZERO engine bytes: git diff 71733d8..tip -- blcc/ EMPTY). THE
+PROMOTION: the W-AY receipt instrument (card 12949 way_receipt.py/
+way_lawlet.py) is rebuilt OWN HANDS and ships as the repo gate
+tests/test_core_m4waz1.py (19 legs): per K7 item four EXECUTED legs — leg1
+ld -r referrer+per-item stub rc0 AND merged nm DEFINED; leg2 unstubbed full
+link rc!=0 AND ld stderr NAMES the item; leg3 defined NOWHERE the census can
+link — corpus DEFINER-shape candidates adjudicated by compile+nm (the
+ledger's own a-CORPUS law, never a text guess), lab 746 .o nm, System.map;
+leg4 the ARTIFACT reading: referrer stream #define CONFIG-free, lab
+defconfig-class COMPAT/IA32_EMULATION/SYSCTL unset, lab never builds the
+ia32 table stream. 410/410 receipts GREEN at repo scale AND at wave level
+(wave runner drives the GATE code itself; out/waz-receipts.jsonl). THE
+CENSUS-LAW REDEFINITION SUPERSEDES-IN-PLACE (W-AM idiom; rows never
+deleted): the RAW scoreboard stays 578 (raw-law owns it, AM55 — this wave
+moves NO item out of the raw count), and the LEDGER now ALSO states
+live-F4 = total − receipted universe artifacts = 578 − 410 = 168 EXACT at
+these bytes — the lawlet's own saturation floor (409 receipts give 169,
+never 168; plants at the real rows). This disposes IN PLACE the K7-410
+counting of the W2 ship row ("ship residue 578 = K7 410 (other law) + ...")
+and of the W3 row's classes line: those 410 are UNIVERSE ARTIFACTS,
+REJECT-WITH-RECEIPT, per-item receipts pointable at
+tests/test_core_m4waz1.py (the executed gate — receipts are RUN, not a
+ledger file) + .tmp/m4-waz-build/out/waz-receipts.jsonl (410 legs+why rows,
+re-derivable at every gate). The remaining LIVE 168 = K1b 47 + K5 47 + K3
+38 + K6 17 + K1a 14 + K1d 4 + K1c 1 — W5 (inliner retire + .Lcase-12) and
+W5b (call-site constants through the EXISTING consult discipline) territory;
+the 12 REFUSE assert faces stay honest (greedy-0 forbidden). Literal F4-0
+needs the CONFIG_COMPAT=y corpus re-preprocess — the OWNER's option at
+M4-close (AM71), NOT a wave; compat-corpus re-preprocess is NOT this wave
+(brief, verbatim). PRE-WAVE OWN-HANDS RE-DERIVE AT BASE 71733d8, ALL BEFORE
+THE FIRST COMMIT (.tmp/m4-waz-build): harvest 706 rows objects=630
+accepts=630 rc 630/71/5, vs-SEALED-630 lost=[] gained=[] SET-EQUAL (PIN
+22655bf4… both ends); ref-universe sysmap=8190 refobjs=8443 objs=746,
+System.map sha a884ccb5… RE-DERIVED EQUAL; ledger c-F4=578 EXACT (a=9968
+b=1484 b2=16 weakU=0; twin roll GCC-NO-TWIN 409 / GCC-SAME 10 /
+GCC-TWIN-ABSENT 159 == the W-AY §0 row EXACTLY); class table items=578
+COVERAGE 578/578 == the W3 ship table row-for-row; full-census K7 law: 410
+items, referrer-count EXACTLY 1 each, ZERO corpus defs; wave lawlet over own
+receipts cleared=410 live=168 EXACT reds=0. CLEANING LAW caught by its own
+check: first own clean/ stripped ALL '#' lines — diff-vs-lineage went
+58/706 MISMATCHES; the '#pragma' family IS ledger content; lineage law FOUND
+(wax_phase0.py:53): strip '# ' linemarkers ONLY, KEEP #pragma/#define —
+0/706 BEFORE any row trusted, stale harvest killed+WIPED not repurposed;
+leg4 now certifies a REAL absence on kept bytes. TEETH: plain tier (CI
+always runs) 10 synthetic-lawlet legs + kernel tier over REAL rows:
+missing/duplicate/out-of-class/409/411-count/tampered-flag/nameless-RED all
+RED by construction + TWO NEW PLANTS: RECEIPT-FABRICATION (row with its
+unstubbed-RED leg removed ENTIRELY = not-green — the instrument refuses
+paper it never ran) and LIVE-F4-INFLATION (live from the SET of distinct
+pairs; counted-clearing refuses, dup + out-of-class NAMED, live stays at the
+floor); leg3's own definer plant BITES (function head + data def, tmp copy
+universe, corpus never mutated). Wave-level 9-plant matrix (sims p1-p7
+revived + the 2 NEW) red=9 toothless=0 (logs/plants-9.log, VERIFY_EXIT=0).
+BLAST = ZERO ENGINE BYTES, wave-law for zero-delta waves (M4b-W3 identity
+method): 630/630 accepted objects BYTE-IDENTICAL between TWO INDEPENDENT
+productions (own harvest vs W-AY's run; sha256 triple-equal incl.
+row-carried shas) + rc-IDENTITY 706/706; controls MEASURED (not moot):
+DETERMINISM 5/5 same-tree recompiles same-sha, SENSITIVITY synthetic mutant
+MOVES the sha (waz_identity.py VERIFY_EXIT=0). WALK @ship bytes: rc=2;
+FIRST-RED QUOTE UNCHANGED (kernel/events/core.c:9122:584 §8 'call',
+unit-path AM67 — verbatim line in logs/walk-ship.log); OBJECTS-BUILT 248;
+timer.o sha 4af1c1c82fdabc0e BYTE-IDENTICAL (W1 table); LAB PRE=POST=0;
+DC-v4 rc=0 (expected 20 == observed 20, host-out-of-scope 49). KERNEL TIER
+AT TIP (own hands, m4-waz-kt-wt @c3fc242): 2859 passed 0 failed 0 error, wall 1:50:56 — EXECUTED count == TOTAL-KIND collected (COMPLETE + IDENTITY), ZERO stale pins;
+TOTAL-KIND 2859 collected vs 2840 at card 12931 (+19 = the new file's leg
+ids EXACTLY; KERNEL_510-posture collection INVARIANT — 2859 collected with
+AND without the env). SUITE plain 2649 passed 0 failed AT COMMIT-1 bytes
+(2639+10 EXACT; 210 skips = 201+9; logs/plain-c1.log); COMMIT-2 is
+LEDGER-ONLY (grep: ZERO test files reference LEDGER.md — no test reads the
+ledger file; no ci.yml run under the path filter —
+AM8 lawful, named with diff-identity: git diff HEAD~1 --name-only = LEDGER.md
+only). CI c3fc242 run 46378061266 success (last-code-sha; run-query).
+porcelain 0 at tip; git config NEVER touched; author code (MC 12955) via
+git -c only.
