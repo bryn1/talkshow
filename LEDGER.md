@@ -707,3 +707,52 @@ M4b WAVE 1 OPENING + K1a LAWLET ROW (MC 12404.2.172 / card 12912, rides 73698db+
 M4b WAVE 2 DEFINE-EXCLUSION TEETH ROW (MC 12404.2.173 / card 12923, rides COMMIT-0 — gate-routed by the W-AS gate F-GATE-1): THE FOUR define-gate EXCLUSIONs NOW EACH RIDE THEIR OWN RED WITNESS. The gate PROVED the shipped claim "every exclusion rides a RED plant" was CONTRADICTED for two of four: `not at_file` and the ArrayType exclusion were BARE — under the smuggle plants the probes moved but NO shipped instrument flipped (law-table row-for-row identical, 0/82 corpus flips): PROBES-ONLY ARE NOT WITNESSES. Two LAW rows in the W-AS family battery now pin the boundaries `gcc rc0 exit=N vs blcc WALL` (own hands at a8d2f38, .tmp/m4-waw-build/logs/r234-base.txt): r23 file-scope self-decl (offsetof(typeof(self),m) in the object's OWN initializer: gcc 44 vs the §2.13 wall) and r24 array-declarator self-decl (gcc 48 vs the same wall); the sizeof spellings PAIR at base (measured — a different home answers those; the naive shapes are NOT the protected face). Teeth measured: plant-filescope (delete `not at_file`) moves EXACTLY the r23 leg RED (1 failed/26 passed/10 skipped), plant-arraydecl moves EXACTLY r24; each plant leaves the OTHER row walled — the boundary can only move BY NAME.
 M4b WAVE 2 PLANT-HYGIENE LAW ROW (MC 12404.2.173 / card 12923, rides COMMIT-0 — W-AS gate F-GATE-2): AN ICE/CRASH PLANT IS NAMED-FORBIDDEN AS A LAW-WITNESS — it proves the mutation RAN, not that the law BINDS. The W-AS gate caught the build card's p_tyint plant answering with `Parser.define() missing 1 required positional argument: 'at'` (18 ICE lines in its own table): the "15 rows WALL" reading proved a crash, not the binding, while the faithful plant moved 14 battery legs with ZERO ICE. LAW, mechanical: a plant's witness row must carry the law's ANSWER (the WALL sentence or the PAIR value), never an ICE; the plant runner greps blcc's OWN crash sentence (`:0:0: <phase>: internal compiler error, found`, driver.py) and HYGIENE-BAD fails the plant even when the expected legs went RED; and the exclusion teeth legs assert WALL-sentence AND rc, so a crashing mutation cannot pass as a law-witness (tests/test_core_m4was1.py::_excl_wall; .tmp/m4-waw-build/waw_plant_c0.sh).
 M4b WAVE 2 SHIP ROW — FOLD-ENTRY CONSULT LAW {K3+K4} (MC 12404.2.173 / card 12923, rides e0ccf69+4452cef): THREE HOMES, ONE LAW, THE ENTRY NOW CONSULTS. The fold entry (types.py `_fold_const`, the dead-branch door every `if (!(cond))` passes through) RAISED on `Call(__builtin_types_compatible_p, 2)` while the §2.12 identity law ALREADY answered at TWO doors — the emitted fold (`expr_codegen:695`, `_imm(1 if _types_compatible …)`) and the parse kernel (`parse_fold:88-97`) — so 1,511 K3 assert items (197 streams) + the 13 K4 `____wrong_branch_error` &&-chains rode the raise into objects that PROVE the branch dead. THE FIX IS A CONSULT: name+arity-gated fold arm `return 1 if self._types_compatible(n.args[0], n.args[1]) else 0` — the SAME oracle (CompatLawMixin, def-count 1, consult-sites 3), NO fourth home, NO second evaluator (FOLD-4TH-HOME plant: private evaluator caught by def-count AND consult-line AND behavior legs); guard law (`_fold_ok/_FOLD_BARE_DECL/_FOLD_UNSAFE`) UNTOUCHED, `ast.Call` NOT in `_FOLD_UNSAFE`; wrong arity stays LOUD; unmaterializable TYPE folds NOT-compatible (0) = keeps error arms LIVE (p11 VERBATIM is sims' own BOTH-EMIT row — MEASURED: member `next` is long, a GENUINE mismatch, gcc carries the U too — the wave ships the KEEP, not the myth). MEASURED AT SHIP (own instruments both epochs): F4 2,524->**578** (K3 -1,473, K4 -13 COMPLETE, + the SAME tcp spelling INSIDE dead copies: K1b -413 K1c -33 K1a -14 incl sched_core wrong_branch — DEEPER than the ±1,000 prediction, blast PROVES class-scope); ship residue 578 = K7 410 (other law) + 129 non-tcp assert faces (BUILD_BUG/BUILD_BUG_ON arith `!(!(1))`, __builtin_constant_p/FIELD_GET/ctzll/_Generic, always-firing literal-1 arms in gcc-DCE'd functions — correct-to-KEEP at the fold entry, function-level DCE = wave-3+) + K5 47 K6 17 K1d 4 UNMOVED. DEBT CURVE 24,744 -> 2,524 -> 578. ACCEPTS FROZEN 630, lost=[] gained=[] (leg: A-ACC FAILs on ANY movement; blast + rc-IDENTITY 706/706). BLAST: 200/200 expect-change streams moved, 4 survivor-streams FROZEN-BY-NAME, 400/426 rest frozen + 26 moved-EXPLAINED assert-family-only, DEFS set-equal EVERYWHERE, no new U (12 .Lcase numbering-only), 12 nm spots missing=0. LD 8 classes EXACT; PROBES p13/p14/p15 BITES->PAIR, p11 BOTH-EMIT PRESERVED; fold-entry trace ANSWERS logged. PLANTS BITE: FOLD-4TH-HOME, OVER-REDUCTION greedy-1 (nm) + refuse-0 (nm + LINK-BITE undefined probe_ext13), W1 OVER RE-RUN bites=2, VACUOUS-COUNT, revived trio at the NEW ledger (holder-blinders K3 38->70; decl-kind-off rows move; cluster-vacuity ONE class 100%); COMMIT-0 plants re-run 1-leg-RED each HYGIENE-OK; porcelain 0. WALK first-RED QUOTE UNCHANGED (kernel/events/core.c:9122:584 §8 'call', unit-path AM67), OBJECTS-BUILT 248, timer.o sha BYTE-IDENTICAL (W1 table), DC-v4 rc0, lab 0/0; REAL-MAKE SPOT-3 = the three K3-heaviest streams (core/setup-bus/clk: 71/61/59 items): rc0 + BYTE-STABLE + assertU=0 at real-kbuild posture, DC-v4-CONCAT rc0. TOTAL-KIND 2815 (base 2804, +11 = new legs NAMED; KERNEL_510-posture collection INVARIANT); KERNEL TIER 122 PASS + NAMED-7 PRE-EXISTING STALE PINS (test_core_m4wak2 bcp-first-wall legs: IDENTICAL 7 failures re-run at base bytes — the pins are W1-NAMED-6-era stale, never executed by plain-tier CI; retarget = that family's card, NOT this wave's — STOP+NAME, evidence .tmp/m4-waw-build/logs/kernel-tier.log + base re-run). SUITE plain 2636 passed 0 failed (2627+9 NAMED); CI green e0ccf69 46286675484 + 4452cef 46291509434. NAMED limits: K3 residue family root-causes logged per exemplar; LINKFACE r03/r21 retargeted BY VALUE (rc99 dangling-assert link face DISSOLVED by design, the base leg's own instruction).
+
+M4b WAVE 3 SHIP ROW — FOLD-DOOR ADJUDICATION + K7 ROLL RECEIPTS, PREMISE
+CORRECTIONS BY MEASUREMENT (MC 12404.2.176 / card 12931, rides 541de04 +
+c1261a7; ZERO engine bytes: git diff a96f38a..tip -- blcc/ EMPTY): THE
+MEASURE-FIRST INSTRUMENTS KILLED THE COMMIT-1 PREMISE AT THE BASE BYTES and
+the wave ships the ADJUDICATION + TEETH instead of inventing a fold the
+corpus does not need. OWN RE-DERIVATION @base (instruments rebuilt own hands,
+harvest 706 rows, accepts=630 SET-EQUAL lost=[] gained=[], PIN 22655bf4
+OK): F4=578 EXACT, classes K7 410 / K1b 47 / K5 47 / K3 38 / K6 17 / K1a 14
+/ K1d 4 / K1c 1 — byte-identical table to card 12923's ship. PREMISE ROW 1:
+K7 410 is NOT the asm-operand X86_FEATURE_* cluster — ZERO U X86_FEATURE_*
+in all 630 objects (nm census); it is 409 ia32-table ADDRESSES
+(__ia32_sys_* 310 + __ia32_compat_sys_* 99, designated initializers — no if,
+no fold door) + sysctl_vals; census autoconf CONFIG_COMPAT UNSET (measured
+in the .i) => no census-linkable universe defines them; real kernels resolve
+them via COND_SYSCALL weak aliases (LD legs: stub ld -r rc0 + zero
+table-undefs; unstubbed final link RED naming the family) — UNIVERSE
+ARTIFACT, REJECT-WITH-RECEIPT PROPOSED (roll law stays the wave's gate's,
+NOT silently rewritten). PREMISE ROW 2: the assert cluster is 70 nm-items
+(19 streams), not 129 — the only 129 in the W-2 trail is the kernel-tier leg
+count. PREMISE ROW 3 (the fold-ANSWER adjudication the brief DID scope): the
+SHIPPED dead-branch door, observed in-process at every if containing an
+assert call: 58 items ANSWER k=1 fold_ok=True — always-firing arms are LIVE
+error arms, KEEP IS THE CORRECT ANSWER (death = function-level DCE, the
+named wave-4+ family; suppression explicitly not this wave's scope); 12
+items REFUSE with tails naming RUNTIME INPUTS (enable/l1_lat/pcie_bus_config/
+construct/first/seq) or CALLS (fix_to_virt(0), pgd_devmap) — the existing
+homes (_wak_lconst guards, tcp oracle, def-count 1 consult-count 3) answer
+NOTHING there, an answer would be the greedy-0 SILENT-WRONG-BRANCH crime.
+=> the fold entry ships the CORRECT answer on ALL 70; the remaining lawful
+consult is EMPTY (W2's tcp consult ate the foldable mass). TEETH SHIPPED
+(test_core_m4wax3, 25/25 green): ASSERT-LOUDIFY PLANT BITES (in-process
+greedy-0 fold mutation matrializes an object WITHOUT the error reference —
+RED-first proven); runtime-face stays-alive leg; 70-item per-stream
+set-equal pins (gained OR lost REDS); K7 by-value table pin + stub/
+unstubbed ld legs + X86_FEATURE-zero pin; VACUOUS guards in every leg.
+CLEANING-LAW PIN: ledger clean (suffixes verbatim) vs the m4w25b U/UL-
+stripping cleaner FLIPS FOUR mm_vmscan fold answers (315/318/322/336 —
+WHG-B width law); divergence now a MEASURED pin. COMMIT-0 (541de04): the 7
+NAMED-7 stale KERNEL_510 pins retargeted BY VALUE (base-RED identical-7 at
+a96f38a own hands + the 12923 base re-run; tip 36/36; 3 rows became
+ACCEPTED-posture pins — W1 GAINED-6 sealed — teeth INVERTED-KEPT, SUPERSEDED
+marked IN PLACE). MEASURED SHIP: raw F4 578->578 HONEST (no lawful fold
+delta exists; the brief's ~47 was arithmetic on the dead premises — the
+K-item mass is DCE/corpus-boundary law = wave-4+). MUTATORS AT THE NEW
+LEDGER: [plants numbers]. ACCEPTS FROZEN 630 (engine unchanged — blast by
+IDENTITY). WALK rc2, FIRST-RED QUOTE UNCHANGED (events/core.c:9122:584 §8, unit-path AM67), OBJECTS-BUILT 248, timer.o sha 4af1c1c82fdabc0e BYTE-IDENTICAL, LAB PRE=POST=0, DC-v4 rc0. SPOT-3 rc0 x3 + BYTE-STABLE x3 + assertU=0 x3, globals 96/18/61 (== card 12923 EXACT), DC-V4-CONCAT-SHIP rc0; RACE ROW: multi-target -j4 make raced syncconfig and deleted autoconf.h — the per-object -j1 lineage is the law. DC-v4 [n]. KERNEL TIER AT SHIP: 2840 passed 0 failed 0 skipped (1:49:24 own hands) — the 7 retargeted pins PASS, ZERO stale pins remain. TOTAL-KIND
+[n]. SUITE plain 2636 passed 0 failed AT COMMIT-0 and 2639 (2636+3 new plain legs) 0 failed AT COMMIT-1; CI 541de04 46317779578 success,
+c1261a7 46325539920 success. porcelain 0.
