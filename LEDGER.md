@@ -965,3 +965,70 @@ ALL VALUES MEASURED AT THE FINAL SHA, NONE QUOTED BLIND, ship row next.
 17 K6 items stay LIVE NAMED (no receipt — shipped law, owner/next-wave
 territory). porcelain 0; git config NEVER touched;
 author code (MC 12957) via git -c only.
+
+M4b-W5 SHIP ROW (card 12957 / MC 12404.2.181, base ab50f9d, final code
+sha 5c511bc): CLOSE-LEG MEASUREMENTS AT THE FINAL SHA — FRESH HARVEST
+(blcc-c2: 706 .i streams, -j6, own final-sha worktree): rc0-ACCEPTS 630,
+SET-EQUAL vs the sealed 630, lost=[] gained=[] (STOP condition UNMET at
+both commits); c-F4 554, live-F4 = 554 − 410 K7-receipts = 144 — vs the
+sims' "~91-or-NAMED": 144 is the MEASURED truth and the delta is FULLY
+accounted item-by-item (17 K6 LIVE no-receipt + 38 K3 + 33 K5
+unfolded-dead-arm + 56 K1x survivors, per-item rows in
+out/survivors-c2.jsonl); CLASS TABLE FINAL K7 410 | K1b 45 | K3 38 |
+K5 33 | K6 17 | K1a 10 | K1c 1 = 554, coverage 100.00%, mutators
+vacuous=false (cluster-vacuity guards GREEN); MOVER STREAMS 21 = 12
+F4-class + 9 dead-copy-retire/splice-site (retired names NAMED:
+serial_icr_read/write, exar_resume/suspend, irqtime_tick_accounted,
+mm_ptr_to_hash ×3 et al. — copies gcc -Os drops identically, twin-parity
+retirements, battery b01-b05 pins the face at stub scale; list =
+logs/moved-c2.txt, cmp over all 630 pairs); 609/630 byte-FROZEN;
+DROP-SET (direct-nm pairs over the 630): lost=20 gained=0 stops=0, 20
+item receipts (stream + edges@base + per-edge caller fate; zero
+LIVE-caller drops); 66-FAMILY: 10 CLEARED + 56 SURVIVORS ALL NAMED with
+live faces — 54 holder-CALLED-BY-LIVE + 2 holder-ADDRESS-TAKEN
+(section-reloc face, engine AST closure authority), the C2 clear being
+`.Lcase_723` (init_vq label DEFINED, item gone); LABEL CLASS 12/12
+CLOSED, RE-VERIFIED on final objects: whole-census BUNDLE LINK names
+ZERO `.L` (logs/bundle-lnames.txt N=0; base quote retained: rc=1 NAMING
+12/12 — the exact 12); PLANT MATRIX 8/8 WITH TEETH at the final bytes
+(plant worktree, porcelain 0 after every restore): P1 ROOT-LAW-INFLATION
+RED-OK (`dead = sid` burns the KEEP-battery nm/ld legs), P2
+OVER-REDUCTION (W1 law revived on the EXTENDED universe; used-exclusion
+removed → b06 RED), P3 asm-string-root removal → b09 RED, P4
+LABEL-STILL-UNDEF RED-OK (VERBATIM base walk reinstated — visit-counter
+AND no-descent — re-dangles l01/l02/l03/l06 exactly; own-hands lesson
+NAMED: a counter WITHOUT removing the chain descent RE-SYNCS by luck —
+the descent is half the fix), P5 K1d-regression (void fallthrough
+restored → b15 RED), P6 drop-set-VACUITY (base-vs-base exits 2), P7
+class-vacuity RED-OK, P8 label-class-close GREEN-0-NAMES over the full
+final corpus; WALK @5c511bc (own worktree + own kcopy, -j1): rc=2,
+FIRST-RED QUOTE HOLDS VERBATIM THROUGH BOTH ENGINE COMMITS —
+kernel/events/core.c:9122:584 sema: called object is not a 'function' or
+a 'function pointer' (§8 — blcc-only: the light mirror cannot prove this
+target callable), found 'call'; OBJECTS-BUILT 248 == W-table 248
+(posture EXACT; events/core.o + virtio_blk.o MISSING-by-build-order past
+the wall, NAMED — virtio_blk is =y but kbuild stops at the events/
+wall); timer.o sha 4af1c1c82fdabc0e BYTE-IDENTICAL to the W1 pin (out-
+of-class FROZEN through the whole wave); DC-v4 rc=0; LAB PRE=POST=0
+(read-only honoured); REAL-MAKE spot-3 through the kernel's OWN make at
+the final sha: ALL rc0 BYTE-STABLE — timer.o rebuild == walk == W1 pin,
+pkeys.o e456d97fb4c24264 stable, virtio_blk.o FORCED-BUILT (walk never
+reached it) with bytes EQUAL to the census-harvest object
+45da37db8c1ea253 — real make rule ≡ harvest pipeline, byte-identical;
+DETERMINISM 5/5 same-sha recompiles + SENSITIVITY mutant moves all 3
+streams (logs/identity-c2.log); KERNEL TIER @5c511bc (m4-wba-kt-wt):
+FULL CLEAN RUN rc=0: 2883 passed 1 skipped (2884 collected == plain 2673+211 EXACT — TOTAL-KIND COMPLETE + IDENTITY); first attempt 7F+43E was MY launcher mis-setting KERNEL_510=1 (the env names a TREE PATH — own hands) and all 50 affected legs RE-RAN GREEN in 82s at the final sha before the clean rerun; CI: ci-plain-tier completed success AT BOTH 7def8a3 and
+5c511bc (run-query, gh as bryn1, token by path only); SUITE plain 2673
+passed 0 failed 211 skipped AT FINAL BYTES (2649 base + 17 battery1 +
+7 battery2 EXACT; the +1 skip vs W4's 210 is NAMED: the RETIRED waq
+armcall family's empty-parameter skeleton — its FIXED posture is pinned
+by test_w5_armcall_landing_fixed + battery b14/b15, skeleton deletion
+rides the next hygiene sweep); 17 K6 items stay LIVE NAMED (no receipt —
+shipped law, owner/next-wave territory); PRE-WAVE 17-DELTA adjudicated
+SIMS-WORDING-DRIFT with evidence (C1 row); evidence
+.tmp/m4-wba-build/* (harvest/ledger/cause/drops/survivors/bundle×2/
+batteries base-RED quotes/plants/identity/walk/spot/identity +
+PROGRESS.md every phase) + .tmp/evidence/m4-wba-build.log ending
+VERIFY_EXIT + m4-wba-verdict.md ending VERDICT; porcelain 0 at tip; git
+config NEVER touched; author code (MC 12957) via git -c only; every
+sweep ≤ -j8.
