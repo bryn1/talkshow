@@ -906,3 +906,62 @@ sha (close row), plant matrix incl. NEW ROOT-LAW-INFLATION +
 LABEL-STILL-UNDEF (close row). accepts 630 FROZEN (lost=[] gained=[]);
 walk/tier/DC-v4/bundle at FINAL sha — next rows. porcelain 0; git config
 NEVER touched; author code (MC 12957) via git -c only.
+
+M4b-W5 COMMIT-2 EMITTER-SEAM + SHIP ROW (card 12957 / MC 12404.2.181,
+same base ab50f9d): `_switch_const` (constant-dispatched switch, codegen.py
+:1611 — ONE walk home, no second mechanism) indexed the FLATTENED marks
+list with a walk-VISIT counter while the parser NESTS stacked label groups
+(`case 1: case 2: case 4: A; break;` desugars to Case(1).stmt=Case(2),
+Case(2).stmt=Case(4)) AND the dead-arm `continue` skips whole chains — the
+SELECTED arm inside a skipped chain never had its minted label DEFINED
+while the already-emitted forward `jmp` named it, and the matched arm BODY
+vanished with it (a MISCOMPILE whose visible symptom was the dangling
+reloc): the census face is drivers/block/virtio_blk.c's FOLDED-constant
+switches — the 12 class-C items (11 `.Lcase_*` + `.Ldeflt_633` in LIVE
+holders + `.Lcase_723` in init_vq). Fix = IDENTITY marker index
+(`mid = {id(nd): i}`) + dead-marker CHAIN DESCENT (a dead arm keeps its
+body+own label unreferenced, but its chain is still descended: the
+selected arm can live inside it; nested markers walked — fall-in reaches
+them ONLY through their label, so a referenced label is DEFINED): the
+WHG-B class-C law EXTENDED to this constant-dispatch drop path — every
+minted label DEFINED-or-NEVER-REFERENCED, never a third state; sel-None
+(total-drop) posture UNMOVED. LABEL CLASS CLOSES 12/12: the sims' §3
+verdict — `.L` names defined = 0 across census-630 ∩ lab-746 ∩ System.map,
+a stub cannot export one, the whole-census bundle link returns rc=1
+NAMING 12/12 (logs/bundle-base.log: rc=1 L-NAMES-NAMED=12, the exact
+`.Lcase_499/723/1021/1162/1225/1405/1483/1543/1583/1623/1686 +
+.Ldeflt_633`) — retires at THIS commit: virtio_blk COMPILED AT C2 BYTES
+shows ZERO dangling `.L` relocs (objdump -dr R_X86_64_* `.L` count 12 ->
+0), U=0, init_vq EMITTED; bundle re-leg over the FINAL harvest objects +
+the LABEL-STILL-UNDEF PLANT (revert-the-seam goes RED) ride the ship row
+below. `.Lcase_723` RE-RECONCILED AT OWN HANDS:
+the sims predicted it "dies with its body" via the C1 drop — NO: init_vq
+is TEXT-LIVE (objdump call edge `call 4b6f <init_vq>` from virtblk_probe;
+virtblk_probe is the `.probe` slot of the address-taken virtio_driver —
+section-reloc face, engine-closure LIVE, nm-root-blind); it closes with
+the SAME seam fix, 12/12 via COMMIT-2, NAMED (the sims' zero_site metric
+is RELOC-ONLY — internal calls leave no reloc — again the blind spot,
+same class as wba_live's init_pkru FALSE-DEAD: pkeys' copy is the
+`.write` slot of global fops_init_pkru, engine-live, correctly KEPT).
+RED-FIRST BATTERY tests/test_core_m4wba2.py 7 rows (l01 folded sel-past-
+stacked-chain / l02 default-via-chain / l03 arm-body-rides / l06
+fallthrough = 4 NAMED RED at base on the dangling-`.L` class law —
+objdump R_X86_64_* `.L` reloc EMPTY + link CLEAN + twin exit-parity;
+l04 nomatch-nodefault / l05 runtime-switch control / l07 simple-folded
+control GREEN at base), 7/7 GREEN at tip. Suite AT C2 bytes: 2673 passed 0
+failed 211 skipped (2649+17+7 EXACT; the +1 skip vs W4's 210 = the waq
+family's moved rows ride the fixed posture in the renamed test — named
+here, NOT a lost leg). BLAST SCOPE (constant-dispatch switches whose
+selected arm sits PAST a stacked dead chain): measured in the FINAL-sha
+harvest, cited in the SHIP row below — c-F4/live-F4 re-count, accepts
+SET-EQUAL, drops ledger, class table, KERNEL TIER, WALK + FIRST-RED
+QUOTE, REAL-MAKE spot-3, DC-v4, plants matrix (incl. NEW
+LABEL-STILL-UNDEF: reverting the seam re-dangles the `.L` and battery2
+SCREAMS; + ROOT-LAW-INFLATION: `dead = sid` mutation reddens the
+KEEP-battery nm/ld legs; + revived W1 OVER-REDUCTION: used-exclusion
+removal reddens b06; + drop-set VACUITY: base-vs-base exits 2; + K1d
+regression: restoring the void fallthrough reddens b15), CI run-query —
+ALL VALUES MEASURED AT THE FINAL SHA, NONE QUOTED BLIND, ship row next.
+17 K6 items stay LIVE NAMED (no receipt — shipped law, owner/next-wave
+territory). porcelain 0; git config NEVER touched;
+author code (MC 12957) via git -c only.

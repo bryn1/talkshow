@@ -1635,20 +1635,54 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         emit_later = [True]                # None = decision pending
         tail = [None]
         past = [False]
-        mi = [0]
+        # M4b W5 (card 12957 / MC 12404.2.181): markers are indexed by
+        # IDENTITY, not by a walk-VISIT counter. The parser NESTS a
+        # stacked label group (`case 1: case 2: case 4: body;` is
+        # Case(1).stmt=Case(2), Case(2).stmt=Case(4)) and the dead-arm
+        # `continue` below skips the whole chain — a visit counter then
+        # desyncs every later `i` from the flattened `marks` order the
+        # dispatch selected `sel` in, and when the SELECTED arm lives
+        # inside a skipped chain its minted label was never DEFINED
+        # while the forward `jmp` already named it: the census face is
+        # drivers_block_virtio_blk's twelve folded switches (`.Lcase_*`
+        # ×11 + `.Ldeflt_633` + `.Lcase_723` — UNLINKABLE-under-any-
+        # universe, m4-way-sims.md §3: `.L` names defined = 0 in
+        # census-630/lab-746/System.map, a stub cannot export them, the
+        # whole-census bundle link returns rc=1 naming 12/12). The
+        # matched arm BODY vanished with the label — a miscompile whose
+        # symptom was the dangling reloc. WHG-B class-C law extended to
+        # THIS drop path: every minted label is DEFINED-or-NEVER-
+        # REFERENCED at the end of the dispatch, never a third state.
+        mid = {id(nd): i for i, (_k, nd) in enumerate(marks)}
         jmped = [False]
+
+        def dead_markers(seq):
+            """A dead arm stays dead — its BODY and its OWN label
+            unreferenced — but its marker CHAIN is still there: the
+            selected arm may be inside it. Descend the nesting (marker
+            stmts, compounds, labels), and walk any marker found (a
+            nested marker's fall-in reaches it ONLY through its label,
+            so the label must be defined when referenced)."""
+            for s2 in seq:
+                if isinstance(s2, (ast.Case, ast.CaseRange, ast.Default)):
+                    walk([s2])
+                elif isinstance(s2, ast.Compound):
+                    dead_markers(s2.body)
+                elif isinstance(s2, ast.Label) and s2.stmt is not None:
+                    dead_markers([s2.stmt])
 
         def walk(seq):
             for s in seq:
                 if isinstance(s, (ast.Case, ast.CaseRange, ast.Default)):
-                    i = mi[0]
-                    mi[0] += 1
+                    i = mid[id(s)]
                     if not jmped[0]:
                         jmped[0] = True
                         tgt = l_end if sel is None else \
                             self._case_lbl[id(marks[sel][1])]
                         self._e("jmp {}".format(tgt))
                     if sel is None or i < sel:
+                        if sel is not None and s.stmt is not None:
+                            dead_markers([s.stmt])
                         continue           # dead arm: label AND body
                     if i == sel:
                         past[0] = True
