@@ -753,7 +753,7 @@ marked IN PLACE). MEASURED SHIP: raw F4 578->578 HONEST (no lawful fold
 delta exists; the brief's ~47 was arithmetic on the dead premises — the
 K-item mass is DCE/corpus-boundary law = wave-4+). MUTATORS AT THE NEW
 LEDGER: [plants numbers]. ACCEPTS FROZEN 630 (engine unchanged — blast by
-IDENTITY). WALK rc2, FIRST-RED QUOTE UNCHANGED (events/core.c:9122:584 §8, unit-path AM67), OBJECTS-BUILT 248, timer.o sha 4af1c1c82fdabc0e BYTE-IDENTICAL, LAB PRE=POST=0, DC-v4 rc0. SPOT-3 rc0 x3 + BYTE-STABLE x3 + assertU=0 x3, globals 96/18/61 (== card 12923 EXACT), DC-V4-CONCAT-SHIP rc0; RACE ROW: multi-target -j4 make raced syncconfig and deleted autoconf.h — the per-object -j1 lineage is the law. DC-v4 [n]. KERNEL TIER AT SHIP: 2840 passed 0 failed 0 skipped (1:49:24 own hands) — the 7 retargeted pins PASS, ZERO stale pins remain. TOTAL-KIND
+IDENTITY). WALK rc2, FIRST-RED QUOTE UNCHANGED (events/core.c:9122:584 §8, unit-path AM67), OBJECTS-BUILT 248, timer.o sha 4af1c1c82fdabc0e BYTE-IDENTICAL, LAB PRE=POST=0, DC-v4 rc0. SPOT-3 rc0 x3 + BYTE-STABLE x3 + assertU=0 x3, globals 96/18/61 (== card 12923 EXACT), DC-V4-CONCAT-SHIP rc0; RACE ROW: multi-target -j4 make raced syncconfig and deleted autoconf.h — the per-object -j1 lineage is the law. KERNEL TIER AT SHIP: 2840 passed 0 failed 0 skipped (1:49:24 own hands) — the 7 retargeted pins PASS, ZERO stale pins remain. TOTAL-KIND
 2840 collected vs 2815 (+25 = the new file's leg ids), posture collection INVARIANT.
 SUITE plain 2636 passed 0 failed AT COMMIT-0 and 2639 (2636+3 new plain legs) 0 failed AT COMMIT-1; CI 541de04 46317779578 success,
 c1261a7 46325539920 success. porcelain 0.
