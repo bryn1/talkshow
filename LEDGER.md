@@ -1107,3 +1107,51 @@ TWIN-DEAD-INFLATION plant (twin-live face verified BEFORE claiming RED —
 leak-form-retarget lesson); LIVE-F4 double-count re-run (counted-clear
 refused + named, 549-era scale). Battery 27p/9s at C2 bytes; FIDELITY-
 CLOSE row = the NEXT (LEDGER-only) commit's, per W5 precedent.
+
+M4b-W6 SHIP + LEDGER FIDELITY-CLOSE ROW (card 12967 / MC 12404.2.184,
+base b2fc1d3, final code sha 84d078f, pushed FF b2fc1d3..cc62778..4b7df17
+..84d078f): FINAL live-F4 = 0, EXECUTED (test_wbz2_live_f4_zero_final_
+dispositions): 554 = 410 K7 (m4waz1 four-leg receipts, W4) + 139 twin
+receipts (m4waz2 per-item verdicts from PRIMARY evidence — fresh twin nm,
+lab RAW map, kbuild definers, vmlinux, link-world — + executed stub-bind
+and item-NAMING RED legs) + 5 LINK-PROVIDED (__init_end class; System.map
+`?`-face, sims MEASURED P3 leg rc=0). WHAT RAW-554-STANDING MEANS: the
+raw scoreboard c-F4=554 is UNTOUCHED (raw law, AM55) — a disposition is
+not a deletion; every one of the 554 now carries a per-item, per-referrer
+green-leg trail (549 receipts + 5 filter-face dispositions), the emission
+debt stays RECORDED AND DISPOSITIONED, not erased; at a LINK-level
+posture the 139 twin-dead names remain real link-breaks of blcc objects
+with the engine-free path NAMED (endgame §7: {TWIN-DCE} or lds/keep,
+priced REJECTED for M4, FAMILY-8 later) — no fake-closes anywhere:
+unresolved-and-not-receiptable would have stayed live, NAMED, and the
+m4waz3 plants gate that refusal (marking a link-provided item
+engine-needed is REFUSED; receipting a twin-live item is NAMED RED).
+CLOSE MEASUREMENTS at final bytes: ZERO engine bytes (git diff
+b2fc1d3..HEAD -- blcc/ bin/ EMPTY; changed files = LEDGER+tests+fixtures
+only); TWO PRODUCTIONS byte-identical 630/630 (own-hands harvest-A vs
+gate-internal harvest-B, sha manifest pinned by value — one-hex-digit
+drift plant proved the gate SEES and NAMES it); DETERMINISM 5/5 +
+SENSITIVITY mutant MOVES all streams; WALK (-j1, own kcopy outside .tmp,
+lab RO PRE=POST=0) FIRST-RED QUOTE HOLDS VERBATIM (kernel/events/core.c:
+9122:584 sema §8 found 'call') + OBJECTS-BUILT 248 == W-table + timer.o
+4af1c1c82fdabc0e == W1 pin + DC-v4 rc=0 (20/20 delegations); PLANTS
+411-style RED + 3 fabrication forms + FILTER-BLINDNESS (synthetic + REAL
+specimen, runtime-verified face) + TWIN-DEAD-INFLATION (twin-live face
+verified BEFORE claiming RED = leak-form-retarget lesson) + LIVE-F4
+double-count refused+named + repo-scale fixture-tamper plants (fabricated
+receipt RED x4, sha-drift RED named, blind __init_end claim RED named x5)
+— ALL restored, porcelain 0; SUITE plain 2690p/0f/211sk at C1 bytes
+(+17 exact, skips UNMOVED); CI ci-plain-tier SUCCESS 5m51s AT LAST CODE
+SHA 84d078f (run-query gh as bryn1; earlier REDs at cc62778/4b7df17 = MY
+module-level listdir collection bug, NAMED + fixed by 84d078f — not test
+failures); KERNEL TIER RETAKE at final sha: FULL CLEAN rc=0 — 2900 passed
+1 skipped in 1:51:36, collected 2901 == plain 2690+211 EXACT (TOTAL-KIND
+COMPLETE + IDENTITY, 2884-era pin law; the 1 skip = W5's NAMED fixed-
+posture armcall skeleton, UNMOVED); run #1 at same bytes also rc=0 (my
+tail-pipe swallowed its counts — NAMED, not hidden; the captured rerun
+above is the ship number); porcelain 0 at tip; author code (MC 12967) via
+git -c ONLY (git config NEVER touched); every sweep ≤ -j8 with load-check;
+lab READ-ONLY streams-only PRE=POST=0; kcopy OUTSIDE .tmp; /dev/shm tags
+m4wb1*; evidence .tmp/m4-wb1-build/* (PROGRESS.md every phase + logs/) +
+.tmp/evidence/m4-wb1-build.log + m4-wb1-verdict.md ending VERIFY_EXIT +
+VERDICT.
