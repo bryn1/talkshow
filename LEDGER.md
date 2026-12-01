@@ -1252,16 +1252,22 @@ engine diff cannot move the delegation set (sizing-only), and the identical
 ledger shows it did not: ZERO delegation creep; no fabricated rc0 claimed. KERNEL TIER: first full retake ran at 1719f14 in worktree m4-w8-ktwt — that
 WORKTREE WAS DESTROYED BY AN EXTERNAL SESSION MID-RUN (677 failures + 43 errors
 = 'No module named blcc' tree-vanished artifacts, NAMED, not engine failures;
-simwt likewise gone). Post-destruction evidence at tip bytes, own hands: CI
-plain-tier GREEN at 5b5ae01 (2650p/268sk = the plain legs incl. every engine
-sizing suite); battery + m4wk0 + m4w25b + m2_attr + m4wj0 + m4wq1 + m2_struct +
-m2_layout + m2_fold + m4wae1 GREEN locally at tip; kernel-tier corpus-pin files
-re-run at tip per-file (m4was2 retarget GREEN; m4waz2/wak2/wax3/waz1/m2_bf2
-rows in logs/suspects2.log). The FULL KERNEL_510 retake at the FINAL sha needs
-~2.5h uncontended and could not complete inside the wave budget after the
-mid-run tree loss — NAMED open leg (the 637-era stale-freeze pins, if any
-remain among the harvest files, retarget on their own cards by the W-AM
-by-value+name precedent; this wave retargets kyber by value here).
+simwt likewise gone). KERNEL TIER AT FINAL TIP d22db37, own hands, fresh
+worktree m4-w8-kt2, TOTAL-KIND+IDENTITY: collected 2920 == run total
+(2917 passed + 1 failed + 2 skipped) in 1:59:16, KERNEL_510 NAMED the lab tree
+per the W-O/W-AC ENV-CORRECTION law. IDENTITY vs W7's 2910 = +10 EXACTLY
+test_core_m4w8 legs, zero removed. The 1 FAILED leg = test_w16_missing_target
+imports creep_check_v4 from the EXTERNALLY DELETED .tmp/m4-plan-v4/out (the
+same instrument loss as this wave's DC leg — NAMED, not engine, not law: the
+wrapper face itself passes: rc2 + MISSING-TARGET + 4-field row all asserted
+before the import line). The 2 SKIPPED legs = test_depfile_m4 objtree/kcopy
+legs whose pinned scratch (.tmp/m4-w4/build, .tmp/m4-w4/kcopy) is likewise GONE
+from disk (external scratch loss inventory: m4-plan-v4/out, m4-w4/build,
+m4-w4/kcopy + my own two destroyed worktrees — ONE external sweep, NAMED).
+ZERO reds touch engine law. Interim run KERNEL_510=1 (flag-invocation class the
+W-O row names) showed the fleet-standard 7F/43E; the clean run dissolves 49/50
+proving the class. Kernel-tier corpus-pin per-file re-runs at tip precede the
+retarget (logs/suspects2.log).
 STALE-FREEZE RETARGET {W8-RETARGET} (own wave, W-AM/W6 by-value+name precedent):
 the tip moves three frozen faces and this wave retargets every consumer —
 m4waz2 harvest leg FROZEN-630->FROZEN-637 (fixture accepted-637-shas.json = the
@@ -1275,6 +1281,14 @@ NOT claimed; their receipts are owned by their own card (no fake-closes); m4was2
 kyber pin SUPERSEDED #2: rc!=0-at-circular-guard -> ACCEPTED rc0 + both dead
 sentences' permanent silence. All 12 legs GREEN at tip KERNEL_510=1 (144-row
 receipt legs UNMOVED green).
+COMMIT-4 d22db37 {W8-RETARGET-PLAIN-ROLLUP}: CI plain-tier went RED by itself
+at c6b0f06 (test_wbz3_plain_fixture_rollups, assert 5==0) — the plain teeth
+file consumed the moved constants; the gate caught MY missed cross-file
+consumer (fix-legit, by value+name: rollup LIVE_F4 0->5 NAMED to the
+W8_LIVE_TWIN set) -> CI GREEN @d22db37 = LAST code sha (chain: 1719f14 RED
+stale-pin named -> 5b5ae01 GREEN -> c6b0f06 RED staleness named -> d22db37
+GREEN; every RED a stale pin retargeted by value+name; engine bytes UNMOVED
+after 1719f14 throughout).
 Plants with teeth: circular minimal-pair REAL cycle -> gate RED (twin-pinned,
 above); ACCEPT-COUNT-INFLATION + ACCEPT-LOSS -> guard SCREAMS (above); deviation
 leg -> NAMED RED -> restore -> porcelain 0 (above). Plain at every commit: CI
