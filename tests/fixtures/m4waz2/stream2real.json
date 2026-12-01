@@ -1,0 +1,252 @@
+{
+ "arch_x86_boot_compressed_ident_map_64.c.i": {
+  "obj": "arch/x86/boot/compressed/ident_map_64.o",
+  "rel": "arch/x86/boot/compressed/ident_map_64.c",
+  "world": "LINK-WORLD"
+ },
+ "arch_x86_boot_video-mode.c.i": {
+  "obj": "arch/x86/boot/video-mode.o",
+  "rel": "arch/x86/boot/video-mode.c",
+  "world": "LINK-WORLD"
+ },
+ "arch_x86_entry_vdso_vclock_gettime.c.i": {
+  "obj": "arch/x86/entry/vdso/vclock_gettime.o",
+  "rel": "arch/x86/entry/vdso/vclock_gettime.c",
+  "world": "LINK-WORLD"
+ },
+ "arch_x86_kernel_alternative.c.i": {
+  "obj": "arch/x86/kernel/alternative.o",
+  "rel": "arch/x86/kernel/alternative.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "arch_x86_kernel_cpu_cacheinfo.c.i": {
+  "obj": "arch/x86/kernel/cpu/cacheinfo.o",
+  "rel": "arch/x86/kernel/cpu/cacheinfo.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "arch_x86_kernel_dumpstack.c.i": {
+  "obj": "arch/x86/kernel/dumpstack.o",
+  "rel": "arch/x86/kernel/dumpstack.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "arch_x86_kernel_fpu_signal.c.i": {
+  "obj": "arch/x86/kernel/fpu/signal.o",
+  "rel": "arch/x86/kernel/fpu/signal.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "arch_x86_kernel_setup.c.i": {
+  "obj": "arch/x86/kernel/setup.o",
+  "rel": "arch/x86/kernel/setup.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "arch_x86_kernel_signal.c.i": {
+  "obj": "arch/x86/kernel/signal.o",
+  "rel": "arch/x86/kernel/signal.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "arch_x86_mm_init.c.i": {
+  "obj": "arch/x86/mm/init.o",
+  "rel": "arch/x86/mm/init.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "arch_x86_mm_ioremap.c.i": {
+  "obj": "arch/x86/mm/ioremap.o",
+  "rel": "arch/x86/mm/ioremap.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "arch_x86_mm_pat_set_memory.c.i": {
+  "obj": "arch/x86/mm/pat/set_memory.o",
+  "rel": "arch/x86/mm/pat/set_memory.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "arch_x86_mm_pkeys.c.i": {
+  "obj": "arch/x86/mm/pkeys.o",
+  "rel": "arch/x86/mm/pkeys.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "arch_x86_mm_tlb.c.i": {
+  "obj": "arch/x86/mm/tlb.o",
+  "rel": "arch/x86/mm/tlb.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "block_blk-core.c.i": {
+  "obj": "block/blk-core.o",
+  "rel": "block/blk-core.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "block_blk-map.c.i": {
+  "obj": "block/blk-map.o",
+  "rel": "block/blk-map.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "drivers_input_serio_serport.c.i": {
+  "obj": "drivers/input/serio/serport.o",
+  "rel": "drivers/input/serio/serport.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "drivers_pci_pci.c.i": {
+  "obj": "drivers/pci/pci.o",
+  "rel": "drivers/pci/pci.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "drivers_pci_probe.c.i": {
+  "obj": "drivers/pci/probe.o",
+  "rel": "drivers/pci/probe.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "drivers_pci_quirks.c.i": {
+  "obj": "drivers/pci/quirks.o",
+  "rel": "drivers/pci/quirks.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "drivers_pci_rebar.c.i": {
+  "obj": "drivers/pci/rebar.o",
+  "rel": "drivers/pci/rebar.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "drivers_tty_serial_8250_8250_port.c.i": {
+  "obj": "drivers/tty/serial/8250/8250_port.o",
+  "rel": "drivers/tty/serial/8250/8250_port.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "drivers_tty_serial_earlycon.c.i": {
+  "obj": "drivers/tty/serial/earlycon.o",
+  "rel": "drivers/tty/serial/earlycon.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "fs_libfs.c.i": {
+  "obj": "fs/libfs.o",
+  "rel": "fs/libfs.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "init_main.c.i": {
+  "obj": "init/main.o",
+  "rel": "init/main.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "kernel_dma_direct.c.i": {
+  "obj": "kernel/dma/direct.o",
+  "rel": "kernel/dma/direct.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "kernel_irq_chip.c.i": {
+  "obj": "kernel/irq/chip.o",
+  "rel": "kernel/irq/chip.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "kernel_panic.c.i": {
+  "obj": "kernel/panic.o",
+  "rel": "kernel/panic.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "kernel_printk_printk.c.i": {
+  "obj": "kernel/printk/printk.o",
+  "rel": "kernel/printk/printk.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "kernel_static_call.c.i": {
+  "obj": "kernel/static_call.o",
+  "rel": "kernel/static_call.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "kernel_sys.c.i": {
+  "obj": "kernel/sys.o",
+  "rel": "kernel/sys.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "kernel_time_ntp.c.i": {
+  "obj": "kernel/time/ntp.o",
+  "rel": "kernel/time/ntp.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "lib_kstrtox.c.i": {
+  "obj": "lib/kstrtox.o",
+  "rel": "lib/kstrtox.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "mm_debug.c.i": {
+  "obj": "mm/debug.o",
+  "rel": "mm/debug.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "mm_gup.c.i": {
+  "obj": "mm/gup.o",
+  "rel": "mm/gup.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "mm_ioremap.c.i": {
+  "obj": "mm/ioremap.o",
+  "rel": "mm/ioremap.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "mm_memfd.c.i": {
+  "obj": "mm/memfd.o",
+  "rel": "mm/memfd.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "mm_memory.c.i": {
+  "obj": "mm/memory.o",
+  "rel": "mm/memory.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "mm_mincore.c.i": {
+  "obj": "mm/mincore.o",
+  "rel": "mm/mincore.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "mm_mprotect.c.i": {
+  "obj": "mm/mprotect.o",
+  "rel": "mm/mprotect.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "mm_mremap.c.i": {
+  "obj": "mm/mremap.o",
+  "rel": "mm/mremap.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "mm_page_alloc.c.i": {
+  "obj": "mm/page_alloc.o",
+  "rel": "mm/page_alloc.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "mm_page_io.c.i": {
+  "obj": "mm/page_io.o",
+  "rel": "mm/page_io.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "mm_page_vma_mapped.c.i": {
+  "obj": "mm/page_vma_mapped.o",
+  "rel": "mm/page_vma_mapped.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "mm_rmap.c.i": {
+  "obj": "mm/rmap.o",
+  "rel": "mm/rmap.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "mm_shmem.c.i": {
+  "obj": "mm/shmem.o",
+  "rel": "mm/shmem.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "mm_swapfile.c.i": {
+  "obj": "mm/swapfile.o",
+  "rel": "mm/swapfile.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "mm_truncate.c.i": {
+  "obj": "mm/truncate.o",
+  "rel": "mm/truncate.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "mm_vmalloc.c.i": {
+  "obj": "mm/vmalloc.o",
+  "rel": "mm/vmalloc.c",
+  "world": "VMLINUX-LINKED"
+ },
+ "mm_vmscan.c.i": {
+  "obj": "mm/vmscan.o",
+  "rel": "mm/vmscan.c",
+  "world": "VMLINUX-LINKED"
+ }
+}

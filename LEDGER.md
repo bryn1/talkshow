@@ -1032,3 +1032,54 @@ PROGRESS.md every phase) + .tmp/evidence/m4-wba-build.log ending
 VERIFY_EXIT + m4-wba-verdict.md ending VERDICT; porcelain 0 at tip; git
 config NEVER touched; author code (MC 12957) via git -c only; every
 sweep ≤ -j8.
+
+M4b-W6 COMMIT-1 TWIN-RECEIPTS (card 12967 / MC 12404.2.184, base
+b2fc1d3): THE SHIPPED RECEIPT LAW EXTENDED TO THE 139 TWIN-DEAD live-F4
+items — REJECT-WITH-RECEIPT at item scale, ZERO engine bytes (ledger+tests
+only). PRE-WAVE AT OWN HANDS BEFORE ANY PIN (.tmp/m4-wb1-build, PROGRESS.md
+every phase): CLEAN-OK 0/706 mismatches; fresh harvest rows=706 objects=630
+accepts=630 SET-EQUAL vs sealed-630 (rc {0:630,2:71,3:5}); gcc-REC twins
+686, refused 20 EXACT; instrument lineage run UNCHANGED on own primary
+evidence (wau_objs law own-fork, z_twindefs, wau_ledger, wau_cause,
+z_twinreceipt, z_vreceipt) — every digest reproduced: c-F4=554 (a=9964
+b=1484 b2=16, U-items=12018, twin roll NO-TWIN 409/SAME 10/ABSENT 135),
+class table 554 = K7 410 / K1b 45 / K3 38 / K5 33 / K6 17 / K1a 10 / K1c 1
+COVERAGE 100%, 144-row receipt table 144/144 FULL row equality (139
+RECEIPTABLE-DEAD + 5 LEDGER-ARTIFACT), auditor VRECEIPT-OK disagree=0
+fabrications 3/3 RED on MY objects. Two NAMED universe drifts resolved by
+ADOPTING the sims law (refobjs walk = ALL 746 lab .o incl boot/vdso — my
+first walk's exclusion drifted exactly 89 boot/vdso-def-only names, none
+touching the 119 F4 names; refused-stream twin markers) → ref-universe,
+twin-defs and twin-undefs SET-EQUAL, 706 files. GATES NEW:
+test_core_m4waz2.py — the per-item verdict re-derives at test time from
+PRIMARY evidence only (fresh twin nm FULL tables incl. locals, lab
+System.map RAW, real kbuild defs, vmlinux image, live link-world face;
+precedence R0 first — leak-form lesson), leg1 stub-bind rc0+merged-nm-
+DEFINED and leg2 bare-link RED NAMING the item EXECUTED per receipt (139),
+the census law EXECUTED (a/b/b2/c → 554, K7 410 + fixture-144 SET-EQUAL
+BOTH directions), accepts-630 + ALL 630 object shas PINNED BY VALUE and
+re-executed (the zero-engine blast law AS A GATE — one engine byte reddens
+630/630 by name), holders why-face re-checked live; test_core_m4waz3.py —
+549-era teeth (lawlet revived at twin scale: one-short RED, 411-style
+count law, the three fabrication forms, counted-clear inflation refused
++NAMED) + verdict-precedence LEAK-FORM plant + the NEW FILTER-BLINDNESS
+plant (?-face: fixed ≠ blind or the plant is vacuous) + the NEW
+TWIN-DEAD-INFLATION plant + kernel-tier REAL-specimen plants with RUNTIME
+face re-verification before claiming RED (mm_truncate/block_invalidatepage
+twin-live; mm_page_alloc/__init_end System.map `?`-only). m4waz1 stale
+pins RETARGETED by value+name (TOTAL 578→554, LIVE 168→144, hist 554-era,
+live_is_168→_144_exact; LAW text untouched, own-hands re-measure cited —
+stale-pin retarget law). live-F4 144→5 AT THIS COMMIT: the five named
+__init_end-class items wait for COMMIT-2's ledger-filter disposition —
+unresolved-and-not-receiptable would stay live NAMED (no fake-closes).
+CLOSE EVIDENCE (measured at candidate bytes == final engine bytes; wave
+moves ZERO engine bytes, engine identity = git diff): fresh kcopy + fresh
+build OUTSIDE .tmp, -j1 deterministic, lab READ-ONLY PRE=POST=0; FIRST-RED
+QUOTE HOLDS VERBATIM (kernel/events/core.c:9122:584: sema: called object
+is not a 'function' or a 'function pointer' (§8 — blcc-only...), found
+'call'); OBJECTS-BUILT 248 == W-table EXACT; timer.o sha 4af1c1c82fdabc0e
+BYTE-IDENTICAL to the W1 pin; DC-v4 rc=0 over the walk delegate ledger
+(20/20 delegations); SUITE plain 2690 passed 0 failed 211 skipped AT
+CANDIDATE (+17 exact over W5's 2673, skips UNMOVED); twin-receipt battery
+17 legs green (cold 16:35 inside the gate, warm 18s, resumable, -j8 MAX,
+corpus PIN asserted at BOTH ends, /dev/shm tag m4wb1*).

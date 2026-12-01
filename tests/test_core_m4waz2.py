@@ -1,0 +1,449 @@
+r"""M4b WAVE 6 COMMIT-1 (card 12967 / MC 12404.2.184) — THE TWIN-RECEIPT WAVE:
+the SHIPPED receipt gate (test_core_m4waz1) EXTENDED to the 139 twin-dead
+live-F4 items. ZERO engine bytes (ledger+tests only); the blast law is the
+630/630 object byte-freeze this file EXECUTES (fixture #3 + live harvest).
+
+DESIGN TRUTH (CONTRACT): .tmp/evidence/m4-waz-sims.md §5-§7 (pricing-matrix,
+twinreceipts-144, the MEASURED P1/P2/P3 link legs). INSTRUMENT LINEAGE, run
+UNCHANGED on this wave's OWN primary evidence before any pin (.tmp/m4-wb1-build/):
+harvest law wau_objs.py (own fork wb1_objs.py, ONE delta abs-tree); universe
+rebuild wb1_universe.py; ledger wau_ledger.py; classes wau_cause.py; receipts
+z_twinreceipt.py; primary auditor z_vreceipt.py — every digest SET-EQUAL at
+own hands (144/144 rows, verdicts+legs FULL equality; VRECEIPT-OK, fabrica-
+tions 3/3 RED). This file promotes the AUDITED law to a repo gate: the
+per-item verdict re-derives at test time from PRIMARY evidence only
+(fresh blcc harvest, fresh gcc-REC twins, the lab, System.map RAW types) —
+digest bugs cannot pass here (the W-AZ auditor lesson).
+
+THE LAW (per live item (stream S, name N), the z_vreceipt law verbatim):
+  R1 DEAD-IN-TWIN-STREAM  N absent from the gcc-REC twin of S (FULL nm, locals
+                          in: a gcc -Os DCE-discarded holder carries no refs).
+  R2 DEAD-IN-TWIN-WORLD   N absent from EVERY gcc-REC twin object (defs+refs,
+                          incl. weak): the whole census world has no row.
+  R3 PROVIDED             N in System.map RAW (ANY type incl. lds `?`/`A` —
+                          the ledger's old TDRBVW filter could not see this
+                          face: the 5 `__init_end`-class items, dispositioned
+                          by COMMIT-2) OR defined by a real kbuild .o OR in
+                          the linked vmlinux image.
+  R0 LINK-WORLD           S's REAL object: NOT-BUILT or boot/vdso LINK-WORLD —
+                          the vmlinux link never sees that reference (the same
+                          universe-scope face as W4's K7-410 receipts).
+  Verdict precedence (R0 first — leak-form lesson, sims §8.5: a mis-specified
+  plant specimen LEAKS when precedence is guessed):
+    R0 off -> RECEIPTABLE-DEAD(TU-outside-vmlinux-link)   [universe-scope why]
+    R3     -> LEDGER-ARTIFACT(link-provided)                    [COMMIT-2 class]
+    R1&R2  -> RECEIPTABLE-DEAD(twin-nm)                    [twin-nm primary]
+    else   -> ENGINE-REQUIRED(nothing provides) — a receipt on such a row is
+              REFUSED and the item stays LIVE, NAMED. No fake-closes.
+  WHY cross-cut (cause-table, pinned BY VALUE): holders ALL twin-dead ->
+  DEAD-VIA-HOLDER; the receipt is the holder's twin-nm row.
+  REJECT-WITH-RECEIPT (m4waz1 law, legs re-executed HERE, per item):
+  leg1 STUB-BIND ld -r S.o+stub(N) rc0 AND merged nm DEFINES N; leg2 RED
+  full link of the bare referrer rc!=0 AND ld's stderr NAMES N (a nameless
+  RED is no receipt; ld is blind to lds faces — the PROVIDED rows still pass
+  both legs; it is R3 that dispositions them, measured P3 leg rc=0).
+
+CENSUS IDENTITY (executed, not quoted): the fresh 706-stream harvest classifies
+EVERY strong-U per the ledger law (a-CORPUS over the fresh 630 defs / b-VMLINUX
+TDRBVW / b2 refobjs / c-F4). RAW LAW OWNS THE SCOREBOARD: c-F4 = 554 exactly,
+partition 410 K7 (m4waz1 owns those receipts) + 144 twin-era items = the
+fixture, SET-EQUAL; live-F4 = 554 - 410 - 139 receipts = 5 at COMMIT-1 (the
+five named provided-class items wait for COMMIT-2's disposition — unresolved-
+and-not-receiptable would stay live too, named, never faked).
+
+BLAST LAW (zero-engine): every accepted object's sha is PINNED BY VALUE
+(accepted-630-shas.json, taken at b2fc1d3 at this wave's own hands) and
+re-EXECUTED here — 630/630 byte-IDENTICAL or the wave STOPs and NAMES. The
+accepts set is FROZEN-630 (lost/gained both empty, rc hist {0:630,2:71,3:5}).
+
+TEETH live in test_core_m4waz3.py (plain tier CI always sees): the revived
+saturation lawlet at the 549-era, 411-style count laws, the three fabrication
+forms incl. the LEAK-FORM-RETARGET lesson (every plant specimen verified
+twin-LIVE/provided at own hands BEFORE it is claimed dead), the NEW
+FILTER-BLINDNESS plant (?-type symbol NOT marked provided -> the item MUST
+stay live; marking it engine-needed REFUSES the whole wave) and the NEW
+TWIN-DEAD-INFLATION plant (a receipt on an item whose twin nm is LIVE goes
+RED and is NAMED).
+"""
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.environ.get("BLCC_REPO") or os.path.dirname(HERE)
+from test_core_m4w1 import STREAMS                       # noqa: E402
+from test_core_m4waz1 import (PIN, K7_TOKEN, _ledger_clean_src,  # noqa: E402
+                             _nm_defined, _run, lawlet)
+
+LAB = "/home/claudecode/Blaha/.tmp/m4-w4-gate/build-gcc"
+FIX = os.path.join(HERE, "fixtures", "m4waz2")
+TMP = os.environ.get("M4WB1_TMP") or "/dev/shm/m4wb1-gate"
+GCC_REC = ["-std=gnu89", "-Os", "-mno-sse", "-mno-sse2", "-mno-80387",
+           "-fno-stack-protector", "-fno-pic"]
+DEF_TYPES = set("TDRBVW")
+WORLD_OFF = ("arch/x86/boot/", "arch/x86/entry/vdso/")
+TOTAL_F4 = 554
+K7_COUNT = 410
+TWIN_ITEMS = 144
+TWIN_RECEIPTS = 139
+PROVIDED_ITEMS = 5          # the __init_end class: 4 K6 + 1 K1b, sysmap `?`
+LIVE_F4 = 5                 # 554 - 410 - 139 at COMMIT-1 (COMMIT-2 dispositions)
+RC_HIST = {0: 630, 2: 71, 3: 5}
+_STREAMS = sorted(f for f in os.listdir(STREAMS) if f.endswith(".i"))
+_HAVE = os.path.isdir(LAB) and os.path.isdir(STREAMS) and len(_STREAMS) == 706
+
+RECEIPTS = json.load(open(os.path.join(FIX, "receipts-144.json")))
+S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-630-shas.json")))
+TWIN_ROWS = {(r[0], r[1]): r for r in RECEIPTS}
+TWIN_STREAMS = sorted({r[0] for r in RECEIPTS})
+
+
+def verdict_law(r0_ok, r3_provided, r1_stream_dead, r2_world_dead):
+    """THE z_vreceipt law, precedence INCLUDED (R0 first). Returns the verdict
+    class; COMMIT-2 promotes PROVIDED to the dispositioned ledger class."""
+    if not r0_ok:
+        return "RECEIPTABLE-DEAD(TU-outside-vmlinux-link)"
+    if r3_provided:
+        return "LEDGER-ARTIFACT(link-provided)"
+    if r1_stream_dead and r2_world_dead:
+        return "RECEIPTABLE-DEAD(twin-nm)"
+    return "ENGINE-REQUIRED(nothing provides)"
+
+
+def instr_class(v):
+    return v.split(" +")[0]
+
+
+def _corpus_sha():
+    h = hashlib.sha256()
+    for f in _STREAMS:
+        h.update(f.encode())
+        h.update(open(os.path.join(STREAMS, f), "rb").read())
+    return len(_STREAMS), h.hexdigest()
+
+
+def _engine_sha():
+    h = hashlib.sha256()
+    for f in sorted(os.listdir(os.path.join(REPO, "blcc"))):
+        if f.endswith(".py"):
+            h.update(f.encode())
+            h.update(open(os.path.join(REPO, "blcc", f), "rb").read())
+    return h.hexdigest()[:16]
+
+
+_lock = threading.Lock()
+
+
+def _harvest(mode, objdir, rowsj):
+    """The census pass, RESUMABLE, corpus PIN asserted at BOTH ends (wau_objs
+    law). cwd=REPO/PYTHONPATH=REPO witness law; abspath objdir (W-AT law)."""
+    os.makedirs(objdir, exist_ok=True)
+    n0, sha0 = _corpus_sha()
+    assert n0 == 706 and sha0 == PIN, "corpus row moved - STOP"
+    done = set()
+    if os.path.exists(rowsj):
+        for l in open(rowsj):
+            r = json.loads(l)
+            if r[1] == 0 and r[3] and not os.path.exists(os.path.join(objdir, r[3])):
+                done = set()                    # object vanished: full redo
+                break
+            done.add(r[0])
+    todo = [f for f in _STREAMS if f not in done]
+    if todo:
+        os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+
+        def one(f):
+            stem = f[:-2]
+            obj = os.path.join(objdir, stem + ".o")
+            src = os.path.join(TMP, "clean", f)
+            with _lock:
+                if not os.path.exists(src):
+                    os.makedirs(os.path.dirname(src), exist_ok=True)
+                    open(src, "w", encoding="utf-8").write(_ledger_clean_src(f))
+            if mode == "blcc":
+                cmd = [sys.executable, "-m", "blcc", "-c", src, "-o", obj]
+                env = dict(os.environ, PYTHONPATH=REPO,
+                           PYTHONDONTWRITEBYTECODE="1")
+                cwd = REPO
+            else:
+                cmd = ["gcc"] + GCC_REC + ["-c", src, "-o", obj]
+                env = dict(os.environ)
+                cwd = TMP
+            p = subprocess.run(cmd, capture_output=True, text=True,
+                               timeout=1800, env=env, cwd=cwd)
+            osha = "" if p.returncode != 0 or not os.path.exists(obj) \
+                else hashlib.sha256(open(obj, "rb").read()).hexdigest()
+            if not osha and os.path.exists(obj):
+                os.unlink(obj)       # refused streams emit NO object (wau law)
+            with _lock:
+                with open(rowsj, "a") as fh:
+                    fh.write(json.dumps([f, p.returncode, osha,
+                                         os.path.basename(obj) if osha else ""])
+                             + "\n")
+        with ThreadPoolExecutor(max_workers=8) as ex:   # -j8 MAX, asserted law
+            list(ex.map(one, todo))
+    n1, sha1 = _corpus_sha()
+    assert sha1 == sha0, "corpus moved mid-harvest - STOP"
+    rows = {}
+    for l in open(rowsj):
+        r = json.loads(l)
+        rows[r[0]] = r
+    return rows
+
+
+_CACHE = {}
+
+
+def _blcc_rows():
+    if "blcc" not in _CACHE:
+        os.makedirs(TMP, exist_ok=True)
+        stamp = os.path.join(TMP, "engine-stamp")
+        want = "%s %s" % (_engine_sha(), PIN[:16])
+        if os.path.exists(stamp) and open(stamp).read() != want:
+            shutil.rmtree(os.path.join(TMP, "obj-blcc"), ignore_errors=True)
+            try:
+                os.unlink(os.path.join(TMP, "nm-blcc.jsonl"))
+            except FileNotFoundError:
+                pass
+        _CACHE["blcc"] = _harvest("blcc", os.path.join(TMP, "obj-blcc"),
+                                  os.path.join(TMP, "nm-blcc.jsonl"))
+        open(stamp, "w").write(want)
+    return _CACHE["blcc"]
+
+
+def _twin_rows():
+    if "gcc" not in _CACHE:
+        os.makedirs(TMP, exist_ok=True)
+        _CACHE["gcc"] = _harvest("gcc", os.path.join(TMP, "obj-gcc"),
+                                 os.path.join(TMP, "nm-gcc.jsonl"))
+    return _CACHE["gcc"]
+
+
+_uni_cache = {}
+
+
+def _lab_universe_raw():
+    """System.map RAW (name -> ALL types incl. `?`/`A`) + real-kbuild TDRBVW
+    defs over ALL 746 .o (sims law, W4 leg3 precedent) + the linked vmlinux
+    image face. READ-ONLY."""
+    if "lab" not in _uni_cache:
+        sysmap = {}
+        for ln in open(os.path.join(LAB, "System.map")):
+            p = ln.split()
+            if len(p) >= 3:
+                sysmap.setdefault(p[2], []).append(p[1])
+        objs = []
+        for dirpath, _, files in os.walk(LAB):
+            objs += [os.path.join(dirpath, f) for f in files
+                     if f.endswith(".o")]
+        assert objs, "the lab reference build is gone - the universe is empty"
+        refobjs = set()
+        for i in range(0, len(objs), 200):
+            p = _run(["nm", "-P", "--defined-only"] + objs[i:i + 200])
+            for ln in p.stdout.splitlines():
+                parts = ln.split()
+                if len(parts) >= 2 and parts[1] in DEF_TYPES:
+                    refobjs.add(parts[0])
+        vml = _run(["nm", "-P", os.path.join(LAB, "vmlinux")])
+        vmlsyms = {ln.split()[0] for ln in vml.stdout.splitlines()
+                   if len(ln.split()) >= 2}
+        _uni_cache["lab"] = (sysmap, refobjs, vmlsyms, objs)
+    return _uni_cache["lab"]
+
+
+def _twin_symbols():
+    """(per-stream full nm, twin-world full nm) over the FRESH gcc-REC twins —
+    FULL tables incl. locals (z_twindefs law: the DCE face lives in LOCALS)."""
+    if "twinsyms" not in _CACHE:
+        _twin_rows()
+        per, world = {}, set()
+        objs = sorted(os.path.join(TMP, "obj-gcc", f)
+                      for f in os.listdir(os.path.join(TMP, "obj-gcc"))
+                      if f.endswith(".o"))
+        for i in range(0, len(objs), 200):
+            p = _run(["nm", "-P"] + objs[i:i + 200])
+            cur = None
+            for ln in p.stdout.splitlines():
+                if ln.endswith(".o:"):
+                    cur = ln[:-1]                  # strip ONLY the colon
+                    per[cur] = set()
+                    continue
+                parts = ln.split()
+                if len(parts) >= 2 and cur:
+                    per[cur].add(parts[0])
+                    world.add(parts[0])
+        _CACHE["twinsyms"] = (per, world)
+    return _CACHE["twinsyms"]
+
+
+def _nm_undef_strong(path):
+    p = _run(["nm", "-P", path])
+    return {ln.split()[0] for ln in p.stdout.splitlines()
+            if len(ln.split()) >= 2 and ln.split()[1] == "U"}
+
+
+# ---------------------------------------------------------------------------
+# kernel tier — the census, executed
+# ---------------------------------------------------------------------------
+
+def test_wbz2_harvest_accepts_frozen_630_and_objects_frozen():
+    """ZERO-ENGINE blast law at gate scale: fresh harvest -> accepts SET-EQUAL
+    vs the sealed 630 face pinned here, rc-hist EXACT, and EVERY accepted
+    object sha byte-IDENTICAL to the b2fc1d3 manifest (one byte of engine
+    drift reddens this row by name)."""
+    pytest.skip("kernel-tier leg (needs lab+corpus)") if not _HAVE else None
+    rows = _blcc_rows()
+    assert len(rows) == 706
+    hist = {}
+    for r in rows.values():
+        hist[r[1]] = hist.get(r[1], 0) + 1
+    assert hist == RC_HIST, "accepts census moved: %s" % hist
+    acc = {f for f, r in rows.items() if r[1] == 0 and r[3]}
+    assert acc == set(SHA_MANIFEST), \
+        "accepted set != sealed-630 manifest: lost=%s gained=%s" % (
+            sorted(set(SHA_MANIFEST) - acc)[:5], sorted(acc - set(SHA_MANIFEST))[:5])
+    drift = [(f, SHA_MANIFEST[f], rows[f][2]) for f in sorted(acc)
+             if rows[f][2] != SHA_MANIFEST[f]]
+    assert not drift, "%d/%d objects MOVED (zero-engine law): %s" % (
+        len(drift), len(acc), drift[:5])
+
+
+def test_wbz2_census_population_set_equal_554():
+    """The ledger law EXECUTED on the fresh harvest: a-CORPUS over the fresh
+    630 global defs, b-VMLINUX (TDRBVW - the RAW-law scoreboard), b2 refobjs,
+    c-F4 = 554 EXACT, partition K7 410 (m4waz1-owned) + the 144-row fixture,
+    BOTH directions SET-EQUAL (extra F4 = an unpriced leak; missing = drift)."""
+    pytest.skip("kernel-tier leg") if not _HAVE else None
+    rows = _blcc_rows()
+    sysmap, refobjs, _, _ = _lab_universe_raw()
+    acc = {f: r for f, r in rows.items() if r[1] == 0 and r[3]}
+    defs = {f: _nm_defined(os.path.join(TMP, "obj-blcc", r[3])) for f, r in acc.items()}
+    corpus_defs = {}
+    for f, ds in defs.items():
+        for d in ds:
+            corpus_defs.setdefault(d, []).append(f)
+    f4 = set()
+    for f, r in acc.items():
+        obj = os.path.join(TMP, "obj-blcc", r[3])
+        for s in _nm_undef_strong(obj):
+            if [o for o in corpus_defs.get(s, []) if o != f]:
+                continue
+            if any(t in DEF_TYPES for t in sysmap.get(s, [])):
+                continue
+            if s in refobjs:
+                continue
+            f4.add((f, s))
+    k7 = {p for p in f4 if K7_TOKEN.match(p[1])}
+    twin = f4 - k7
+    assert len(k7) == K7_COUNT, "K7 face moved: %d" % len(k7)
+    assert len(f4) == TOTAL_F4, "raw c-F4 moved: %d (RAW law owns 554)" % len(f4)
+    assert twin == set(TWIN_ROWS), "twin-era population moved: extra=%s missing=%s" % (
+        sorted(twin - set(TWIN_ROWS))[:5], sorted(set(TWIN_ROWS) - twin)[:5])
+
+
+def test_wbz2_per_item_verdict_from_primary_evidence():
+    """Every one of the 144 rows re-derives ITS OWN verdict at test time from
+    primary evidence (fresh twin nm, lab RAW sysmap incl `?`, real kbuild defs,
+    vmlinux image, live link-world face) — and an ENGINE-REQUIRED row is a
+    REFUSAL, named (no fake-closes; unresolved-and-not-receiptable stays live)."""
+    pytest.skip("kernel-tier leg") if not _HAVE else None
+    rows = _blcc_rows()
+    tper, tworld = _twin_symbols()
+    sysmap, refobjs, vml, _ = _lab_universe_raw()
+    disagree = []
+    for st, item, klass, roll, verdict, ev in RECEIPTS:
+        obj = os.path.join(TMP, "obj-blcc", rows[st][3])
+        assert item in _nm_undef_strong(obj), \
+            "fixture pair (%s,%s) is no longer a LIVE U item - population drift" % (st, item)
+        m = S2REL[st]
+        labo = os.path.join(LAB, m["obj"])
+        r0_ok = os.path.exists(labo) and not m["obj"].startswith(WORLD_OFF)
+        twin_own = tper.get(os.path.join(TMP, "obj-gcc", st[:-2] + ".o"), None)
+        assert twin_own is not None, "twin oracle gone for %s" % st
+        r3 = bool(sysmap.get(item)) or item in refobjs or item in vml
+        r1 = item not in twin_own
+        mine = verdict_law(r0_ok, r3, r1, item not in tworld)
+        if mine != instr_class(verdict):
+            disagree.append((st, item, instr_class(verdict), mine,
+                             r0_ok, r3, item in twin_own, item in tworld))
+    assert not disagree, "primary-evidence DISAGREE: %s" % disagree[:6]
+
+
+def test_wbz2_receipt_legs_stub_and_named_red():
+    """REJECT-WITH-RECEIPT legs EXECUTED per receipted item (139): leg1 stub
+    bind rc0 + merged nm DEFINED; leg2 bare full link rc!=0 naming the item.
+    The five provided items carry the SAME legs (ld is lds-blind) - what
+    dispositions them is R3, measured P3 rc=0."""
+    pytest.skip("kernel-tier leg") if not _HAVE else None
+    rows = _blcc_rows()
+    os.makedirs(TMP, exist_ok=True)
+    reds = {}
+    for st in TWIN_STREAMS:
+        o = os.path.join(TMP, "barelink-%s.out" % st[:-2])
+        if not os.path.exists(o + ".rc"):
+            p = _run(["ld", "-o", o] + [os.path.join(TMP, "obj-blcc", rows[st][3])])
+            txt = (p.stdout + p.stderr)[:200000]
+            open(o + ".rc", "w").write("%d\n%s" % (p.returncode, txt))
+    for st, item, klass, roll, verdict, ev in RECEIPTS:
+        obj = os.path.join(TMP, "obj-blcc", rows[st][3])
+        stub = os.path.join(TMP, "tb-stub-%s.s" % item)
+        so = os.path.join(TMP, "tb-stub-%s.o" % item)
+        if not os.path.exists(so):
+            open(stub, "w").write(".globl %s\n%s: .zero 8\n" % (item, item))
+            g = _run(["gcc", "-c", stub, "-o", so])
+            assert g.returncode == 0, g.stderr[:200]
+        merged = os.path.join(TMP, "tb-merged-%s-%s.o" % (st[:-2], item))
+        l1 = _run(["ld", "-r", obj, so, "-o", merged])
+        assert l1.returncode == 0 and item in _nm_defined(merged), \
+            "leg1 STUB-BIND not green (%s,%s): rc=%d" % (st, item, l1.returncode)
+        rec = open(os.path.join(TMP, "barelink-%s.out" % st[:-2]) + ".rc").read()
+        rc, _, err = rec.partition("\n")
+        assert int(rc) != 0 and item in err, \
+            "leg2 RED-WITHOUT not green (%s,%s) rc=%s named=%s: " \
+            "a nameless RED is no receipt" % (st, item, rc, item in err)
+
+
+def test_wbz2_why_face_holders_and_class_partition_pinned():
+    """The WHY legs (cause-table BY VALUE): class hist EXACT over the 144 and
+    the DEAD-VIA-HOLDER cross-cut face: for every holder-flagged row the
+    holder is ABSENT from the stream twin (gcc DCEd it - the receipt IS the
+    holder's twin-nm row), re-checked live against the fresh twin nm."""
+    pytest.skip("kernel-tier leg") if not _HAVE else None
+    tper, _ = _twin_symbols()
+    from collections import Counter
+    hist = Counter(r[2] for r in RECEIPTS)
+    assert dict(hist) == {"K1b-DEAD-COPY-UNUSED-STATIC": 45, "K3-ASSERT-DEAD-BRANCH": 38,
+                          "K5-FOLDED-BRANCH-CALL": 33, "K6-LIVE-DATA-NO-DEFINER": 17,
+                          "K1a-DEAD-COPY-ZERO-SITE-INLINE": 10,
+                          "K1c-DEAD-COPY-OTHER-HOLDER": 1}, dict(hist)
+    vh = sum(1 for r in RECEIPTS if "DEAD-VIA-HOLDER" in r[4])
+    assert vh == 56, vh
+    bad = []
+    for st, item, klass, roll, verdict, ev in RECEIPTS:
+        if "DEAD-VIA-HOLDER" not in verdict:
+            continue
+        twin_own = tper.get(os.path.join(TMP, "obj-gcc", st[:-2] + ".o"), set())
+        for h in ev["holders"]:
+            if h in twin_own:
+                bad.append((st, item, h))
+    assert not bad, "holder claimed twin-dead but the FRESH twin defines it: %s" % bad[:6]
+
+
+def test_wbz2_live_f4_rollup_named_five():
+    """live-F4 = 554 - 410(K7, m4waz1-gated) - 139(twin receipts, gated HERE)
+    = 5 AT COMMIT-1, the five NAMED provided-class items (no silent zero)."""
+    prov = instr_class("LEDGER-ARTIFACT(link-provided)")
+    provided = [(r[0], r[1]) for r in RECEIPTS if instr_class(r[4]) == prov]
+    receipts = [r for r in RECEIPTS if r[4].startswith("RECEIPTABLE-DEAD")]
+    assert len(receipts) == TWIN_RECEIPTS and len(provided) == PROVIDED_ITEMS
+    assert all(r[1] == "__init_end" for r in provided), provided
+    live = TOTAL_F4 - K7_COUNT - len(receipts)
+    assert live == LIVE_F4, "live-F4 %d != 5 - the five named provided rows moved" % live

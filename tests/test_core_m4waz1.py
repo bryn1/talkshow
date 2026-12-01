@@ -12,12 +12,13 @@ HERE with own hands and promoted from a .tmp instrument to a repo gate):
   exceed the number of receipts (no family credit); duplicates collapse
   (no double-clear); a receipt for a non-table name buys nothing and is RED;
   a green-looking receipt aimed OUTSIDE the receipts-class buys nothing and
-  is RED. Hence live-F4 SATURATES at 578 - 410 = 168 once all 410 receipts
-  are green: 409 receipts give 169, not 168 — and 168 is EXACT (W-AY lawlet
-  run; this wave re-runs it over ITS OWN executed receipts).
+  is RED. Hence live-F4 SATURATES at 554 - 410 = 144 once all 410 receipts
+  are green: 409 give 145, not 144 — and 144 is EXACT (own re-run; W6
+  retargeted the pinned census BY VALUE, law untouched — see the pin block;
+  the twin+provided rollup of the 144 is m4waz2/m4waz3's disposition).
 
   F4 CENSUS LAW, REDEFINED TOTAL-vs-LIVE (this wave): the raw scoreboard
-  stays 578 (raw-law owns it, AM55); the LEDGER now ALSO states
+  stays 554 (raw-law owns it, AM55; W4-era face was 578); the LEDGER states
   live-F4 = total - receipted universe artifacts. The 410 K7 items (409
   `__ia32_sys_*`/`__ia32_compat_sys_*` table addresses + `sysctl_vals`) are
   UNIVERSE ARTIFACTS (W3 premise row 1 + W-AY §1: the census config exists
@@ -56,8 +57,8 @@ plant (an instrument that cannot see a REAL definition certifies paper).
 
 CLEANING LAW OF THIS FILE (lineage, named): the ledger universe is the
 CLEAN-DIR bytes (wax_phase0.py:53 law) — strip `# ` linemarker lines, KEEP
-`#pragma`/`#define` lines verbatim (that is what produced the 630/578
-census; own-hands re-derive 0/706 mismatches vs the W-AY CLEAN-DIR).
+`#pragma`/`#define` verbatim (made the 630/578 W4-era census; W6: 630/554,
+same bytes, 0/706 CLEAN-DIR mismatches — .tmp/m4-wb1-build/logs/clean.log).
 test_core_m4wax3's stricter all-# strip is ITS pin of ITS streams; the
 divergence stays a MEASURED pin, never an accident. Corpus PIN 22655bf4…
 asserted; the lab (.tmp/m4-w4-gate/build-gcc) is READ-ONLY, streams-only.
@@ -80,14 +81,14 @@ PIN = "22655bf48c05bd7aa7246f8557d641e7410453bf7b977d886f0170d4955eccaa"
 TMP = os.environ.get("M4WAZ_TMP") or "/dev/shm/m4waz1_%s_%d" % (
     os.environ.get("M4WAZ_TAG", "x"), os.getpid())
 
-# The adjudicated ledger facts this wave re-derives at ship, pinned BY VALUE
-# (own hands, .tmp/m4-waz-build logs; hist == W-AY class table, COVERAGE
-# 578/578: 410+47+47+38+17+14+4+1 = 578):
-TOTAL_F4 = 578
-LIVE_F4 = 168                       # 578 - 410, the saturation floor, EXACT
+# Ledger facts pinned BY VALUE, RETARGETED W6 own hands (.tmp/m4-wb1-build:
+# wau_ledger + wau_cause UNCHANGED on this wave's fresh harvest; COVERAGE
+# 554/554 = 410+45+38+33+17+10+1; W4-era 578 hist pre-W5-movers):
+TOTAL_F4 = 554
+LIVE_F4 = 144                       # 554 - 410, the saturation floor, EXACT
 K7 = "K7-NONTEXT-REF"
-CLASS_HIST = {"K7-NONTEXT-REF": 410, "K1b": 47, "K5": 47, "K3": 38,
-              "K6": 17, "K1a": 14, "K1d": 4, "K1c": 1}
+CLASS_HIST = {"K7-NONTEXT-REF": 410, "K1b": 45, "K3": 38, "K5": 33,
+              "K6": 17, "K1a": 10, "K1c": 1}
 REFERRERS = {"arch_x86_entry_syscall_32.c.i": 409,
              "drivers_tty_tty_ldisc.c.i": 1}
 # The out-of-class plant pair is REUSED from W3's ADJUDICATED assert-family
@@ -148,7 +149,7 @@ def lawlet(total, table, k7_pairs, receipts):
 
 def saturation(counts, expect):
     """count law: per-stream item counts AND the total must equal the
-    adjudicated expectations — 409 cannot claim 168, asking 411 is RED."""
+    adjudicated expectations — 409 cannot claim 144, asking 411 is RED."""
     return counts == expect and sum(counts.values()) == sum(expect.values())
 
 
@@ -489,7 +490,7 @@ def test_waz_corpus_pin():
 
 @_KG
 def test_waz_class_hist_is_the_pinned_total():
-    assert sum(CLASS_HIST.values()) == TOTAL_F4 == 578
+    assert sum(CLASS_HIST.values()) == TOTAL_F4 == 554
     assert CLASS_HIST[K7] == 410
 
 
@@ -551,14 +552,14 @@ def test_waz_leg3_plant_definer_BITES(tmp_path):
 
 
 @_KG
-def test_waz_lawlet_live_is_168_exact():
+def test_waz_lawlet_live_is_144_exact():
     rows = list(_all_rows().values())
     assert len(rows) == 410
     live, cleared, reds = lawlet(TOTAL_F4, _table(), _k7_pairs(), rows)
     assert reds == [], "receipts not all-green: %s" % reds[:4]
     assert len(cleared) == 410
     assert live == LIVE_F4 == TOTAL_F4 - 410, \
-        "live-F4 %d != 168 — the saturation floor moved WITHOUT new fixes " \
+        "live-F4 %d != 144 — the saturation floor moved WITHOUT new fixes " \
         "measured into a NEW class table (lawlet law: receipts clear " \
         "receipts-class items only)" % live
 
@@ -567,7 +568,7 @@ def test_waz_lawlet_live_is_168_exact():
 def test_waz_saturation_plants_on_real_rows_RED():
     rows = list(_all_rows().values())
     table, k7 = _table(), _k7_pairs()
-    # missing: drop one row -> 409 cannot claim 168
+    # missing: drop one row -> 409 cannot claim 144
     live, _, reds = lawlet(TOTAL_F4, table, k7, rows[:-1])
     assert live == LIVE_F4 + 1 and any(r[1] == "missing-receipt"
                                        for r in reds), (live, reds[:2])

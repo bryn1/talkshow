@@ -1,0 +1,2918 @@
+[
+ [
+  "arch_x86_boot_compressed_ident_map_64.c.i",
+  "_head",
+  "K6-LIVE-DATA-NO-DEFINER",
+  "GCC-SAME",
+  "RECEIPTABLE-DEAD(TU-outside-vmlinux-link)",
+  {
+   "holders": [
+    "do_pf_error",
+    "initialize_identity_maps"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "LINK-WORLD(arch/x86/boot/compressed/ident_map_64.o)",
+   "r1": false,
+   "r2": false,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_boot_compressed_ident_map_64.c.i",
+  "_pgtable",
+  "K6-LIVE-DATA-NO-DEFINER",
+  "GCC-SAME",
+  "RECEIPTABLE-DEAD(TU-outside-vmlinux-link)",
+  {
+   "holders": [
+    "initialize_identity_maps"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "LINK-WORLD(arch/x86/boot/compressed/ident_map_64.o)",
+   "r1": false,
+   "r2": false,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_boot_video-mode.c.i",
+  "video_cards",
+  "K6-LIVE-DATA-NO-DEFINER",
+  "GCC-SAME",
+  "RECEIPTABLE-DEAD(TU-outside-vmlinux-link)",
+  {
+   "holders": [
+    "mode_defined",
+    "probe_cards",
+    "raw_set_mode"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "LINK-WORLD(arch/x86/boot/video-mode.o)",
+   "r1": false,
+   "r2": false,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_boot_video-mode.c.i",
+  "video_cards_end",
+  "K6-LIVE-DATA-NO-DEFINER",
+  "GCC-SAME",
+  "RECEIPTABLE-DEAD(TU-outside-vmlinux-link)",
+  {
+   "holders": [
+    "mode_defined",
+    "probe_cards",
+    "raw_set_mode"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "LINK-WORLD(arch/x86/boot/video-mode.o)",
+   "r1": false,
+   "r2": false,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_entry_vdso_vclock_gettime.c.i",
+  "vvar__vdso_data",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-SAME",
+  "RECEIPTABLE-DEAD(TU-outside-vmlinux-link) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "__cvdso_clock_getres",
+    "__cvdso_clock_gettime",
+    "__cvdso_gettimeofday",
+    "__cvdso_time"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "LINK-WORLD(arch/x86/entry/vdso/vclock_gettime.o)",
+   "r1": false,
+   "r2": false,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_kernel_alternative.c.i",
+  "__retpoline_sites",
+  "K6-LIVE-DATA-NO-DEFINER",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "alternative_instructions"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_kernel_alternative.c.i",
+  "__retpoline_sites_end",
+  "K6-LIVE-DATA-NO-DEFINER",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "alternative_instructions"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_kernel_alternative.c.i",
+  "__return_sites",
+  "K6-LIVE-DATA-NO-DEFINER",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "alternative_instructions"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_kernel_alternative.c.i",
+  "__return_sites_end",
+  "K6-LIVE-DATA-NO-DEFINER",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "alternative_instructions"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_kernel_cpu_cacheinfo.c.i",
+  "cpu_llc_shared_map",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "__cache_amd_cpumap_setup"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_kernel_dumpstack.c.i",
+  "_debug_pagealloc_enabled_early",
+  "K6-LIVE-DATA-NO-DEFINER",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "__die_header"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_kernel_fpu_signal.c.i",
+  "convert_from_fxsr",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "copy_fpstate_to_sigframe"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_kernel_fpu_signal.c.i",
+  "convert_to_fxsr",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "__fpu__restore_sig"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_kernel_fpu_signal.c.i",
+  "fpregs_soft_set",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "__fpu__restore_sig"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_kernel_setup.c.i",
+  "efi_init",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "dump_kernel_offset"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_kernel_setup.c.i",
+  "efi_mem_type",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "dump_kernel_offset"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_kernel_setup.c.i",
+  "efi_memblock_x86_reserve_range",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "dump_kernel_offset"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_kernel_signal.c.i",
+  "ia32_setup_frame",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "setup_rt_frame"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_kernel_signal.c.i",
+  "ia32_setup_rt_frame",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "setup_rt_frame"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_mm_init.c.i",
+  "__init_end",
+  "K6-LIVE-DATA-NO-DEFINER",
+  "GCC-SAME",
+  "LEDGER-ARTIFACT(link-provided)",
+  {
+   "holders": [
+    "free_initmem"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": false,
+   "r2": false,
+   "r3": true,
+   "refobj_def": false,
+   "sysmap_types": [
+    "?"
+   ]
+  }
+ ],
+ [
+  "arch_x86_mm_init.c.i",
+  "_debug_pagealloc_enabled_early",
+  "K6-LIVE-DATA-NO-DEFINER",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "free_init_pages",
+    "pgprot2cachemode"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_mm_ioremap.c.i",
+  "__compiletime_assert_289",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "early_ioremap_init"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_mm_ioremap.c.i",
+  "early_memremap_decrypted",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "early_memremap_is_setup_data"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_mm_ioremap.c.i",
+  "efi_mem_attributes",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "__ioremap_check_other",
+    "memremap_should_map_decrypted"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_mm_ioremap.c.i",
+  "efi_mem_type",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "__ioremap_check_other",
+    "memremap_is_efi_data",
+    "memremap_should_map_decrypted"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_mm_pat_set_memory.c.i",
+  "_debug_pagealloc_enabled_early",
+  "K6-LIVE-DATA-NO-DEFINER",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "__change_page_attr_set_clr",
+    "split_large_page"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_mm_pkeys.c.i",
+  "__compiletime_assert_220",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "init_pkru_write_file"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "arch_x86_mm_tlb.c.i",
+  "__compiletime_assert_219",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "tlbflush_write_file"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "block_blk-core.c.i",
+  "__blk_crypto_bio_prep",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "__submit_bio",
+    "__submit_bio_noacct_mq"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "block_blk-core.c.i",
+  "__blk_crypto_rq_bio_prep",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "blk_rq_prep_clone"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "block_blk-core.c.i",
+  "__blk_crypto_rq_get_keyslot",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "blk_insert_cloned_request"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "block_blk-core.c.i",
+  "__blk_crypto_rq_put_keyslot",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "blk_update_request"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "block_blk-map.c.i",
+  "__bio_crypt_free_ctx",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "blk_rq_append_bio"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "drivers_input_serio_serport.c.i",
+  "__invalid_size_argument_for_IOC",
+  "K6-LIVE-DATA-NO-DEFINER",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "serport_ldisc_ioctl"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "drivers_pci_pci.c.i",
+  "__compiletime_assert_244",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "pcie_has_flr"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "drivers_pci_pci.c.i",
+  "__compiletime_assert_245",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "pcie_has_flr"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "drivers_pci_probe.c.i",
+  "__compiletime_assert_236",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "set_pcie_port_type"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "drivers_pci_probe.c.i",
+  "__compiletime_assert_237",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "set_pcie_port_type"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "drivers_pci_quirks.c.i",
+  "__compiletime_assert_837",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "aspm_l1_acceptable_latency"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "drivers_pci_quirks.c.i",
+  "__compiletime_assert_838",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "aspm_l1_acceptable_latency"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "drivers_pci_quirks.c.i",
+  "__compiletime_assert_842",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "aspm_l1_acceptable_latency"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "drivers_pci_quirks.c.i",
+  "__compiletime_assert_843",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "aspm_l1_acceptable_latency"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "drivers_pci_rebar.c.i",
+  "__compiletime_assert_220",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "pci_restore_rebar_state"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "drivers_pci_rebar.c.i",
+  "__compiletime_assert_221",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "pci_restore_rebar_state"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "drivers_tty_serial_8250_8250_port.c.i",
+  "__bad_udelay",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "size_fifo"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "drivers_tty_serial_earlycon.c.i",
+  "__compiletime_assert_195",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "earlycon_init"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "fs_libfs.c.i",
+  "__compiletime_assert_291",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "simple_attr_write_xsigned"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "init_main.c.i",
+  "__init_end",
+  "K6-LIVE-DATA-NO-DEFINER",
+  "GCC-SAME",
+  "LEDGER-ARTIFACT(link-provided)",
+  {
+   "holders": [
+    "free_initmem"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": false,
+   "r2": false,
+   "r3": true,
+   "refobj_def": false,
+   "sysmap_types": [
+    "?"
+   ]
+  }
+ ],
+ [
+  "kernel_dma_direct.c.i",
+  "arch_dma_alloc",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "dma_direct_alloc"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "kernel_dma_direct.c.i",
+  "arch_dma_free",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "dma_direct_free"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "kernel_dma_direct.c.i",
+  "arch_dma_set_uncached",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "dma_direct_alloc"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "kernel_dma_direct.c.i",
+  "dma_alloc_from_pool",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "dma_direct_alloc_from_pool"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "kernel_dma_direct.c.i",
+  "dma_common_contiguous_remap",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "dma_direct_alloc"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "kernel_irq_chip.c.i",
+  "irq_do_set_affinity",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "irq_startup"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "kernel_panic.c.i",
+  "__bad_udelay",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "panic"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "kernel_printk_printk.c.i",
+  "__init_end",
+  "K6-LIVE-DATA-NO-DEFINER",
+  "GCC-SAME",
+  "LEDGER-ARTIFACT(link-provided)",
+  {
+   "holders": [
+    "printk_late_init"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": false,
+   "r2": false,
+   "r3": true,
+   "refobj_def": false,
+   "sysmap_types": [
+    "?"
+   ]
+  }
+ ],
+ [
+  "kernel_static_call.c.i",
+  "__init_end",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-SAME",
+  "LEDGER-ARTIFACT(link-provided) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "__static_call_init"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": false,
+   "r2": false,
+   "r3": true,
+   "refobj_def": false,
+   "sysmap_types": [
+    "?"
+   ]
+  }
+ ],
+ [
+  "kernel_sys.c.i",
+  "update_rlimit_cpu",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "do_prlimit"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "kernel_time_ntp.c.i",
+  "rtc_set_ntp_time",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "sync_rtc_clock"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "lib_kstrtox.c.i",
+  "__compiletime_assert_129",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "kstrtobool_from_user"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "lib_kstrtox.c.i",
+  "__compiletime_assert_132",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "kstrtoull_from_user"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "lib_kstrtox.c.i",
+  "__compiletime_assert_135",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "kstrtoll_from_user"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "lib_kstrtox.c.i",
+  "__compiletime_assert_138",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "kstrtoul_from_user"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "lib_kstrtox.c.i",
+  "__compiletime_assert_141",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "kstrtol_from_user"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "lib_kstrtox.c.i",
+  "__compiletime_assert_144",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "kstrtouint_from_user"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "lib_kstrtox.c.i",
+  "__compiletime_assert_147",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "kstrtoint_from_user"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "lib_kstrtox.c.i",
+  "__compiletime_assert_150",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "kstrtou16_from_user"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "lib_kstrtox.c.i",
+  "__compiletime_assert_153",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "kstrtos16_from_user"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "lib_kstrtox.c.i",
+  "__compiletime_assert_156",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "kstrtou8_from_user"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "lib_kstrtox.c.i",
+  "__compiletime_assert_159",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "kstrtos8_from_user"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_debug.c.i",
+  "hugetlb_basepage_index",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "__dump_page"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_gup.c.i",
+  "__compiletime_assert_289",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "follow_pmd_mask"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_gup.c.i",
+  "__compiletime_assert_306",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "__gup_device_huge_pmd"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_gup.c.i",
+  "__compiletime_assert_307",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "__gup_device_huge_pud"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_gup.c.i",
+  "__compiletime_assert_308",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "gup_huge_pgd"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_gup.c.i",
+  "follow_trans_huge_pmd",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "follow_pmd_mask"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_ioremap.c.i",
+  "arch_sync_kernel_mappings",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "ioremap_page_range"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_memfd.c.i",
+  "__compiletime_assert_301",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "memfd_tag_pins"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_memfd.c.i",
+  "__compiletime_assert_302",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "memfd_wait_for_pins"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_memory.c.i",
+  "__compiletime_assert_308",
+  "K1a-DEAD-COPY-ZERO-SITE-INLINE",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "zap_pmd_range"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_memory.c.i",
+  "__compiletime_assert_309",
+  "K1a-DEAD-COPY-ZERO-SITE-INLINE",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "zap_pmd_range"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_memory.c.i",
+  "__compiletime_assert_310",
+  "K1a-DEAD-COPY-ZERO-SITE-INLINE",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "zap_pud_range"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_memory.c.i",
+  "__compiletime_assert_338",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "do_set_pmd"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_memory.c.i",
+  "arch_sync_kernel_mappings",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "__apply_to_page_range"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_memory.c.i",
+  "copy_huge_pmd",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "copy_page_range"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_memory.c.i",
+  "copy_huge_pud",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "copy_page_range"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_memory.c.i",
+  "do_huge_pmd_anonymous_page",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "__handle_mm_fault"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_memory.c.i",
+  "do_huge_pmd_wp_page",
+  "K1a-DEAD-COPY-ZERO-SITE-INLINE",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "wp_huge_pmd"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_memory.c.i",
+  "huge_pmd_set_accessed",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "__handle_mm_fault"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_memory.c.i",
+  "huge_pud_set_accessed",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "__handle_mm_fault"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_memory.c.i",
+  "linear_hugepage_index",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "__handle_mm_fault",
+    "print_bad_pte"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_memory.c.i",
+  "zap_huge_pmd",
+  "K1a-DEAD-COPY-ZERO-SITE-INLINE",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "zap_pmd_range"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_memory.c.i",
+  "zap_huge_pud",
+  "K1a-DEAD-COPY-ZERO-SITE-INLINE",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "zap_pud_range"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_mincore.c.i",
+  "linear_hugepage_index",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "__mincore_unmapped_range"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_mprotect.c.i",
+  "__compiletime_assert_302",
+  "K1a-DEAD-COPY-ZERO-SITE-INLINE",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "change_pmd_range"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_mprotect.c.i",
+  "__compiletime_assert_303",
+  "K1a-DEAD-COPY-ZERO-SITE-INLINE",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "change_pmd_range"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_mprotect.c.i",
+  "__compiletime_assert_304",
+  "K1a-DEAD-COPY-ZERO-SITE-INLINE",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "change_pmd_range"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_mprotect.c.i",
+  "change_huge_pmd",
+  "K1a-DEAD-COPY-ZERO-SITE-INLINE",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "change_pmd_range"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_mremap.c.i",
+  "__compiletime_assert_299",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "move_page_tables"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_mremap.c.i",
+  "move_huge_pmd",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "move_page_tables"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_page_alloc.c.i",
+  "__init_end",
+  "K6-LIVE-DATA-NO-DEFINER",
+  "GCC-SAME",
+  "LEDGER-ARTIFACT(link-provided)",
+  {
+   "holders": [
+    "mem_init_print_info"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": false,
+   "r2": false,
+   "r3": true,
+   "refobj_def": false,
+   "sysmap_types": [
+    "?"
+   ]
+  }
+ ],
+ [
+  "mm_page_alloc.c.i",
+  "_debug_pagealloc_enabled",
+  "K6-LIVE-DATA-NO-DEFINER",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "__free_pages_ok",
+    "__rmqueue_pcplist",
+    "free_pcp_prepare",
+    "post_alloc_hook"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_page_io.c.i",
+  "__frontswap_load",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "swap_readpage"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_page_io.c.i",
+  "__frontswap_store",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "swap_writepage"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_page_vma_mapped.c.i",
+  "hugetlb_basepage_index",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "page_mapped_in_vma",
+    "page_vma_mapped_walk"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_rmap.c.i",
+  "hugetlb_basepage_index",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "page_address_in_vma",
+    "page_mkclean_one",
+    "rmap_walk_anon",
+    "rmap_walk_file",
+    "try_to_unmap_one"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_rmap.c.i",
+  "linear_hugepage_index",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "__page_set_anon_rmap"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_313",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "shmem_add_to_page_cache"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_314",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "shmem_add_to_page_cache"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_315",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "shmem_add_to_page_cache"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_318",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "shmem_punch_compound"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_326",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "shmem_getattr"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_333",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "shmem_alloc_hugepage"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_334",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "shmem_alloc_hugepage"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_335",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "shmem_alloc_hugepage"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_336",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "shmem_alloc_hugepage"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_337",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "shmem_alloc_and_acct_page"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_338",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "shmem_getpage_gfp"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_339",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "shmem_getpage_gfp"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_340",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "shmem_getpage_gfp"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_341",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "shmem_getpage_gfp"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_342",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "shmem_get_unmapped_area"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_343",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "shmem_get_unmapped_area"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_344",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "shmem_get_unmapped_area"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_345",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "shmem_get_unmapped_area"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_346",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "shmem_get_unmapped_area"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_347",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "shmem_get_unmapped_area"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_348",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "shmem_get_unmapped_area"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "__compiletime_assert_353",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "shmem_write_end"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_shmem.c.i",
+  "linear_hugepage_index",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "shmem_mfill_atomic_pte",
+    "shmem_swap_usage"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_swapfile.c.i",
+  "__compiletime_assert_336",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "page_trans_huge_map_swapcount"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_swapfile.c.i",
+  "__compiletime_assert_340",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "page_trans_huge_map_swapcount"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_swapfile.c.i",
+  "__frontswap_invalidate_area",
+  "K1c-DEAD-COPY-OTHER-HOLDER",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "__do_sys_swapoff"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_swapfile.c.i",
+  "__frontswap_invalidate_page",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "swap_range_free"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_truncate.c.i",
+  "__compiletime_assert_290",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "__invalidate_mapping_pages"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_truncate.c.i",
+  "__compiletime_assert_291",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "__invalidate_mapping_pages"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_truncate.c.i",
+  "dax_delete_mapping_entry",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "truncate_exceptional_pvec_entries"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_truncate.c.i",
+  "dax_invalidate_mapping_entry_sync",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "invalidate_exceptional_entry2"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_vmalloc.c.i",
+  "_debug_pagealloc_enabled",
+  "K1b-DEAD-COPY-UNUSED-STATIC",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm) + DEAD-VIA-HOLDER(all holders twin-dead)",
+  {
+   "holders": [
+    "free_unmap_vmap_area",
+    "vb_free"
+   ],
+   "holders_dead": true,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_vmalloc.c.i",
+  "arch_sync_kernel_mappings",
+  "K5-FOLDED-BRANCH-CALL",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "map_kernel_range_noflush",
+    "unmap_kernel_range_noflush"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_vmscan.c.i",
+  "__compiletime_assert_196",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "shrink_page_list"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_vmscan.c.i",
+  "__compiletime_assert_331",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "try_to_free_pages"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_vmscan.c.i",
+  "__compiletime_assert_332",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "try_to_free_pages"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ],
+ [
+  "mm_vmscan.c.i",
+  "__compiletime_assert_333",
+  "K3-ASSERT-DEAD-BRANCH",
+  "GCC-TWIN-ABSENT",
+  "RECEIPTABLE-DEAD(twin-nm)",
+  {
+   "holders": [
+    "try_to_free_pages"
+   ],
+   "holders_dead": false,
+   "oracle": true,
+   "r0": "VMLINUX-LINKED",
+   "r1": true,
+   "r2": true,
+   "r3": false,
+   "refobj_def": false,
+   "sysmap_types": []
+  }
+ ]
+]
