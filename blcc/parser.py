@@ -9,6 +9,7 @@ expr_parser.py; type SIZING is codegen's (§4 table), never done here.
 """
 from __future__ import annotations
 
+import dataclasses
 from typing import Dict, List, Optional, Tuple
 
 from blcc import ast, predef
@@ -233,8 +234,17 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 if ma is None:
                     return None
                 a = max(a, self._malign_f(m, packed, ma, ty))
-            ov = self._tag_aligned(ty, ty)
-            return max(a, ov or 0)
+            # W8: NAME rail REPLACES the view's align (m16); under the
+            # tag's OWN natural pass both raises are skipped (the answer
+            # is the natural align).
+            nat = (ty.tag, ty.is_union) == getattr(self, "_natural", None)
+            if not nat:
+                n_ov = self._name_aligned(ty, ty)
+                if n_ov is not None:
+                    return n_ov
+                ov = self._tag_aligned(ty, ty)
+                return max(a, ov or 0)
+            return a
         return None
 
     def _ff(self, reason) -> None:
@@ -590,6 +600,18 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             return None
         key = (t.tag, t.is_union)
         if key in self._sizing:
+            # M4 W8 (card 12976): the NATURAL pass — gcc evaluates an
+            # attribute ARGUMENT against the tag's natural layout, ONE
+            # pass, no fixed point (m01: smp.h:40 `__aligned__(sizeof
+            # (struct self))` is rc0; the W2.5b NAMED deviation closed
+            # here). Re-entry under the tag's own NAME-attr fold is that
+            # evaluation; the impl arms SKIP attribute application for
+            # `self._natural`, so the pass answers the natural layout
+            # and terminates. A re-entry under NO natural pass (or under
+            # another tag's) stays the W-K LOUD — the real cycle (m03/
+            # m08, W-K's mutual-def pair) keeps its teeth.
+            if key == getattr(self, "_natural", None):
+                return None
             self._sema(t, "circular layout dependency: '{}{}' is being "
                        "sized while its 'aligned' attribute argument "
                        "sizes it (§2.13 cycle guard)"
@@ -697,7 +719,11 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                     if base is None:
                         return None
                     align = max(align, self._malign_f(m, packed, base, ty))
-                ov = self._tag_aligned(ty, ty)
+                # W8 SIZE arm: the NAME rail never rounds up this node's
+                # own size (m12); the natural pass skips every raise.
+                ov = (None if (ty.tag, ty.is_union) == getattr(
+                          self, "_natural", None)
+                      else self._tag_aligned(ty, ty))
                 align = max(align, ov or 0)
                 total = max(mss + [0])
                 return (total + align - 1) // align * align
@@ -762,7 +788,11 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 off = (off_bit + 7) // 8
                 off = (off + mal - 1) // mal * mal if mal > 1 else off
                 off_bit = (off + ms) * 8
-            ov = self._tag_aligned(ty, ty)
+            # W8 SIZE arm (struct half): name rail excluded, natural
+            # pass skips raises (see the union arm above).
+            ov = (None if (ty.tag, ty.is_union) == getattr(self, "_natural",
+                                None)
+                  else self._tag_aligned(ty, ty))
             align = max(align, ov or 0)
             nbytes = (off_bit + 7) // 8
             return (nbytes + align - 1) // align * align
@@ -1303,10 +1333,55 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
     def _tag_attr_list(self, ty):
         return getattr(self, "struct_tag_attrs", {}).get(ty.tag, ())
 
+    def _name_attr_list(self, ty):
+        # M4 W8: the NAME rail — typedef-tail attrs carried by the
+        # TYPEDEF's StructType node (ast.StructType.attrs), never the
+        # tag registry. Reads: ONLY `aligned` has an effect (m15: gcc
+        # IGNORES a NAME `packed`, warning + no layout).
+        return tuple(getattr(ty, "attrs", ()) or ())
+
+    def _fold_natural(self, arg, ty, at):
+        """M4 W8: evaluate a NAME-rail attribute argument against the
+        tag's NATURAL layout (the guard's permitted pass; see
+        `_layout_enter`). Save/restore: nested natural folds aim at
+        their own tag."""
+        key = (ty.tag, ty.is_union)
+        saved = getattr(self, "_natural", None)
+        self._natural = key
+        try:
+            return self.fold_truthy(arg)
+        finally:
+            self._natural = saved
+
+    def _name_aligned(self, ty, at):
+        # M4 W8 (card 12976): the NAME rail ov. REPLACE law (m16
+        # measured): the attr REPLACES the view's alignment — X_t over a
+        # def-aligned(16) struct with name aligned(2) is alignof 2, and
+        # aligned(1) may LOWER it (alignof(B_t)==1). `sizeof` never
+        # moves (m12); the pow2 wall (m07, gcc rc1) judges the folded
+        # argument; bare `aligned` = the max-fundamental 16 (W2.5).
+        best = None
+        for nm, arg in self._name_attr_list(ty):
+            if nm == "aligned":
+                v = 16 if arg is None else self._fold_natural(arg, ty, at)
+                if v is None or v <= 0:
+                    self._sema(at, "'aligned' attribute needs a positive "
+                               "constant (§1 row 9)")
+                if v and v & (v - 1):
+                    self._sema(at, "requested alignment '{}' is not a "
+                               "positive power of 2 (§1 row 9, measured "
+                               "gcc rc1 twin)".format(v))
+                best = v if best is None else max(best or 0, v)
+        return best
+
     def _attr_packed(self, ty) -> bool:
         return any(nm == "packed" for nm, _a in self._tag_attr_list(ty))
 
     def _tag_aligned(self, ty, at):
+        # M4 W8 (card 12976): the REGISTRY rail = struct-DEFINITION tail
+        # (raise + size roundup, every view — UNCHANGED W2.5 law). The
+        # NAME rail is `_name_aligned` (REPLACE, align-only); the pow2
+        # wall (m07 gcc rc1) judges folded arguments on BOTH rails.
         best = None
         for nm, arg in self._tag_attr_list(ty):
             if nm == "aligned":
@@ -1315,6 +1390,10 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 if v is None or v <= 0:
                     self._sema(at, "'aligned' attribute needs a positive "
                                "constant (§1 row 9)")
+                if v and v & (v - 1):
+                    self._sema(at, "requested alignment '{}' is not a "
+                               "positive power of 2 (§1 row 9, measured "
+                               "gcc rc1 twin)".format(v))
                 best = v if best is None else max(best or 0, v)
         return best
 
@@ -3026,11 +3105,17 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                                "'{}' (§1 row 9, measured gcc rc1 twin)"
                                .format(name), "section")
                 if isinstance(self._unqual(ty), ast.StructType):
-                    reg = getattr(self, "struct_tag_attrs", None)
-                    if reg is None:
-                        reg = self.struct_tag_attrs = {}
-                    reg[self._unqual(ty).tag] = tuple(
-                        list(reg.get(self._unqual(ty).tag, ())) + [(_nm, _a)])
+                    # M4 W8 (card 12976): the NAME rail — the attr rides
+                    # the NEW NAME, never the tag (m01/m02/m09 measured;
+                    # M42's merge into `struct_tag_attrs` was the W2.5b
+                    # NAMED deviation, CLOSED here: it made smp.h:40's
+                    # self-`sizeof` argument look like a REAL cycle and
+                    # LOUDed the 7 block/blk-* units). `section` LOUDed
+                    # above; `packed` rides stored but effectless (m15:
+                    # gcc IGNORES a NAME packed — warning, no layout).
+                    u = self._unqual(ty)
+                    nu = dataclasses.replace(u, attrs=u.attrs + ((_nm, _a),))
+                    ty = nu if ty is u else self._requat(ty, nu)
                 elif _nm in ("aligned", "packed"):
                     # M4 W2.5 (MC 12557): a layout attr on a typedef of a
                     # NON-struct type raises the alignment OF THE TYPEDEF
@@ -3116,6 +3201,20 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             # stands; battery wd109/wd110 pin both non-materializing).
             return self._unqual(ty.typ)
         return ty
+
+    def _requat(self, ty, new):
+        """M4 W8 (card 12976): re-seat `new` where its unqualified core
+        sat, KEEPING the wrapper nodes (Qualified markers, materializing
+        TypeOf) that rode above it — the NAME rail must not launder the
+        type spelling, only carry the attrs on the core StructType."""
+        if ty is new:
+            return new
+        if isinstance(ty, ast.Qualified):
+            return dataclasses.replace(ty,
+                                       inner=self._requat(ty.inner, new))
+        if isinstance(ty, ast.TypeOf) and ty.typ is not None:
+            return dataclasses.replace(ty, typ=self._requat(ty.typ, new))
+        return new
 
     def _init_slots(self, ty):
         """Slot view (name_or_None, type, off, size) in declaration order

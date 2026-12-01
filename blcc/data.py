@@ -781,6 +781,18 @@ class DataEmitter:
             if _nm == "aligned":
                 v = 16 if _a is None else self._fold_const(_a, vd)
                 al = max(al, v)
+        # M4 W8 (card 12976): the NAME rail raises PLACEMENT — a
+        # csd_t global carries `.align 32` (m14 measured gcc: `.align
+        # 32` on the NAME global). The convention floor STAYS: gcc
+        # keeps `.align 8` for a lowered-name global (aligned(1) over a
+        # long struct measured this session) — the NAME may raise this
+        # directive, never sink it, exactly like the object `aligned(N)`
+        # law above. A non-struct type carries no name rail.
+        u = self._untype(getattr(vd, "type", None))
+        if isinstance(u, ast.StructType):
+            n = self._name_aligned(u, vd)
+            if n:
+                al = max(al, n)
         return al
 
     def _section_of(self, vd):

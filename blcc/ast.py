@@ -75,6 +75,11 @@ class ArrayType(Node):
 class StructType(Node):
     tag: str               # codegen derives layout from the StructDecl by tag
     is_union: bool = False  # §2.8: union members all live at offset 0
+    # M4 W8 (card 12976): the NAME rail. gcc attaches a typedef-tail
+    # layout attr to the NEW NAME only (m01/m02/m09 measured) — the attr
+    # rides the TYPEDEF's type node here and NEVER the struct definition
+    # (the registry `struct_tag_attrs` stays the tag-definition-tail rail).
+    attrs: tuple = ()
 
 
 # --------------------------------------------------------------------------

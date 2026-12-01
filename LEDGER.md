@@ -1186,3 +1186,22 @@ pushed FF every commit; evidence .tmp/m4-w7-build/ (PROGRESS.md every phase + lo
 .tmp/evidence/m4-w7-build.log + m4-w7-verdict.md ending VERIFY_EXIT + VERDICT; the 5 second walls +
 the net-8 aggregate shortfall (3/8 rc0 vs 8/8 projected) are the NAMED findings this wave ships to the
 NEXT wave's plan table.
+
+## M4 W8 (card 12976, MC 12404.2.189) — COMMIT-1 {CIRCULAR-LAYOUT}
+The circular-layout law: a typedef-tail layout attr rides the NEW NAME, never
+the tag (gcc 11.4 measured m01/m02/m09: the tag keeps sizeof/alignof; the
+NAME gets placement align REPLACE — m16: X2 over def-aligned(16) with name
+aligned(2) is alignof 2, aligned(1) may LOWER, sizeof never moves m12; NAME
+`packed` IGNORED m15; NAME global `.align` may raise never sink m14+probe;
+non-pow2 folded argument = gcc rc1 "not a positive power of 2" twin m07).
+M42's merge of typedef-tail attrs into `struct_tag_attrs` was the W2.5b NAMED
+deviation — CLOSED here: it made smp.h:40's own `__aligned__(sizeof(struct
+self))` look like a REAL cycle and LOUDed 7 block/blk-* units. The §2.13
+cycle guard rides BOTH walks (parser fold mirrors + the codegen TypeMap,
+which previously died with a RecursionError ICE on the real def-tail cycle —
+now the same LOUD naming the tag, m03 class, where gcc rc1 stays RED). An
+attribute ARGUMENT folds against the tag's NATURAL layout, one pass, no
+fixed point (the guard's permitted natural pass; impl arms skip the raises
+under it). Battery tests/test_core_m4w8.py: 10 legs twin-pinned (RED-first
+@35ddaab: 8 failed/1 passed). Accept-set movement (630 -> 637-or-STOP) is
+measured by the tip census in this wave, NOT claimed by this commit.

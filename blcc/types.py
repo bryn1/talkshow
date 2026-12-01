@@ -894,9 +894,72 @@ class TypeMap(CompatLawMixin):
         return getattr(self, "struct_tag_attrs", {}).get(ty.tag, ())
 
     def _attr_packed(self, ty) -> bool:
+        # M4 W8: packed is the REGISTRY rail ONLY — a NAME `packed` is
+        # the gcc-ignored face (m15 warning, no layout), never this read.
         return any(nm == "packed" for nm, _a in self._tag_attr_list(ty))
 
+    def _name_attr_list(self, ty):
+        # M4 W8 (card 12976): the NAME rail (typedef-tail attrs on the
+        # typedef's StructType node). Reads: ONLY `aligned` has an
+        # effect (m15: gcc IGNORES a NAME packed). Mirror of the parser
+        # accessor — ONE law, both walks.
+        return tuple(getattr(ty, "attrs", ()) or ())
+
+    def _layout_sizing(self):
+        # M4 W8: the codegen-walk half of the W-K §2.13 cycle guard (at
+        # base this walk ICE'd with a RecursionError on the real cycle —
+        # the m03 class; the guard LOUDs naming the tag instead).
+        sized = getattr(self, "_sizing_layout", None)
+        if sized is None:
+            sized = self._sizing_layout = set()
+        return sized
+
+    def _natural_key(self):
+        return getattr(self, "_natural_layout", None)
+
+    def _fold_natural(self, arg, ty, at):
+        """M4 W8: gcc evaluates a NAME-rail attribute ARGUMENT against
+        the tag's natural layout — one pass, no fixed point (m01: the
+        smp.h:40 shape is rc0 in gcc). Mirror of parser._fold_natural."""
+        key = (ty.tag, ty.is_union)
+        saved = self._natural_key()
+        self._natural_layout = key
+        try:
+            return self._fold_const(arg, at or ty)
+        finally:
+            self._natural_layout = saved
+
+    def _guard_layout(self, ty, at):
+        """M4 W8: enter a layout for `ty` under the cycle guard.
+        Returns True when this frame OWNS the key (caller must discard
+        in a finally); re-entry under the tag's OWN natural pass rides
+        unowned (the impl arms skip the raises for `self._natural`);
+        any other re-entry is the W-K LOUD — the real cycle (m03/m08,
+        the mutual-def pair) keeps its teeth here, in the walk that
+        previously ICEd."""
+        key = (ty.tag, ty.is_union)
+        sized = self._layout_sizing()
+        if key in sized:
+            if key == self._natural_key():
+                return False
+            self._err(at or ty,
+                      "circular layout dependency: '{}{}' is being sized "
+                      "while its 'aligned' attribute argument sizes it "
+                      "(§2.13 cycle guard)".format(
+                          "union " if ty.is_union else "struct ", ty.tag),
+                      ty.tag)
+        sized.add(key)
+        return True
+
+    def _release_layout(self, ty):
+        self._layout_sizing().discard((ty.tag, ty.is_union))
+
     def _tag_aligned(self, ty, at):
+        # M4 W8 (card 12976): the REGISTRY rail = struct-DEFINITION tail
+        # (raise + size roundup, every view — UNCHANGED W2.5 law). The
+        # NAME rail is `_name_aligned` (REPLACE, align-only); the pow2
+        # wall (m07 gcc rc1) judges folded arguments on BOTH rails.
+        # Mirror of parser._tag_aligned — ONE law, both walks.
         best = None
         for nm, arg in self._tag_attr_list(ty):
             if nm == "aligned":
@@ -906,6 +969,31 @@ class TypeMap(CompatLawMixin):
                 if v <= 0:
                     self._err(at or ty, "'aligned' attribute needs a "
                               "positive constant (§1 row 9)", "aligned")
+                if v and v & (v - 1):
+                    self._err(at or ty, "requested alignment '{}' is not "
+                              "a positive power of 2 (§1 row 9, measured "
+                              "gcc rc1 twin)".format(v), "aligned")
+                best = v if best is None else max(best or 0, v)
+        return best
+
+    def _name_aligned(self, ty, at):
+        # M4 W8 (card 12976): the NAME rail ov. REPLACE law (m16
+        # measured): the attr REPLACES the view's alignment — X_t over a
+        # def-aligned(16) struct with name aligned(2) is alignof 2, and
+        # aligned(1) may LOWER it (alignof(B_t)==1). `sizeof` never
+        # moves (m12); the pow2 wall (m07, gcc rc1) judges the folded
+        # argument; bare `aligned` = the max-fundamental 16 (W2.5).
+        best = None
+        for nm, arg in self._name_attr_list(ty):
+            if nm == "aligned":
+                v = 16 if arg is None else self._fold_natural(arg, ty, at)
+                if v <= 0:
+                    self._err(at or ty, "'aligned' attribute needs a "
+                              "positive constant (§1 row 9)", "aligned")
+                if v and v & (v - 1):
+                    self._err(at or ty, "requested alignment '{}' is not "
+                              "a positive power of 2 (§1 row 9, measured "
+                              "gcc rc1 twin)".format(v), "aligned")
                 best = v if best is None else max(best or 0, v)
         return best
 
@@ -929,6 +1017,19 @@ class TypeMap(CompatLawMixin):
         return max(a, v) if v is not None else a
 
     def _align(self, ty: ast.Node, at=None) -> int:
+        # M4 W8 (card 12976): the §2.13 cycle guard on the codegen walk
+        # (see _guard_layout) — non-struct types pass straight through.
+        if isinstance(ty, ast.StructType):
+            owned = self._guard_layout(ty, at)
+            if not owned:
+                return self._align_impl(ty, at)
+            try:
+                return self._align_impl(ty, at)
+            finally:
+                self._release_layout(ty)
+        return self._align_impl(ty, at)
+
+    def _align_impl(self, ty: ast.Node, at=None) -> int:
         """alignof: scalars/pointers by size, arrays by element, structs by
         their widest member (recursive)."""
         if isinstance(ty, ast.BuiltinType):
@@ -968,8 +1069,17 @@ class TypeMap(CompatLawMixin):
                     a = max(a, (r if packed else max(u, r)))
                     continue
                 a = max(a, self._malign(m, packed, at))
-            ov = self._tag_aligned(ty, at)
-            return max(a, ov or 0)
+            # W8: NAME rail REPLACES the view's align (m16); under the
+            # tag's OWN natural pass both raises are skipped (the answer
+            # is the natural align).
+            nat = (ty.tag, ty.is_union) == self._natural_key()
+            if not nat:
+                n_ov = self._name_aligned(ty, at)
+                if n_ov is not None:
+                    return n_ov
+                ov = self._tag_aligned(ty, at)
+                return max(a, ov or 0)
+            return a
         return 8
 
     def _decay(self, ty: ast.Node) -> ast.Node:
@@ -1011,8 +1121,19 @@ class TypeMap(CompatLawMixin):
                 return True
         return False
 
-    def _struct_layout(self, ty: ast.StructType,
-                       at) -> Tuple[Dict[str, int], int, List]:
+    def _struct_layout(self, ty: ast.StructType, at):
+        # M4 W8 (card 12976): the §2.13 cycle guard on the layout walk
+        # (see _guard_layout) — ONE law with _align, both codegen arms.
+        owned = self._guard_layout(ty, at)
+        if not owned:
+            return self._struct_layout_impl(ty, at)
+        try:
+            return self._struct_layout_impl(ty, at)
+        finally:
+            self._release_layout(ty)
+
+    def _struct_layout_impl(self, ty: ast.StructType,
+                            at) -> Tuple[Dict[str, int], int, List]:
         """Returns (flat name->byte-offset WITH promoted anonymous-member
         names, total size, declaration-order slots [(name-or-None, type,
         byte-offset, byte-size, bit-or-None)]).
@@ -1089,7 +1210,10 @@ class TypeMap(CompatLawMixin):
                 slots.append((m.name, m.type, 0, msz, None))
                 total = max(total, msz)
                 align = max(align, mal)
-            ov = self._tag_aligned(ty, at or ty)
+            # W8 SIZE arm: the NAME rail never rounds up this node's own
+            # size (m12); the natural pass skips every raise.
+            ov = (None if (ty.tag, ty.is_union) == self._natural_key()
+                  else self._tag_aligned(ty, at or ty))
             align = max(align, ov or 0)
             self._bf_cache[ty.tag] = bits
             return offs, (total + align - 1) // align * align, slots
@@ -1180,7 +1304,10 @@ class TypeMap(CompatLawMixin):
                 offs[m.name] = off
             slots.append((m.name, m.type, off, msz, None))
             bit = (off + msz) * 8
-        ov = self._tag_aligned(ty, at or ty)
+        # W8 SIZE arm (struct half): name rail excluded, natural pass
+        # skips raises (see the union arm above).
+        ov = (None if (ty.tag, ty.is_union) == self._natural_key()
+              else self._tag_aligned(ty, at or ty))
         align = max(align, ov or 0)
         self._bf_cache[ty.tag] = bits
         nbytes = (bit + 7) // 8
