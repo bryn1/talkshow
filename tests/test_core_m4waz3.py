@@ -179,7 +179,8 @@ def test_wbz3_plain_fixture_rollups():
                     "RECEIPTABLE-DEAD(TU-outside-vmlinux-link)": 5,
                     "LEDGER-ARTIFACT(link-provided)": 5}, hist
     assert TOTAL_F4 - K7_COUNT - TWIN_RECEIPTS - PROVIDED_ITEMS \
-        == LIVE_F4 == 0
+        == LIVE_F4 == 5, "the W8-era rollup owes EXACTLY the 5 NAMED live "\
+        "items (W8_LIVE_TWIN, card 12976), never a silent other"
     assert len({(r[0], r[1]) for r in RECEIPTS}) == 144
     # universe-scope face present PER ITEM (COMMIT-2 dispositions read it):
     assert all(r[0] in S2REL and r[5]["r0"] for r in RECEIPTS)
