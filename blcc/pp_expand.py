@@ -361,9 +361,24 @@ class Expander(PpArgsMixin):
     def _paste(self, out: List[Item], body: List[Item], i: int,
                 mapping: Dict[str, List[Item]], macro: Macro, path: str,
                 line: int) -> int:
-        while out and is_ws(plain(out[-1])):
-            out.pop()
-        left = out.pop() if out else None          # Item | None
+        # EMPTY-LEFT operand law (card 12974, oracle rows m01-m15): when the
+        # BODY token adjacent to '##' is a parameter whose argument expands
+        # to NOTHING, that parameter IS the left operand and it is EMPTY —
+        # the paste emits the right operand alone and must NEVER reach back
+        # into emitted context. Base popped the last OUTPUT token instead:
+        # mid-body it grabbed ')' / ';' and raised a FALSE invalid-paste (the
+        # 8 net units, include/net/ipv6.h _DEVINC/_DEVUPD empty-`mod` spell-
+        # ings), and with a grabbable identifier it SILENTLY fused `v`+`F`.
+        k = i - 1
+        while k >= 0 and is_ws(plain(body[k])):
+            k -= 1
+        if k >= 0 and body[k] in mapping and not [
+                t for t in mapping[body[k]] if not is_ws(plain(t))]:
+            left = None
+        else:
+            while out and is_ws(plain(out[-1])):
+                out.pop()
+            left = out.pop() if out else None
         j = i + 1
         while j < len(body) and is_ws(plain(body[j])):
             j += 1
