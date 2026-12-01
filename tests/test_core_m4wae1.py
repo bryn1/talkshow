@@ -235,8 +235,12 @@ def test_the_width0_law_lives_in_exactly_two_homes():
         "parser-side width-0 skip must live ONCE inside _init_slots: %s" % (
             hits,)
     hits = [(m.start()) for m in re.finditer(r"if w == 0:", srcs["types.py"])]
+    # M4 W8 (card 12976): the §2.13 cycle guard wrapped _struct_layout as
+    # a thin wrapper; the LAW arms ride `_struct_layout_impl` (the same
+    # single home under its guard). The pin follows the name, the count
+    # and the ONE-laws-ness are UNMOVED — exactly two arms, no third.
     assert len(hits) == 2 and all(
-        _enclosing_def(srcs["types.py"], i) == "_struct_layout" for i in
+        _enclosing_def(srcs["types.py"], i) == "_struct_layout_impl" for i in
         hits), "data-side w==0 arms must be the two _struct_layout arms: %s" \
         % (hits,)
     others = [f for f in sorted(os.listdir(d))
