@@ -98,7 +98,12 @@ TWIN_RECEIPTS = 139
 PROVIDED_ITEMS = 5          # the __init_end class: 4 K6 + 1 K1b, sysmap `?`
 LIVE_F4 = 0                 # FINAL: 554 - 410 - 139 receipts - 5 link-provided
 RC_HIST = {0: 630, 2: 71, 3: 5}
-_STREAMS = sorted(f for f in os.listdir(STREAMS) if f.endswith(".i"))
+# CI-SAFE import (host without the corpus must COLLECT, not crash — the
+# kernel tier skips there; the plain teeth stay always-visible):
+try:
+    _STREAMS = sorted(f for f in os.listdir(STREAMS) if f.endswith(".i"))
+except OSError:
+    _STREAMS = []
 _HAVE = os.path.isdir(LAB) and os.path.isdir(STREAMS) and len(_STREAMS) == 706
 
 RECEIPTS = json.load(open(os.path.join(FIX, "receipts-144.json")))
