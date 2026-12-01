@@ -25,6 +25,10 @@
 #     argument sizes it (§2.13 cycle guard), found ''`. The stream is NOT
 #     open (rc2 stands — own hands out/next-r.jsonl); the pin moves BY VALUE
 #     with this SUPERSEDED paragraph (W-AM COMMIT-4 precedent), never dropped.
+#     SUPERSEDED #2 (M4 W8, card 12976): the circular guard itself is DEAD
+#     for this stream — kyber is one of the 7 NAMED units the NAME-rail law
+#     ACCEPTS (rc0, receipt sha 753ec5019cdc209c..); the leg now pins the
+#     ACCEPTED face + the two dead sentences' permanent silence.
 # (4) THE MAP-VIOLATION CATCHER: kernel_kthread.c.i / kernel_workqueue.c.i
 #     next-walled at `sema: cannot load a 24-byte value (§4), found 'load'`
 #     (:48190:4 / :44285:13, own hands). The §4-24B door is NEXT-CARD
@@ -178,19 +182,21 @@ def _clean_compile(stream, tag):
     not (os.environ.get("KERNEL_510") and os.path.isdir(STREAMS)),
     reason="kernel tier: pinned corpus streams + KERNEL_510 must be set")
 def test_was_kyber_wall_retargeted_by_value():
-    # SUPERSEDED paragraph in the file header: the tip member-path wall is
-    # DEAD for this stream (moved BACKWARD to the circular guard). The wall
-    # STANDS (rc2) — a MOVED wall is not an OPENED wall.
+    # SUPERSEDED #2 (M4 W8, card 12976): the circular-guard wall quoted in
+    # the header paragraph is DEAD — the typedef-tail NAME-rail law (gcc
+    # m01-m16 measured) folds the attribute argument against the tag's
+    # NATURAL layout, and block_kyber-iosched.c.i is one of the 7 NAMED
+    # units the wave ACCEPTS (census rc0; NEW-OBJECT receipt sha256
+    # 753ec5019cdc209c..., logs/accept-guard-tip.txt). The pin moves BY
+    # VALUE again (W-AM COMMIT-4 precedent), this time to the ACCEPTED
+    # face — the two dead sentences must NEVER answer this stream again.
     r = _clean_compile("block_kyber-iosched.c.i", "was2kyber")
     diag = (r.stdout + r.stderr).replace(TMP, "")
-    assert r.returncode != 0, "kyber ACCEPTED — the door is not {R}-sized:\n" \
-        + diag[:300]
-    assert "circular layout dependency" in diag, \
-        "kyber's wall is NOT the circular guard — the retarget is stale:\n" \
-        + diag[:300]
-    assert "member path into a non struct/union type" not in diag, \
-        "the SUPERSEDED member-path sentence answers kyber again:\n" \
-        + diag[:300]
+    assert r.returncode == 0, "kyber no longer ACCEPTED (W8 closed the " \
+        "circular guard by NAME — the law regressed):\n" + diag[:300]
+    assert "circular layout dependency" not in diag and \
+        "member path into a non struct/union type" not in diag, \
+        "a retired wall answered kyber again:\n" + diag[:300]
 
 
 @pytest.mark.skipif(

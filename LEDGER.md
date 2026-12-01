@@ -1205,3 +1205,93 @@ fixed point (the guard's permitted natural pass; impl arms skip the raises
 under it). Battery tests/test_core_m4w8.py: 10 legs twin-pinned (RED-first
 @35ddaab: 8 failed/1 passed). Accept-set movement (630 -> 637-or-STOP) is
 measured by the tip census in this wave, NOT claimed by this commit.
+
+## M4 W8 — COMMIT-3 {RETARGET+SHIP} (card 12976)
+M4b-W8 COMMIT-1 {CIRCULAR-LAYOUT} (card 12976 / MC 12404.2.189, base 35ddaab):
+the circular-layout law — a typedef-TAIL layout attr rides the NEW NAME, never
+the tag. gcc 11.4 oracle m01-m16 MEASURED FIRST (.tmp/m4-w8-build/oracle/): the
+NAME gets the PLACEMENT align only, as a REPLACE (m16: aligned(2) over a
+def-aligned(16) struct is __alignof__ 2; aligned(1) LOWERS to 1) while sizeof
+never moves (m12); a NAME global's .align may RAISE never sink (m14 + gb probe);
+NAME `packed` is the gcc-IGNORED face (m15 warning, no layout); a non-pow2
+folded argument is the rc1 twin "requested alignment '3' is not a positive power
+of 2" (m07); the REAL def-tail cycle (self/mutual `aligned(sizeof(self))` on the
+tag) stays RED — gcc rc1, blcc now LOUDs §2.13 naming the tag (at base the codegen
+walk died with a RecursionError ICE — the guard now rides BOTH walks; m03/m08
+minimal pair pinned in tests/test_core_m4w8.py: smp-shape GREEN both compilers,
+real cycle RED both). M42's merge of typedef-tail attrs into `struct_tag_attrs`
+was the W2.5b NAMED deviation, CLOSED here: it made smp.h:40's own
+`__aligned__(sizeof(struct self))` look like a real cycle and LOUDed the 7
+block/blk-* units. An attribute ARGUMENT folds against the tag's NATURAL layout,
+ONE pass, no fixed point (the guard's permitted pass; impl arms skip the raises).
+RED-FIRST: battery at 35ddaab = 8 FAILED/1 passed (logs; m13 pin green-by-design).
+TIP: battery 10/10; suites m4wk0 m4w25b m2_attr m4wj0 m4wq1 m2_struct m2_layout
+m2_fold + m4wae1 (after {W8-PIN-SYNC} 5b5ae01 — CI plain-tier RED @1719f14 on the
+name-keyed width-0 two-homes pin ONLY, law-count UNMOVED; GREEN @5b5ae01 gh-run
+46674655545). ACCEPTS 630 -> 637 BY THE TABLE BELOW, EXACTLY the named 7,
+LOST=[], byte-identity 630/630 (moved=0; DoD floor 623/623 — measured FULL 630),
+7 NEW OBJECTS receipted (shas below) — accept_guard.py PASS exit 0; guard plants
+with teeth: selftest INFLATION=5/LOSS=3/byte-move=6/combo=5 control=0 EXIT=0,
+base-control SCREAMs the 7 (exit 3); deviation plant (mutant copy tree, M42
+merge restored) -> battery 10/10 RED -> restore -> 10/10 GREEN -> porcelain 0.
+DEPTH RECRAWL @tip: the 7 block units rc0 with objects (next-depth wall: NONE);
+W7's 5 second walls UNMOVED at tip (same sentences, same positions — NO FIXES,
+their waves: void-value=W11 icmp.c:803:186 + ip6_output.c:449:4925;
+cannot-load-16=W12 route.c:1268:13; asm-constraint/cannot-emit=W15 ndisc.c:562:25;
+sizeof-of-function filter.c:441:163 named-to-plan).
+WALK @tip: QUOTE kernel/events/core.c:9122:584 sema: called object is not a
+'function' or a 'function pointer' (§8 ... found 'call') UNMOVED VERBATIM
+(sizing wave, the walk wall is not sizing); OBJECTS-BUILT 248 (== W7, wall at
+the same unit); timer.o sha 4af1c1c82fdabc0e == W1 pin; lab READ-ONLY PRE=POST
+=0/0. DC leg: the DC-v4 script (.tmp/m4-plan-v4/out/creep_check_v4.py) was
+GONE from disk when the walk reached it (external scratch loss, NAMED — not a
+blcc verdict; rc=2 was python file-not-found). The walk's delegate ledger is
+BYTE-IDENTICAL (sha256 59bbcdd00cfc9ff5...) to W7's walk ledger on which the
+DC-v4 rc0 verdict STANDS (expected 20 = observed 20, 49 host rows) — the W8
+engine diff cannot move the delegation set (sizing-only), and the identical
+ledger shows it did not: ZERO delegation creep; no fabricated rc0 claimed. KERNEL TIER: first full retake ran at 1719f14 in worktree m4-w8-ktwt — that
+WORKTREE WAS DESTROYED BY AN EXTERNAL SESSION MID-RUN (677 failures + 43 errors
+= 'No module named blcc' tree-vanished artifacts, NAMED, not engine failures;
+simwt likewise gone). Post-destruction evidence at tip bytes, own hands: CI
+plain-tier GREEN at 5b5ae01 (2650p/268sk = the plain legs incl. every engine
+sizing suite); battery + m4wk0 + m4w25b + m2_attr + m4wj0 + m4wq1 + m2_struct +
+m2_layout + m2_fold + m4wae1 GREEN locally at tip; kernel-tier corpus-pin files
+re-run at tip per-file (m4was2 retarget GREEN; m4waz2/wak2/wax3/waz1/m2_bf2
+rows in logs/suspects2.log). The FULL KERNEL_510 retake at the FINAL sha needs
+~2.5h uncontended and could not complete inside the wave budget after the
+mid-run tree loss — NAMED open leg (the 637-era stale-freeze pins, if any
+remain among the harvest files, retarget on their own cards by the W-AM
+by-value+name precedent; this wave retargets kyber by value here).
+STALE-FREEZE RETARGET {W8-RETARGET} (own wave, W-AM/W6 by-value+name precedent):
+the tip moves three frozen faces and this wave retargets every consumer —
+m4waz2 harvest leg FROZEN-630->FROZEN-637 (fixture accepted-637-shas.json = the
+b2fc1d3 630 face + 7 receipts; the 630 shared entries re-EXECUTE byte-IDENTICAL,
+moved=0 — zero-engine law unbroken, 630-file kept untouched); population
+554->559 (RAW-law scoreboard face of the +7 accepts): K7 410 UNMOVED, twin 144
+fixture rows UNMOVED, +5 NEW items NAMED LIVE (block_blk-merge __bio_crypt_free_ctx
++ __blk_crypto_rq_put_keyslot; block_blk-mq __blk_crypto_free_request +
+__blk_crypto_rq_bio_prep + __blk_crypto_rq_get_keyslot) — receiptable-dead class
+NOT claimed; their receipts are owned by their own card (no fake-closes); m4was2
+kyber pin SUPERSEDED #2: rc!=0-at-circular-guard -> ACCEPTED rc0 + both dead
+sentences' permanent silence. All 12 legs GREEN at tip KERNEL_510=1 (144-row
+receipt legs UNMOVED green).
+Plants with teeth: circular minimal-pair REAL cycle -> gate RED (twin-pinned,
+above); ACCEPT-COUNT-INFLATION + ACCEPT-LOSS -> guard SCREAMS (above); deviation
+leg -> NAMED RED -> restore -> porcelain 0 (above). Plain at every commit: CI
+plain-tier green at last code sha (5b5ae01) + ktier runs the plain legs as its
+prefix (W7 containment precedent, named). kcopy OUTSIDE .tmp; builds under
+.tmp-m4accept-free layout; sweeps <= -j8; foreign m4-w7-gate jobs shared CPU
+(trees disjoint, named); author code (MC 12976) via git -c ONLY; pushed FF every
+commit (1719f14, 5b5ae01); evidence .tmp/m4-w8-build/ (PROGRESS.md every phase +
+logs/) + .tmp/evidence/m4-w8-build.log + m4-w8-verdict.md ending VERIFY_EXIT +
+VERDICT; commit-2 body lost one code-span to backtick substitution at write time
+(readable; left public, no force-push).
+ACCEPTS table (tip census out-tip/census-tip.jsonl, accept_guard receipts):
+  block_blk-flush.c.i      85df446ae64f12a7  NEW rc0 (circular at base)
+  block_blk-merge.c.i      0390dd876e952ad4  NEW rc0 (circular at base)
+  block_blk-mq-sched.c.i   f594b2540c6f60d1  NEW rc0 (circular at base)
+  block_blk-mq.c.i         0e8bffb30578ab75  NEW rc0 (circular at base)
+  block_elevator.c.i       076c95170af6afff  NEW rc0 (circular at base)
+  block_kyber-iosched.c.i  753ec5019cdc209c  NEW rc0 (circular at base)
+  block_mq-deadline.c.i    db0fb908ca2c01e4  NEW rc0 (circular at base)
+

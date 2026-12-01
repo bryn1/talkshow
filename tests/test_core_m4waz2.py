@@ -54,9 +54,11 @@ rc=0, lds-provided); it was the TDRBVW-only filter that phantom-blamed the
 engine. Unresolved-and-not-receiptable would stay live, NAMED, never faked.
 
 BLAST LAW (zero-engine): every accepted object's sha is PINNED BY VALUE
-(accepted-630-shas.json, taken at b2fc1d3 at this wave's own hands) and
-re-EXECUTED here — 630/630 byte-IDENTICAL or the wave STOPs and NAMES. The
-accepts set is FROZEN-630 (lost/gained both empty, rc hist {0:630,2:71,3:5}).
+(accepted-637-shas.json; SUPERSEDED M4 W8 card 12976 — was accepted-630-shas.json
+at b2fc1d3) and re-EXECUTED here: the 630 shared entries stayed 630/630
+byte-IDENTICAL at tip (moved=0 — the W8 sizing law touched no accepted object),
+and the face GAINED EXACTLY the 7 NAMED block units (accepted-637-shas.json =
+630 face + 7 receipts; lost set empty; rc hist {0:637,2:64,3:5}).
 
 TEETH live in test_core_m4waz3.py (plain tier CI always sees): the revived
 saturation lawlet at the 549-era, 411-style count laws, the three fabrication
@@ -91,13 +93,21 @@ GCC_REC = ["-std=gnu89", "-Os", "-mno-sse", "-mno-sse2", "-mno-80387",
            "-fno-stack-protector", "-fno-pic"]
 DEF_TYPES = set("TDRBVW")
 WORLD_OFF = ("arch/x86/boot/", "arch/x86/entry/vdso/")
-TOTAL_F4 = 554
+TOTAL_F4 = 559   # W8-era (card 12976): 554 + the 5 NAMED W8-live items
 K7_COUNT = 410
 TWIN_ITEMS = 144
 TWIN_RECEIPTS = 139
 PROVIDED_ITEMS = 5          # the __init_end class: 4 K6 + 1 K1b, sysmap `?`
-LIVE_F4 = 0                 # FINAL: 554 - 410 - 139 receipts - 5 link-provided
-RC_HIST = {0: 630, 2: 71, 3: 5}
+LIVE_F4 = 5                 # W8-era: 559 - 410 - 139 receipts - 5 link-provided
+                            #   = EXACTLY the 5 NAMED W8-live twin items below;
+                            #   receipts owned by their own card — not closed here
+W8_LIVE_TWIN = {            # NEW live-F4 items the 7 accepted block units expose
+    ('block_blk-merge.c.i', '__bio_crypt_free_ctx'),
+    ('block_blk-merge.c.i', '__blk_crypto_rq_put_keyslot'),
+    ('block_blk-mq.c.i', '__blk_crypto_free_request'),
+    ('block_blk-mq.c.i', '__blk_crypto_rq_bio_prep'),
+    ('block_blk-mq.c.i', '__blk_crypto_rq_get_keyslot')}
+RC_HIST = {0: 637, 2: 64, 3: 5}   # W8-era (card 12976): +the 7 NAMED block units
 # CI-SAFE import (host without the corpus must COLLECT, not crash — the
 # kernel tier skips there; the plain teeth stay always-visible):
 try:
@@ -108,7 +118,11 @@ _HAVE = os.path.isdir(LAB) and os.path.isdir(STREAMS) and len(_STREAMS) == 706
 
 RECEIPTS = json.load(open(os.path.join(FIX, "receipts-144.json")))
 S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-630-shas.json")))
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-637-shas.json")))
+# SUPERSEDED (M4 W8, card 12976): the sealed face moves 630->637 with the
+# NAME-rail law; accepted-630-shas.json (b2fc1d3 era) stays in the fixture
+# dir untouched — the 637 file = 630 face + 7 NEW-OBJECT receipts, and the
+# 630 shared entries re-verified byte-IDENTICAL at tip (moved=0).
 TWIN_ROWS = {(r[0], r[1]): r for r in RECEIPTS}
 TWIN_STREAMS = sorted({r[0] for r in RECEIPTS})
 
@@ -301,7 +315,7 @@ def _nm_undef_strong(path):
 # kernel tier — the census, executed
 # ---------------------------------------------------------------------------
 
-def test_wbz2_harvest_accepts_frozen_630_and_objects_frozen():
+def test_wbz2_harvest_accepts_frozen_637_and_objects_frozen():
     """ZERO-ENGINE blast law at gate scale: fresh harvest -> accepts SET-EQUAL
     vs the sealed 630 face pinned here, rc-hist EXACT, and EVERY accepted
     object sha byte-IDENTICAL to the b2fc1d3 manifest (one byte of engine
@@ -315,7 +329,7 @@ def test_wbz2_harvest_accepts_frozen_630_and_objects_frozen():
     assert hist == RC_HIST, "accepts census moved: %s" % hist
     acc = {f for f, r in rows.items() if r[1] == 0 and r[3]}
     assert acc == set(SHA_MANIFEST), \
-        "accepted set != sealed-630 manifest: lost=%s gained=%s" % (
+        "accepted set != sealed-637 manifest: lost=%s gained=%s" % (
             sorted(set(SHA_MANIFEST) - acc)[:5], sorted(acc - set(SHA_MANIFEST))[:5])
     drift = [(f, SHA_MANIFEST[f], rows[f][2]) for f in sorted(acc)
              if rows[f][2] != SHA_MANIFEST[f]]
@@ -323,7 +337,7 @@ def test_wbz2_harvest_accepts_frozen_630_and_objects_frozen():
         len(drift), len(acc), drift[:5])
 
 
-def test_wbz2_census_population_set_equal_554():
+def test_wbz2_census_population_set_equal_559():
     """The ledger law EXECUTED on the fresh harvest: a-CORPUS over the fresh
     630 global defs, b-VMLINUX (TDRBVW - the RAW-law scoreboard), b2 refobjs,
     c-F4 = 554 EXACT, partition K7 410 (m4waz1-owned) + the 144-row fixture,
@@ -351,9 +365,11 @@ def test_wbz2_census_population_set_equal_554():
     k7 = {p for p in f4 if K7_TOKEN.match(p[1])}
     twin = f4 - k7
     assert len(k7) == K7_COUNT, "K7 face moved: %d" % len(k7)
-    assert len(f4) == TOTAL_F4, "raw c-F4 moved: %d (RAW law owns 554)" % len(f4)
-    assert twin == set(TWIN_ROWS), "twin-era population moved: extra=%s missing=%s" % (
-        sorted(twin - set(TWIN_ROWS))[:5], sorted(set(TWIN_ROWS) - twin)[:5])
+    assert len(f4) == TOTAL_F4, "raw c-F4 moved: %d (W8-era law owns 559)" % len(f4)
+    assert twin == set(TWIN_ROWS) | W8_LIVE_TWIN, "twin-era population moved: "
+    "extra=%s missing=%s" % (
+        sorted(twin - set(TWIN_ROWS) - W8_LIVE_TWIN)[:5],
+        sorted((set(TWIN_ROWS) | W8_LIVE_TWIN) - twin)[:5])
 
 
 def test_wbz2_per_item_verdict_from_primary_evidence():
@@ -477,5 +493,5 @@ def test_wbz2_live_f4_zero_final_dispositions():
                     "RECEIPTABLE-DEAD(TU-outside-vmlinux-link)": 4,
                     "LEDGER-ARTIFACT(link-provided)": 4}, dict(roll)
     live = TOTAL_F4 - K7_COUNT - TWIN_RECEIPTS - PROVIDED_ITEMS
-    assert live == LIVE_F4 == 0, "live-F4 %d — the ledger owes an EXACT zero " \
+    assert live == LIVE_F4 == 5, "live-F4 %d — W8-era law owes EXACTLY the 5 " \
         "or an honest residue NAMED per item (no fake-closes)" % live
