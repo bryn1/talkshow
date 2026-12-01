@@ -45,11 +45,13 @@ THE LAW (per live item (stream S, name N), the z_vreceipt law verbatim):
 
 CENSUS IDENTITY (executed, not quoted): the fresh 706-stream harvest classifies
 EVERY strong-U per the ledger law (a-CORPUS over the fresh 630 defs / b-VMLINUX
-TDRBVW / b2 refobjs / c-F4). RAW LAW OWNS THE SCOREBOARD: c-F4 = 554 exactly,
-partition 410 K7 (m4waz1 owns those receipts) + 144 twin-era items = the
-fixture, SET-EQUAL; live-F4 = 554 - 410 - 139 receipts = 5 at COMMIT-1 (the
-five named provided-class items wait for COMMIT-2's disposition — unresolved-
-and-not-receiptable would stay live too, named, never faked).
+TDRBVW / b2 refobjs / c-F4). RAW LAW OWNS THE SCOREBOARD — THE RAW 554 STAYS
+(AM55): a disposition is not a deletion. Partition 410 K7 (m4waz1-gated) +
+139 twin receipts (gated HERE) + 5 LINK-PROVIDED = 554, live-F4 = 0 FINAL:
+the five __init_end-class items carry the ledger's OWN filter-face disposition
+(System.map type `?` only; the sims MEASURED the P3 leg — a `?`-type ref LINKS
+rc=0, lds-provided); it was the TDRBVW-only filter that phantom-blamed the
+engine. Unresolved-and-not-receiptable would stay live, NAMED, never faked.
 
 BLAST LAW (zero-engine): every accepted object's sha is PINNED BY VALUE
 (accepted-630-shas.json, taken at b2fc1d3 at this wave's own hands) and
@@ -94,7 +96,7 @@ K7_COUNT = 410
 TWIN_ITEMS = 144
 TWIN_RECEIPTS = 139
 PROVIDED_ITEMS = 5          # the __init_end class: 4 K6 + 1 K1b, sysmap `?`
-LIVE_F4 = 5                 # 554 - 410 - 139 at COMMIT-1 (COMMIT-2 dispositions)
+LIVE_F4 = 0                 # FINAL: 554 - 410 - 139 receipts - 5 link-provided
 RC_HIST = {0: 630, 2: 71, 3: 5}
 _STREAMS = sorted(f for f in os.listdir(STREAMS) if f.endswith(".i"))
 _HAVE = os.path.isdir(LAB) and os.path.isdir(STREAMS) and len(_STREAMS) == 706
@@ -437,13 +439,38 @@ def test_wbz2_why_face_holders_and_class_partition_pinned():
     assert not bad, "holder claimed twin-dead but the FRESH twin defines it: %s" % bad[:6]
 
 
-def test_wbz2_live_f4_rollup_named_five():
-    """live-F4 = 554 - 410(K7, m4waz1-gated) - 139(twin receipts, gated HERE)
-    = 5 AT COMMIT-1, the five NAMED provided-class items (no silent zero)."""
+def test_wbz2_live_f4_zero_final_dispositions():
+    """FINAL FIDELITY CLOSE (COMMIT-2): every one of the 554 carries its OWN
+    disposition and live-F4 is EXACTLY 0 — 410 K7 (m4waz1 gate) + 139 twin
+    receipts (gated HERE) + 5 LINK-PROVIDED (System.map `?`-ONLY, ledger-
+    filter face fixed THIS commit; sims P3 leg MEASURED: a `?`-type ref
+    LINKS rc=0). The RAW 554 STAYS on the scoreboard (raw law, AM55) — a
+    disposition is not a deletion. UNIVERSE-SCOPE rows per item: K5-33 is
+    ALL twin-nm receipts whose referrer is vmlinux-linked (the honest-input
+    why: holders folded to death, ev.holders re-checked in the why test);
+    K6-17 rolls 9 twin-nm + 4 TU-outside (boot/vdso link-WORLD, named .o)
+    + 4 link-provided; the 5th provided (kernel_static_call K1b) completes
+    5/5 by name. A provided row may NEVER be marked engine-needed — the
+    m4waz3 filter plants gate that refusal."""
     prov = instr_class("LEDGER-ARTIFACT(link-provided)")
-    provided = [(r[0], r[1]) for r in RECEIPTS if instr_class(r[4]) == prov]
+    provided = [r for r in RECEIPTS if instr_class(r[4]) == prov]
     receipts = [r for r in RECEIPTS if r[4].startswith("RECEIPTABLE-DEAD")]
     assert len(receipts) == TWIN_RECEIPTS and len(provided) == PROVIDED_ITEMS
     assert all(r[1] == "__init_end" for r in provided), provided
-    live = TOTAL_F4 - K7_COUNT - len(receipts)
-    assert live == LIVE_F4, "live-F4 %d != 5 - the five named provided rows moved" % live
+    assert {r[0] for r in provided} == {
+        "arch_x86_mm_init.c.i", "init_main.c.i", "kernel_printk_printk.c.i",
+        "kernel_static_call.c.i", "mm_page_alloc.c.i"}
+    assert all(r[5]["sysmap_types"] and all(t in "?A"
+               for t in r[5]["sysmap_types"]) for r in provided), provided
+    k5 = [r for r in RECEIPTS if r[2].startswith("K5")]
+    assert len(k5) == 33 and all(
+        r[4].startswith("RECEIPTABLE-DEAD(twin-nm)")
+        and r[5]["r0"] == "VMLINUX-LINKED" for r in k5)
+    from collections import Counter
+    roll = Counter(instr_class(r[4]) for r in RECEIPTS if r[2].startswith("K6"))
+    assert roll == {"RECEIPTABLE-DEAD(twin-nm)": 9,
+                    "RECEIPTABLE-DEAD(TU-outside-vmlinux-link)": 4,
+                    "LEDGER-ARTIFACT(link-provided)": 4}, dict(roll)
+    live = TOTAL_F4 - K7_COUNT - TWIN_RECEIPTS - PROVIDED_ITEMS
+    assert live == LIVE_F4 == 0, "live-F4 %d — the ledger owes an EXACT zero " \
+        "or an honest residue NAMED per item (no fake-closes)" % live

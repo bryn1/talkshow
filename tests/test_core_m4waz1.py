@@ -13,9 +13,8 @@ HERE with own hands and promoted from a .tmp instrument to a repo gate):
   (no double-clear); a receipt for a non-table name buys nothing and is RED;
   a green-looking receipt aimed OUTSIDE the receipts-class buys nothing and
   is RED. Hence live-F4 SATURATES at 554 - 410 = 144 once all 410 receipts
-  are green: 409 give 145, not 144 — and 144 is EXACT (own re-run; W6
-  retargeted the pinned census BY VALUE, law untouched — see the pin block;
-  the twin+provided rollup of the 144 is m4waz2/m4waz3's disposition).
+  are green: 409 give 145, not 144 — EXACT (own re-run; W6 retargeted the
+  census BY VALUE, law untouched — pin block; the 144 rollup is m4waz2/3).
 
   F4 CENSUS LAW, REDEFINED TOTAL-vs-LIVE (this wave): the raw scoreboard
   stays 554 (raw-law owns it, AM55; W4-era face was 578); the LEDGER states
@@ -41,19 +40,17 @@ HERE with own hands and promoted from a .tmp instrument to a repo gate):
                       even builds the ia32 table stream.
 
   A receipt is a DISPOSITION, not a fix: no engine byte moves this wave;
-  the blast law is object-level (the 630 accepted objects stay
-  BYTE-IDENTICAL vs base — the M4b-W3 identity method for zero-delta waves;
-  measured in the wave build log, the diff-identity the LEDGER row cites).
+  the blast law is object-level (630 accepted objects BYTE-IDENTICAL vs
+  base — the W3 zero-delta method; the LEDGER row cites the measured diff).
 
 TEETH (a check that never went RED is not a check) — the saturation lawlet,
-plain tier (always run; CI sees them) AND kernel tier over the REAL executed
-rows: missing receipt / duplicate / out-of-class / 409-saturation / 411
-count-law / tampered-flag / nameless-RED / **RECEIPT-FABRICATION** (a row
-missing its unstubbed-RED leg entirely — the fabricator's shortcut — is
-not-green, never a credit) / **LIVE-F4-INFLATION** (cleared derived from
-COUNTED receipts would print a live below the floor; the instrument's
-set-of-pairs rule refuses and names the inflation) / leg3's own definer
-plant (an instrument that cannot see a REAL definition certifies paper).
+plain tier (CI always) AND kernel tier over REAL executed rows: missing /
+duplicate / out-of-class / 409-saturation / 411 count-law / tampered-flag /
+nameless-RED / **RECEIPT-FABRICATION** (a row missing its unstubbed-RED leg
+entirely — the fabricator's shortcut — is not-green, never a credit) /
+**LIVE-F4-INFLATION** (counted-clear would print below the floor; the
+set-of-pairs rule refuses and NAMES it) / leg3's definer plant (blind to a
+REAL definition = certifies paper).
 
 CLEANING LAW OF THIS FILE (lineage, named): the ledger universe is the
 CLEAN-DIR bytes (wax_phase0.py:53 law) — strip `# ` linemarker lines, KEEP
@@ -210,14 +207,17 @@ _uni_cache = {}
 
 
 def _lab_universe():
-    """(sysmap-defs, refobj-defs) — System.map + every lab .o, the W-AT
-    ref-universe nm law. READ-ONLY over the lab."""
+    """(sysmap-defs, refobj-defs) — System.map RAW (ANY type — W6-C2: `?`/`A`
+    are lds/link-provided, the sims MEASURED the P3 leg: `?`-type refs LINK,
+    rc=0; a TDRBVW-only map face is FILTER-BLIND and phantom-blames the
+    engine, plants in m4waz3) + every lab .o (TDRBVW: definitions a real
+    kbuild object EMITS), the W-AT ref-universe nm law. READ-ONLY over lab."""
     if "lab" not in _uni_cache:
         sysmap = set()
         sm = os.path.join(LAB, "System.map")
         for ln in open(sm):
             parts = ln.split()
-            if len(parts) >= 3 and parts[1] in "TDRBVW":
+            if len(parts) >= 3:
                 sysmap.add(parts[2])
         refobjs = set()
         objs = []

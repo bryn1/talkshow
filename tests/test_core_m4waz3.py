@@ -30,8 +30,9 @@ import pytest
 
 from test_core_m4waz1 import lawlet, saturation
 from test_core_m4waz2 import (RECEIPTS, S2REL, TMP, TOTAL_F4, K7_COUNT,
-                             TWIN_RECEIPTS, LIVE_F4, _HAVE, _twin_symbols,
-                             _lab_universe_raw, verdict_law, instr_class)
+                             TWIN_RECEIPTS, PROVIDED_ITEMS, LIVE_F4, _HAVE,
+                             _twin_symbols, _lab_universe_raw, verdict_law,
+                             instr_class)
 
 K7C = "K7-NONTEXT-REF"
 TWC = "TWIN-DEAD(twin-nm)"
@@ -177,7 +178,8 @@ def test_wbz3_plain_fixture_rollups():
     assert hist == {"RECEIPTABLE-DEAD(twin-nm)": 134,
                     "RECEIPTABLE-DEAD(TU-outside-vmlinux-link)": 5,
                     "LEDGER-ARTIFACT(link-provided)": 5}, hist
-    assert TOTAL_F4 - K7_COUNT - TWIN_RECEIPTS == LIVE_F4 == 5
+    assert TOTAL_F4 - K7_COUNT - TWIN_RECEIPTS - PROVIDED_ITEMS \
+        == LIVE_F4 == 0
     assert len({(r[0], r[1]) for r in RECEIPTS}) == 144
     # universe-scope face present PER ITEM (COMMIT-2 dispositions read it):
     assert all(r[0] in S2REL and r[5]["r0"] for r in RECEIPTS)

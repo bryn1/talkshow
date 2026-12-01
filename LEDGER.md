@@ -1083,3 +1083,27 @@ BYTE-IDENTICAL to the W1 pin; DC-v4 rc=0 over the walk delegate ledger
 CANDIDATE (+17 exact over W5's 2673, skips UNMOVED); twin-receipt battery
 17 legs green (cold 16:35 inside the gate, warm 18s, resumable, -j8 MAX,
 corpus PIN asserted at BOTH ends, /dev/shm tag m4wb1*).
+
+M4b-W6 COMMIT-2 {LEDGER-FILTER} (card 12967 / MC 12404.2.184): THE LEDGER
+FILTER-FACE FIXED — live-F4 5→0 EXACT, RAW 554 UNTOUCHED. The five
+__init_end-class items (arch_x86_mm_init / init_main / kernel_printk_printk
+/ mm_page_alloc — K6 ×4 — plus kernel_static_call — K1b) are a System.map
+TYPE-`?` BLIND FACE, not engine need: the ledger's ref-universe filter
+counted only TDRBVW map types, so lds-provided `?`/`A` symbols appeared
+unprovided and were phantom-blamed as engine-needed; the sims MEASURED the
+P3 leg — `__smp_locks` + `__init_end` full link rc=0, map face
+`ffffffff81e00000 ? __init_end` — link-PROVIDED. m4waz1 ref-universe map
+face is now RAW (ANY type; the lab .o face STAYS TDRBVW = what a real
+kbuild object EMITS, cite in the helper docstring). m4waz2 lands the
+FINAL rollup live-F4 = 0 with UNIVERSE-SCOPE rows PER ITEM: K5-33 ALL
+twin-nm receipts with vmlinux-linked referrers (holders re-checked live);
+K6-17 rolls 9 twin-nm + 4 TU-outside (boot/vdso link-WORLD, named .o) + 4
+link-provided; the five provided NAMED by stream + `?`-type face
+re-executed per item at gate time. TEETH: FILTER-BLINDNESS plant
+(synthetic `?` face + the REAL __init_end specimen with the face RE-READ
+from the lab map at runtime; fixed ≠ blind or the plant is vacuous —
+marking a link-provided item engine-needed is REFUSED, gated);
+TWIN-DEAD-INFLATION plant (twin-live face verified BEFORE claiming RED —
+leak-form-retarget lesson); LIVE-F4 double-count re-run (counted-clear
+refused + named, 549-era scale). Battery 27p/9s at C2 bytes; FIDELITY-
+CLOSE row = the NEXT (LEDGER-only) commit's, per W5 precedent.
