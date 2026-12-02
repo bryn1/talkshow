@@ -154,18 +154,24 @@ def test_f2sc_measured_twin_keeps_the_tag(name, tmp_path):
          % br.stderr)
 
 
-# ---- leg 3 (kernel tier): the corpus row comes OFF the tag, wall STAYS --
+# ---- leg 3 (kernel tier): the corpus wall MOVES at M4 W10 ---------------
 
 @pytest.mark.skipif(not (os.environ.get("KERNEL_510")
                          and os.path.isdir(STREAMS)),
                     reason="kernel tier + pinned streams corpus required")
-def test_f2sc_corpus_row_untagged_wall_stands(tmp_path):
-    # The DECISIVE row of the gate verdict: kernel_events_core.c.i
-    # :82407:918 answered WITH the twin tag at base AND ship while the
-    # whole clean stream compiles at gcc rc0/0-diag/109,992 B. After
-    # COMMIT-0: the stream still REFUSES (the callee is a
-    # `typeof(_Generic(…))` — the EXPR form stays lazy, sims P3c keeps
-    # the wall) but the first wall wears NO oracle tag.
+def test_f2sc_corpus_row_wall_moves_at_w10(tmp_path):
+    # RETARGETED at M4 W10 (MC 12404.2.193 / job 12992; was
+    # test_f2sc_corpus_row_untagged_wall_stands): that leg forbade the
+    # landing INSIDE W-AG — "not this card's law (sims P3c named it
+    # UNCLAIMED)" — and M4 W10 IS that door, NAMED, battery
+    # (test_core_m4w10.py) behind it: the light mirror's Generic arm +
+    # `_light_type_view` ride the ONE §2.6d selection law lifted into
+    # CompatLawMixin. The waf1 retarget is the posture: teeth INVERTED,
+    # never dropped — but INVERTED TO THE MEASURED FACE, not to the
+    # sims' prediction: the §8 wall FELL, the stream re-walled on its
+    # §4 global-init queue (wall-is-a-queue law, W-Y 3; the sims' §C
+    # "+1 sealed" FALSIFIED and NAMED). PERMANENT law unchanged: legs
+    # 1-2 keep the twin-tag ban.
     stream = os.path.join(STREAMS, "kernel_events_core.c.i")
     clean = _clean_i(stream, tmp_path, "wag0kc")
     gr = subprocess.run(REC_GCC + ["-c", str(clean),
@@ -175,10 +181,19 @@ def test_f2sc_corpus_row_untagged_wall_stands(tmp_path):
         "the corpus precondition (gate GATE-KEC-GCC-RC=0) broke: %s" \
         % gr.stderr[-400:]
     r = blcc(["-c", str(clean), "-o", str(tmp_path / "wag0k.b.o")])
-    assert r.returncode != 0, \
-        "kernel_events_core LANDED — the _Generic-operand §8 wall is not " \
-        "this card's law (sims P3c named it UNCLAIMED): do not ship it"
-    first = next(ln for ln in (r.stdout + r.stderr).splitlines()
-                 if ln.strip())
-    assert _TAG not in first, \
-        "the corpus §8 row still wears the twin tag (F-2-SCOPE): " + first
+    first = next((ln for ln in (r.stdout + r.stderr).splitlines()
+                  if ln.strip()), "(silent)")
+    # MEASURED at M4 W10 (card 12992): the §8 door FELL — the stream
+    # RE-WALLS one door later on the §4 global-init crowd (7243:56
+    # `__empty_callchain`; the W24-class queue, the sims' §C "+1"
+    # FALSIFIED and NAMED, not smoothed). The inverted teeth: the §8
+    # sentence may never return as this stream's first wall without the
+    # W10 door moving back; the §4 face is THAT crowd's future card.
+    assert "§8" not in (r.stdout + r.stderr), \
+        "kernel_events_core §8 wall came BACK — the W10 door (light " \
+        "mirror Generic arm + light type-view, card 12992) moved back; " \
+        "first wall:\n" + first
+    assert r.returncode == 2 and "global initializer must be an " \
+        "integer/char constant" in (r.stdout + r.stderr), \
+        "kernel_events_core first wall moved off the §4 queue face " \
+        "(W24-class; any other face is a NEW unpriced class):\n" + first
