@@ -171,6 +171,13 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
         # (the const_p no-lie doctrine), never a crash, never a false 1.
         return self.expr_type(expr)
 
+    def _view_materialize(self, ty):
+        # M4 W10 (MC 12404.2.193 / job 12992): the fold-side TYPE-VIEW
+        # host the lifted §2.6d `_lvalue_convert` runs on this side —
+        # the light mirror's own walk of the data-side `_untype` law
+        # (engine twin; §2.12-safe None where the mirror cannot answer).
+        return self._light_type_view(ty)
+
 
     def _calign(self, ty) -> Optional[int]:
         """§2.13 alignof mirror entry: same W-K cycle guard (ONE set) as
@@ -1048,6 +1055,31 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                     node.file, node.line, node.col,
                     ast.BuiltinType(node.file, node.line, node.col, "void"))
             return ty
+        if isinstance(node, ast.Generic):
+            # M4 W10 (MC 12404.2.193 / job 12992): the §2.6d GENERIC arm
+            # of the light mirror — the W-AG af12/af13 NAMED limit ships
+            # here (the READ_ONCE control `_Generic(x, …, default:(x))`
+            # behind the walk's sealed §8 wall). The selection law text
+            # is SHARED, never restated: the dup check, the lvalue
+            # conversion and the match loop are the CompatLawMixin
+            # pieces the engine's `generic_select` runs (the W-AA
+            # `call_target_ret` posture for a second law: one text, two
+            # hosts). The host policies differ at the REFUSAL edges
+            # only: a dup-association, an un-typeable control, or a
+            # no-match-no-default answers None HERE — the mirror adds NO
+            # LOUD face at parse time (the §2.12 safe direction), so
+            # every existing §8 gate sentence rides UNMOVED and the
+            # waf0/wag0 tag legs keep their posture. The chosen arm
+            # TYPES through THIS mirror (engine twin: `_ty(selected)`).
+            if self._generic_dup_law(node):
+                return None
+            cty = self.expr_type(node.control)
+            if cty is None:
+                return None
+            pair = self._generic_match_law(node, self._lvalue_convert(cty))
+            if pair is None:
+                return None
+            return self.expr_type(pair[1])
         if isinstance(node, ast.Ident):
             sym = self.lookup(node.name)
             ty = (self._unqual(sym[1]) if sym is not None
@@ -1092,7 +1124,16 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
         if isinstance(node, ast.Cast):
             # M4 W3 commit-2: the value of a cast is its TYPE — the call
             # target `((fp_t)expr)(x)` types through the cast (S14/S18).
-            return self._unqual(node.type)
+            # M4 W10 (MC 12404.2.193 / job 12992): the cast TYPE
+            # materializes through `_light_type_view` — the fold-side
+            # walk of the data-side `_untype` the Ident TypeOf arm
+            # already ships per form. The corpus face is the READ_ONCE
+            # callee-cast `*(const volatile typeof(_Generic(…)) *)&x`:
+            # its EXPR-TypeOf wrapper resolves HERE (W-AG af12/af13
+            # NAMED limit ships). Every concrete cast answers the SAME
+            # node — zero churn on the W3/W-AG shapes riding the arm
+            # today (they re-run BY NAME at ship).
+            return self._light_type_view(node.type)
         if isinstance(node, ast.Index):
             base = self.expr_type(node.base)
             if isinstance(base, ast.Qualified):
@@ -1177,7 +1218,10 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             if isinstance(base, ast.Qualified):
                 base = self._unqual(base)
             if isinstance(base, (ast.PtrType, ast.ArrayType)):
-                return self._unqual(base.inner)
+                # M4 W10: the element view materializes like the cast
+                # arm's (same one-walk law; concrete elements return the
+                # SAME node — zero churn).
+                return self._light_type_view(base.inner)
         if isinstance(node, ast.StmtExpr):
             # M4 W-AF {T1} (MC 12404.2.144 / job 12831): the light
             # mirror TYPES the GNU statement-expression — the engine
@@ -1200,6 +1244,54 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             if inner is not None:
                 return ast.PtrType(node.file, node.line, node.col, inner)
         return None
+
+    def _light_type_view(self, ty):
+        """M4 W10 (MC 12404.2.193 / job 12992): the light mirror's TYPE
+        VIEW — the fold-side walk of the data-side `TypeMap._untype`
+        law, per form EXACTLY as this file's Ident TypeOf arm ships it:
+        a TYPED TypeOf recurses (W-AD), an EXPR TypeOf TYPES through
+        THIS mirror and does NOT decay (W-H's measured difference
+        table), an `__auto_type` MATERIALIZES with the Ident arm's
+        shipped decay shape. A Ptr/Array wrapper is rebuilt ONLY when
+        its inner resolved — an unresolvable inner answers None (the
+        §2.12 safe direction), an untouched node returns the SAME
+        object (zero churn on every concrete type riding the arms
+        today). The FAM marker survives the ArrayType rebuild (§1 row
+        13 law)."""
+        if isinstance(ty, ast.TypeOf):
+            if ty.auto:
+                ity = self.expr_type(ty.expr) if ty.expr is not None \
+                    else None
+                if ity is None:
+                    return None
+                ity = self._unqual(ity)
+                if isinstance(ity, ast.ArrayType):
+                    return ast.PtrType(ty.file, ty.line, ty.col,
+                                       self._unqual(ity.inner))
+                return ity
+            if ty.typ is not None:
+                return self._light_type_view(ty.typ)
+            if ty.expr is None:
+                return None
+            return self.expr_type(ty.expr)
+        if isinstance(ty, ast.Qualified):
+            return self._light_type_view(ty.inner)
+        if isinstance(ty, ast.PtrType):
+            inner = self._light_type_view(ty.inner)
+            if inner is None:
+                return None
+            if inner is ty.inner:
+                return ty
+            return ast.PtrType(ty.file, ty.line, ty.col, inner)
+        if isinstance(ty, ast.ArrayType):
+            inner = self._light_type_view(ty.inner)
+            if inner is None:
+                return None
+            if inner is ty.inner:
+                return ty
+            return ast.ArrayType(ty.file, ty.line, ty.col, inner, ty.size,
+                                 getattr(ty, "fam", False))
+        return ty
 
     _NARROW_NAMES = frozenset(("char", "signed char", "unsigned char",
                                "short", "unsigned short", "_Bool"))

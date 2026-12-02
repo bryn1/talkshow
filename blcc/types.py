@@ -308,13 +308,63 @@ class CompatLawMixin:
         _, b = self._split_q(self._resolve_tyof(b))
         return self._ty_eq_strict(a, b)
 
+    # -- §2.6d: the selection law pieces (M4 W10, MC 12404.2.193) ----------
+    # LIFTED VERBATIM out of `TypeMap.generic_select` so the Parser's
+    # light mirror (`Parser.expr_type`'s Generic arm) runs the SAME
+    # selection text the engine and codegen ride — the W-AA
+    # `call_target_ret` posture applied to the selection law: two hosts,
+    # ONE law text; the LOUD policy stays with each host (TypeMap ships
+    # the measured §2.6d sentences, mirror-arm refusals answer None — the
+    # §2.12 safe direction that keeps every §8 gate sentence UNMOVED).
+
+    def _generic_dup_law(self, n) -> bool:
+        """§2.6d dup-assoc check — fires regardless of the control
+        (the engine's ordering: dup FIRST, control typing after)."""
+        for i in range(len(n.assocs)):
+            for j in range(i + 1, len(n.assocs)):
+                if self._ty_eq_strict(n.assocs[i][0], n.assocs[j][0]):
+                    return True
+        return False
+
+    def _generic_match_law(self, n, cty):
+        """§2.6d STRICT match on the CONVERTED control type (a key with a
+        top-level qualifier matches NOTHING — the converted control is
+        never qualified); `default:` answers when no key matches; None =
+        no match AND no default — the host decides LOUD or None."""
+        for pair in n.assocs:
+            if self._ty_eq_strict(cty, pair[0]):
+                return pair
+        if n.default is not None:
+            return (None, n.default)
+        return None
+
+    def _lvalue_convert(self, ty):
+        """§2.6d arm of the selection rule: the control loses top-level
+        qualifiers (lvalue conversion) and an ARRAY control is ADJUSTED to
+        pointer-to-element (`int[4]:` key never matches, measured).
+        M4 W10: LIFTED from TypeMap onto the ONE-law Mixin — the
+        materializer is a HOST hook: TypeMap runs its full `_untype`,
+        the Parser fold host the light `_light_type_view` (same walk,
+        the §2.12-safe None direction where the mirror cannot answer)."""
+        ty = self._view_materialize(ty)
+        _, ty = self._split_q(ty)
+        if isinstance(ty, ast.ArrayType):
+            return ast.PtrType(ty.file, ty.line, ty.col, ty.inner)
+        return ty
+
 
 class TypeMap(CompatLawMixin):
 
-    # -- compat-law host hook: codegen-side materializer ----
+    # -- compat-law host hooks: codegen-side materializers ----
 
     def _tyof_materialize(self, expr):
         return self._ty(expr)
+
+    def _view_materialize(self, ty):
+        # M4 W10 (MC 12404.2.193): the compat-law TYPE-VIEW host the
+        # lifted `_lvalue_convert` runs — the data-side `_untype` law,
+        # byte-identical behavior to the pre-lift generic_select face.
+        return self._untype(ty)
 
     # -- diagnostics ---------------------------------------------------------
 
@@ -1424,16 +1474,6 @@ class TypeMap(CompatLawMixin):
         sn, sr = (rn, rr) if lu else (ln, lr)
         return self._bt(n, un if ur >= sr else sn)
 
-    def _lvalue_convert(self, ty):
-        """§2.6d arm of the selection rule: the control loses top-level
-        qualifiers (lvalue conversion) and an ARRAY control is ADJUSTED to
-        pointer-to-element (`int[4]:` key never matches, measured)."""
-        ty = self._untype(ty)
-        _, ty = self._split_q(ty)
-        if isinstance(ty, ast.ArrayType):
-            return ast.PtrType(ty.file, ty.line, ty.col, ty.inner)
-        return ty
-
     def generic_select(self, n):
         """§2.6d MEASURED selection (gcc 11.4): dup-assoc check FIRST
         (fires regardless of the control — "'_Generic' specifies two
@@ -1442,20 +1482,23 @@ class TypeMap(CompatLawMixin):
         identity — a key carrying a top-level qualifier matches NOTHING
         (the converted control is never qualified). Returns the chosen
         (key, arm) pair — codegen emits ONLY that arm (untaken arms'
-        side effects never run); no match → `default:`; neither → LOUD."""
-        for i in range(len(n.assocs)):
-            for j in range(i + 1, len(n.assocs)):
-                if self._ty_eq_strict(n.assocs[i][0], n.assocs[j][0]):
-                    self._err(n, "'_Generic' specifies two compatible "
-                              "types (§2.6d)", "_Generic")
+        side effects never run); no match → `default:`; neither → LOUD.
+
+        M4 W10 (MC 12404.2.193 / job 12992): the dup check, the lvalue
+        conversion and the match loop are the CompatLawMixin pieces
+        (`_generic_dup_law` / `_lvalue_convert` / `_generic_match_law`)
+        the light mirror now ALSO runs — same sentences, same order
+        (dup BEFORE the control is typed), zero behavior move: the
+        battery waf0 leg 3 keeps this arm's edges UNMOVED."""
+        if self._generic_dup_law(n):
+            self._err(n, "'_Generic' specifies two compatible "
+                      "types (§2.6d)", "_Generic")
         cty = self._lvalue_convert(self._ty(n.control))
-        for pair in n.assocs:
-            if self._ty_eq_strict(cty, pair[0]):
-                return pair
-        if n.default is not None:
-            return (None, n.default)
-        self._err(n, "_Generic controlling expression type not compatible "
-                  "with any association (§2.6d)", "_Generic")
+        pair = self._generic_match_law(n, cty)
+        if pair is None:
+            self._err(n, "_Generic controlling expression type not "
+                      "compatible with any association (§2.6d)", "_Generic")
+        return pair
 
     def _ty(self, n: ast.Node) -> ast.Node:
         if isinstance(n, ast.Overflow):
