@@ -243,11 +243,15 @@ def test_w16_missing_target_is_loud_and_malformed(tmp_path):
     assert "MISSING-TARGET" in r.stderr
     line = rows(tmp_path, "deleg.log")[0]
     assert len(line.split()) == 4, line
-    sys.path.insert(0, "/home/claudecode/Blaha/.tmp/m4-plan-v4/out")
-    import creep_check_v4 as dc
+    # M4 W9 COMMIT-0 (card 12986): the REAL checker is the repo-sheltered
+    # tools/dc_check_v4.py (was: scratch .tmp/m4-plan-v4/out/creep_check_v4.py,
+    # destroyed with its scratch home by the mid-W8 antagonist; that path was
+    # also the CI --deselect — retired in ci.yml by the same commit).
+    dc = os.path.join(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__))), "tools", "dc_check_v4.py")
     with open(tmp_path / "xledg", "w") as fh:
         fh.write(line + "\n")
-    rc = subprocess.run([sys.executable, dc.__file__, str(tmp_path),
+    rc = subprocess.run([sys.executable, dc, str(tmp_path),
                          str(tmp_path / "xledg")],
                         capture_output=True, text=True)
     assert rc.returncode == 1 and "CREEP-MALFORMED-LEDGER-LINE" in rc.stdout

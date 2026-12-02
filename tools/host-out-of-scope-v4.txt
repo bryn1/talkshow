@@ -1,0 +1,44 @@
+# host-out-of-scope list (plan-m4.md v4 §8 HOST-TRAFFIC LAW, §0.1: host
+# traffic never sees the wrapper). Reconstructed by derivation from the
+# surviving W8-era walk objtree (m4-w8-kbuild/build) after the W8
+# destruction incident took the W0-pinned 49-row list with it; corpus-
+# root-relative spellings (norm_target law). 37 rows; the bzImage-era
+# 49-row superset rows beyond the walk universe ride W18 (re-derive and
+# NAME any new host row the day a fuller build legs DC-v4).
+arch/x86/tools/relocs_32.o
+arch/x86/tools/relocs_64.o
+arch/x86/tools/relocs_common.o
+scripts/kconfig/conf.o
+scripts/kconfig/confdata.o
+scripts/kconfig/expr.o
+scripts/kconfig/lexer.lex.o
+scripts/kconfig/parser.tab.o
+scripts/kconfig/preprocess.o
+scripts/kconfig/symbol.o
+scripts/kconfig/util.o
+scripts/mod/file2alias.o
+scripts/mod/modpost.o
+scripts/mod/sumversion.o
+tools/objtool/arch/x86/decode.o
+tools/objtool/arch/x86/special.o
+tools/objtool/builtin-check.o
+tools/objtool/builtin-orc.o
+tools/objtool/check.o
+tools/objtool/elf.o
+tools/objtool/exec-cmd.o
+tools/objtool/fixdep.o
+tools/objtool/help.o
+tools/objtool/libctype.o
+tools/objtool/librbtree.o
+tools/objtool/libstring.o
+tools/objtool/objtool.o
+tools/objtool/orc_dump.o
+tools/objtool/orc_gen.o
+tools/objtool/pager.o
+tools/objtool/parse-options.o
+tools/objtool/run-command.o
+tools/objtool/sigchain.o
+tools/objtool/special.o
+tools/objtool/str_error_r.o
+tools/objtool/subcmd-config.o
+tools/objtool/weak.o

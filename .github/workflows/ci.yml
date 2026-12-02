@@ -22,13 +22,12 @@
 # Skip laws on the runner (measured against the lane baseline 1173 passed /
 # 72 skipped at 1afc918): the 72 kernel-tier rows SKIP (never FAIL) via the
 # KERNEL_510 env skipif; 24 SMATRIX probe legs SKIP because their corpus
-# (REPO/../.tmp/m4-plan/probes) is host scratch, not repo content. ONE leg
-# is DESELECTED: test_cc_wrapper_m4.py::test_w16_missing_target_is_loud_and_-
-# malformed imports the plan-v4 scratch module creep_check_v4 from an
-# absolute host path (/home/claudecode/Blaha/.tmp/m4-plan-v4/out, untracked)
-# — on the runner that import is the plain tier's only FAIL. Excluding it is
-# the honest CI-side delta; vendoring creep_check_v4 into the repo is the
-# named follow-up (then drop the --deselect).
+# (REPO/../.tmp/m4-plan/probes) is host scratch, not repo content. The ONE
+# historical DESELECT (test_w16, importing the plan-v4 scratch module
+# creep_check_v4 from an absolute host path) is RETIRED at M4 W9 COMMIT-0
+# (card 12986): the checker is now the repo-sheltered tools/dc_check_v4.py
+# (stdlib-only), so the leg runs on every runner — the F-3 vendoring
+# follow-up (m4-ci-verdict) closes here. No --deselect remains.
 
 name: ci-plain-tier
 
@@ -62,5 +61,3 @@ jobs:
       - name: plain-tier suite (kernel tier SKIPS via unset KERNEL_510)
         run: >
           python3 -m pytest tests -q -m "not kernel_tier"
-          --deselect
-          tests/test_cc_wrapper_m4.py::test_w16_missing_target_is_loud_and_malformed
