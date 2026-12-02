@@ -54,11 +54,14 @@ rc=0, lds-provided); it was the TDRBVW-only filter that phantom-blamed the
 engine. Unresolved-and-not-receiptable would stay live, NAMED, never faked.
 
 BLAST LAW (zero-engine): every accepted object's sha is PINNED BY VALUE
-(accepted-637-shas.json; SUPERSEDED M4 W8 card 12976 — was accepted-630-shas.json
-at b2fc1d3) and re-EXECUTED here: the 630 shared entries stayed 630/630
-byte-IDENTICAL at tip (moved=0 — the W8 sizing law touched no accepted object),
-and the face GAINED EXACTLY the 7 NAMED block units (accepted-637-shas.json =
-630 face + 7 receipts; lost set empty; rc hist {0:637,2:64,3:5}).
+(accepted-643-shas.json; SUPERSEDED M4 W9 card 12986 — was accepted-637-shas.json
+at the W8 era) and re-EXECUTED here: the 637 shared entries stayed 637/637
+byte-IDENTICAL at tip (moved=0 — the W9 [static] declarator law touched no
+accepted object; the law is inert on every already-accepted stream because an
+accepted stream cannot contain a form blcc REJECTED, and the six new walls were
+all RED at the sealed face), and the face GAINED EXACTLY the 6 NAMED tty/vt/
+vgacon units (accepted-643-shas.json = 637 face + 6 NEW-OBJECT receipts; lost
+set empty; rc hist {0:643,2:58,3:5}).
 
 TEETH live in test_core_m4waz3.py (plain tier CI always sees): the revived
 saturation lawlet at the 549-era, 411-style count laws, the three fabrication
@@ -107,7 +110,7 @@ W8_LIVE_TWIN = {            # NEW live-F4 items the 7 accepted block units expos
     ('block_blk-mq.c.i', '__blk_crypto_free_request'),
     ('block_blk-mq.c.i', '__blk_crypto_rq_bio_prep'),
     ('block_blk-mq.c.i', '__blk_crypto_rq_get_keyslot')}
-RC_HIST = {0: 637, 2: 64, 3: 5}   # W8-era (card 12976): +the 7 NAMED block units
+RC_HIST = {0: 643, 2: 58, 3: 5}   # W9-era (card 12986): +the 6 NAMED tty/vt/vgacon
 # CI-SAFE import (host without the corpus must COLLECT, not crash — the
 # kernel tier skips there; the plain teeth stay always-visible):
 try:
@@ -118,11 +121,12 @@ _HAVE = os.path.isdir(LAB) and os.path.isdir(STREAMS) and len(_STREAMS) == 706
 
 RECEIPTS = json.load(open(os.path.join(FIX, "receipts-144.json")))
 S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-637-shas.json")))
-# SUPERSEDED (M4 W8, card 12976): the sealed face moves 630->637 with the
-# NAME-rail law; accepted-630-shas.json (b2fc1d3 era) stays in the fixture
-# dir untouched — the 637 file = 630 face + 7 NEW-OBJECT receipts, and the
-# 630 shared entries re-verified byte-IDENTICAL at tip (moved=0).
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-643-shas.json")))
+# SUPERSEDED (M4 W9, card 12986): the sealed face moves 637->643 with the
+# [static] param-array declarator law; accepted-637-shas.json (W8 era) stays
+# in the fixture dir untouched — the 643 file = 637 face + 6 NEW-OBJECT
+# receipts, and the 637 shared entries re-verified byte-IDENTICAL at tip
+# (moved=0).
 TWIN_ROWS = {(r[0], r[1]): r for r in RECEIPTS}
 TWIN_STREAMS = sorted({r[0] for r in RECEIPTS})
 
@@ -315,11 +319,11 @@ def _nm_undef_strong(path):
 # kernel tier — the census, executed
 # ---------------------------------------------------------------------------
 
-def test_wbz2_harvest_accepts_frozen_637_and_objects_frozen():
+def test_wbz2_harvest_accepts_frozen_643_and_objects_frozen():
     """ZERO-ENGINE blast law at gate scale: fresh harvest -> accepts SET-EQUAL
     vs the sealed 630 face pinned here, rc-hist EXACT, and EVERY accepted
-    object sha byte-IDENTICAL to the b2fc1d3 manifest (one byte of engine
-    drift reddens this row by name)."""
+    object sha byte-IDENTICAL to the manifest (one byte of engine drift
+    reddens this row by name)."""
     pytest.skip("kernel-tier leg (needs lab+corpus)") if not _HAVE else None
     rows = _blcc_rows()
     assert len(rows) == 706
@@ -329,7 +333,7 @@ def test_wbz2_harvest_accepts_frozen_637_and_objects_frozen():
     assert hist == RC_HIST, "accepts census moved: %s" % hist
     acc = {f for f, r in rows.items() if r[1] == 0 and r[3]}
     assert acc == set(SHA_MANIFEST), \
-        "accepted set != sealed-637 manifest: lost=%s gained=%s" % (
+        "accepted set != sealed-643 manifest: lost=%s gained=%s" % (
             sorted(set(SHA_MANIFEST) - acc)[:5], sorted(acc - set(SHA_MANIFEST))[:5])
     drift = [(f, SHA_MANIFEST[f], rows[f][2]) for f in sorted(acc)
              if rows[f][2] != SHA_MANIFEST[f]]
