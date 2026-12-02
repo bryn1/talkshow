@@ -2446,6 +2446,33 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
         while True:
             if self.s.at_punct("["):
                 bracket = self.s.next()
+                # M4 W9 {STRUCT-EXPR} (MC 12404.2.191, card 12986): C99
+                # 6.7.5.2/3 FUNCTION-PARAMETER array declarators spell
+                # `[ static qual-opt assignment-expression ]` — the
+                # selection.h:43 walls (getconsxy/putconsxy; the six tty/
+                # vt/vgacon units) were the first corpus traffic to reach
+                # this arm. The consumption is gated on ctx == "param":
+                # everywhere else the ordinary expression parser stays on
+                # `static` and LOUDS, matching gcc's own rejection
+                # "static or type qualifiers in non-parameter array
+                # declarator" (oracle m07/m08/m13/m14). Inside a parameter
+                # `static` and the qualifiers are PARSED-AND-DROPPED (the
+                # W2.5 layout-ignore posture — the parameter decays to T*
+                # either way); a consumed `static` MANDATES the size (gcc
+                # m06 rc1 "expected expression before ']'" — the LOUD
+                # twin), while qualifiers alone leave it OPTIONAL (gcc
+                # m05: `[const]` is unspecified size, like `[]`).
+                forced = False
+                if ctx == "param":
+                    if self._at("static"):
+                        self.s.next()
+                        forced = True
+                    self._skip_qualifiers()
+                    if self.s.at_punct("]") and forced:
+                        self._parse_err(
+                            bracket, "expected an expression before ']' — "
+                            "'static' array declarators require a size "
+                            "(C99 6.7.5.2 parameter-declarator law)")
                 size = (None if self.s.at_punct("]")
                         else self.expr.parse_expression())
                 self.s.expect_punct("]")
