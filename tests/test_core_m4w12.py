@@ -16,11 +16,16 @@ for a 16/24/52-byte struct. ASSIGNMENT already ships the measured law
 (chunked GPR ≤ 16, `rep movsb` beyond, ZERO libcalls). THIS commit extends
 that SAME family to the init slot in `_init_item` — one home, no second copy
 law, no width-specific codegen arm (the width table is `_copy_block`'s,
-measured and UNMOVED). The init source answers through the SHIPPED
-`_emit_addr` address door only — a struct-RETURNING call rides the shipped
-W-M call-temp (i08); anything `_emit_addr` cannot address keeps its
-existing refusal (the arm invents NO hidden return, NO second path).
-An EMPTY struct copies ZERO bytes (W-S MC 12716 identity posture).
+measured and UNMOVED). THE GATE IS THE WALL: only widths the §4 load table
+CANNOT answer (sz > 8) take the copy path; sz <= 8 (incl. the EMPTY struct,
+W-S MC 12716) keeps the SHIPPED value-door path UNMOVED, so every object
+that compiled at base compiles BYTE-IDENTICAL (brief law "prior entries
+drift=0"; the first-try gate was measured moving 5 accepted objects and was
+tightened to the dead widths — NAMED in the LEDGER COMMIT-1b row). The init
+source answers through the SHIPPED `_emit_addr` address door only — a
+struct-RETURNING call rides the shipped W-M call-temp (i08); anything
+`_emit_addr` cannot address keeps its existing refusal (the arm invents NO
+hidden return, NO second path).
 
 WIDTHS (measured-not-guessed, brief law): the base face of the ten class
 units (sims 8 + route.c W7-gate + reassembly W11 move) carries the 16-byte

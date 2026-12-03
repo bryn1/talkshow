@@ -1506,29 +1506,32 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
                 self._e("movq ${}, %rax".format(byte))
                 self._e("movb %al, {}(%rbp)".format(off + i))
             return
-        if isinstance(ty, ast.StructType):
+        if isinstance(ty, ast.StructType) and self._size(ty, at) > 8:
             # M4 W12 {LOAD-16} (MC 12404 / card 13052): the aggregate INIT
-            # element rides the SHIPPED assign-copy family (`_assign_copy`,
-            # W-H COMMIT-2 MC 12645) — the source is an ADDRESS
-            # (`_emit_addr`: ident/member/deref/index/compound-literal; a
-            # struct-RETURNING call keeps the shipped §5 wall, f01 pins it
-            # — NO hidden return is faked), the destination is the slot,
-            # and the bytes move through the ONE block-copy home
-            # `_copy_block` (chunked GPR ≤ 16, `rep movsb` beyond, ZERO
-            # libcalls — the width law is ITS, no table forked here). The
-            # old posture evaluated the element as a VALUE: the §4 load
-            # table has no row over 8 bytes, so
+            # element of the widths the §4 LOAD TABLE CANNOT ANSWER (sz>8 —
+            # the table's rows end at 8 bytes) rides the SHIPPED assign-copy
+            # family (`_assign_copy`, W-H COMMIT-2 MC 12645): the source is
+            # an ADDRESS (`_emit_addr`: ident/member/deref/index/
+            # compound-literal; a struct-call return rides the shipped W-M
+            # call-temp), the destination is the slot, and the bytes move
+            # through the ONE block-copy home `_copy_block` (chunked GPR
+            # ≤ 16, `rep movsb` beyond, ZERO libcalls — the width law is
+            # ITS, no table forked here). The old posture evaluated the
+            # element as a VALUE, so
             # `struct frag_v6_compare_key key = { .saddr = hdr->saddr, … }`
             # (net/ipv6/reassembly.c:88:16, the W11-NAMED W12 wall) died
-            # `cannot load a 16-byte value (§4)`. sz==0: an EMPTY struct
-            # copies ZERO bytes (W-S MC 12716 identity posture — the slot
-            # keeps the zeros the caller laid).
+            # `cannot load a 16-byte value (§4)`. THE GATE IS THE WALL:
+            # sz ≤ 8 keeps the SHIPPED value-door path UNMOVED — every
+            # object that compiled at base compiles BYTE-IDENTICAL
+            # (the zero-engine blast law, brief law "prior entries
+            # drift=0"; the first-try gate sz>0 was measured moving 5
+            # accepted objects — drivers_input_input/drivers_tty_vt_keyboard/
+            # fs_kernfs_dir/fs_sysfs_file/fs_sysfs_group — NAMED, tightened
+            # to the dead widths before ship).
             self._emit_addr(item)
             self._e("leaq {}(%rbp), %rdi".format(off))
             self._e("movq %rax, %rsi")
-            sz = self._size(ty, at)
-            if sz:
-                self._copy_block(sz, at)
+            self._copy_block(self._size(ty, at), at)
             return
         self._emit_expr(item)
         self._store(ty, "{}(%rbp)".format(off), at=at)
