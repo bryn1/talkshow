@@ -78,6 +78,15 @@ int answer(void) { int c = g(); c ? f() : 0; return 43; }
     "t21_plain_static_inline_HELD": ('''static inline void g(void) { }
 int answer(void) { if (1) g(); return 45; }
 ''', 45),
+    # t16 SUPERSEDED-IN-PLACE (M4 W11, MC 12404.2.195 / job 13019): the
+    # NAMED over-refusal FOLLOW-UP LANDED — the VOID-VALUE drop law at
+    # `_ex_stmtexpr` runs a void-tail group in DISCARDED position as a
+    # statement (gcc parity; the iov_iter §1c face). Teeth INVERTED per
+    # the retarget law (W10 wag0 precedent, never dropped): this row now
+    # PAIRS at rc0/exit-41 BOTH sides; at the pre-W11 base engine it goes
+    # RED with the §1c sentence (battery RED-FIRST receipt, own hands).
+    "t16_stmtexpr_discard_void": (VOID_F + '''int answer(void) { int c = 3; if (c) ({ c ? f() : 0; }); return 41; }
+''', 41),
     # INTERACTION (own probe): the void-arm ternary inside a static inline
     # whose PARAMETER NAME the caller's local captures — the post-RENAME
     # splice path (W-R inlclone). The ternary rides the clone unchanged.
@@ -112,14 +121,13 @@ int answer(void) { int c = 3; g(c ? f() : 0); return 13; }
 ''',
 }
 
-# NAMED honest over-refusals (sims t07/t16): gcc rc0, blcc rc2 WITH the use-
-# home sentence — corpus volume of this class is 1 (lib_iov_iter's MOVED row,
-# sims §7); PINNED, not chased (the true-discard view is the named follow-up).
+# NAMED honest over-refusals (sims t07; t16 SUPERSEDED by M4 W11 MC 13019 —
+# MOVED to ROWS above with teeth INVERTED): gcc rc0, blcc rc2 WITH the use-
+# home sentence — PINNED, not chased (the return-of-void-ternary posture has
+# no discard context to inherit; the W11 law opens ONLY the discarded doors).
 OVERREFUSE_ROWS = {
     "t07_return_void_ternary": VOID_F + '''static void h(void) { int c = 3; if (c) return c ? f() : 0; }
 int answer(void) { h(); return 17; }
-''',
-    "t16_stmtexpr_discard_void": VOID_F + '''int answer(void) { int c = 3; if (c) ({ c ? f() : 0; }); return 41; }
 ''',
 }
 
@@ -225,8 +233,9 @@ def test_waq_old_sema_sentence_is_dead(name):
 @pytest.mark.parametrize("name", sorted(OVERREFUSE_ROWS))
 def test_waq_named_overrefusal_refuses_with_receipt(name):
     # gcc accepts (rc0); blcc refuses — the NAMED honest over-refusal class
-    # (t07 return-of-void-ternary, t16 group-body discard; corpus volume 1).
-    # The refusal must arrive WITH the use-home sentence: refuse-with-receipt.
+    # (t07 return-of-void-ternary; t16 SUPERSEDED by the M4 W11 VOID-VALUE
+    # drop law and MOVED to the run-pair ROWS). The refusal must arrive
+    # WITH the use-home sentence: refuse-with-receipt.
     grc, g = _side(name, OVERREFUSE_ROWS[name], "gcc")
     assert grc == 0, name + ": gcc moved off rc0 — re-measure the class"
     brc, b = _side(name, OVERREFUSE_ROWS[name], "blcc")

@@ -303,7 +303,8 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
 
     # -- §2.4 statement-expression emission (M2-C5 leg 1) --------------------
 
-    def _se_run(self, n, with_value: bool, as_addr: bool = False) -> None:
+    def _se_run(self, n, with_value: bool, as_addr: bool = False,
+                discard_value: bool = False) -> None:
         """Emit a `({...})`: its statements execute at this point (all
         values live in %rax at statement boundaries, §3 ⇒ the final
         expression's value simply lands in %rax). Names declared inside
@@ -336,6 +337,14 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
                               "(§2.4c)", "statement expression")
                 self._emit_addr(n.value)
             elif with_value:
+                if discard_value and self._se_void_value(n.value):
+                    # M4 W11 (MC 12404.2.195): the lifted tail is VOID
+                    # (judged HERE — the group's own locals are alive,
+                    # the wait_event `__ret` spine proves the scope law)
+                    # and the caller drops the value — arm the shipped
+                    # one-level discard so the tail emits as the
+                    # statement gcc runs (see `_ex_stmtexpr`).
+                    self._discarding = True
                 self._emit_expr(n.value)
         finally:
             self._se_chain.pop()
@@ -367,7 +376,47 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
                 return
             self._err(n, "void value not ignored as it ought to be (§2.4c)",
                       "statement expression")
+        if self._discarded_parent:
+            # M4 W11 COMMIT-1 (MC 12404.2.195) — the group's lifted tail
+            # may itself be VOID: a nested void group (`({ ({…do{}while(0);}); });`
+            # — the percpu/__IP6_*_STATS spine) or a void-typed expression
+            # (the `?:`-with-void-arm tail of iterate_and_advance/copyout).
+            # The parse-side tail law (gnu89, gcc parity — max_t rides it)
+            # keeps the tail in the VALUE slot; gcc's group is then VOID
+            # and a caller that DROPS the value runs the tail as a
+            # statement. The VOIDNESS is judged inside `_se_run` AFTER the
+            # group's statements RAN (scope law: wait_event_timeout's
+            # `__ret` tail is undeclared before its own body — the first
+            # eager-typed attempt REGRESSED that stream, NAMED) — and a
+            # nested group answers STRUCTURALLY (value is None) without
+            # typing through dead scopes; every non-void posture keeps
+            # the shipped value door untouched. Keyed on the ONE W-V
+            # discard view — the arm-inheritance posture W-V e19 ships
+            # for conditional arms. The value DOORS are untouched:
+            # without the discard context the tail still rides the wall
+            # above / the §1c home (WAQ e20-e22 both-REFUSE rows UNMOVED,
+            # t19 stays LOOSE).
+            self._se_run(n, True, discard_value=True)
+            return
         self._se_run(n, True)
+
+    def _se_void_value(self, v) -> bool:
+        """M4 W11 (MC 12404.2.195): may a group's lifted tail emit as a
+        DISCARDED statement? Called from `_se_run` with the group's scope
+        ALIVE (the wait_event `__ret` spine proves the scope law — the
+        first eager-typed attempt REGRESSED that stream, NAMED). A group
+        tail DELEGATES: it answers at its OWN use-home one hop down (the
+        inner `value is None` law / its own recursion), so no scope is
+        ever typed while inert; any other tail answers through the
+        SHIPPED type views (`_cond_ty` — W-AQ — call return types, casts)
+        decayed to the same `void` key the `_ex_cond` home uses. The
+        answer only ever ARMS the shipped one-level discard — a value a
+        caller provably drops cannot be corrupted by the arm; non-void
+        tails land on the identical shipped emission."""
+        if isinstance(v, ast.StmtExpr):
+            return True
+        ty = self._decay(self._ty(v))
+        return isinstance(ty, ast.BuiltinType) and ty.name == "void"
 
     def _label_ref(self, at, name: str) -> str:
         # M4 W-U COMMIT-0 (MC 12739, F-G3): the USE law is a SCOPE WALK,
