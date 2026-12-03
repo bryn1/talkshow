@@ -14,11 +14,23 @@ in-git teeth (battery queue leg + wag0) assert the MEASURED face, but nothing
 cross-checked the LEDGER's quote TEXT against a walk's first-RED. This tool IS
 that missing instrument:
 
-  LEDGER side  — the CURRENT pin: the LAST `CURRENT pin` marker in LEDGER.md,
-                 first backtick-quoted span after it (the W10 SUPERSEDED-IN-
-                 PLACE row form "the CURRENT pin = NEW first-RED `...`"; older
-                 history pins never match because the marker is always the
-                 newest row's).
+  LEDGER side  — the CURRENT pin: the LAST `CURRENT pin` marker INSIDE the
+                 LEDGER's WALK-PIN SECTION (a `## WALK-PIN…` level-2 heading;
+                 when several exist the LAST section wins — the re-anchor
+                 append law; the section body ends at the next `## ` heading
+                 OR at the first `M4 `-prefixed wave row — the 24c737d
+                 ship-row shape), first backtick-quoted span after the marker
+                 (the row form "the CURRENT pin = NEW first-RED `...`").
+                 SECTION SCOPING IS STRUCTURAL (W12 COMMIT-0, W11 gate F-1,
+                 card 13052): the ship-row prose of a wave quoted the marker
+                 phrase literally and the old last-marker-greedy extraction
+                 RE-HIJACKED the pin at tip (rc6; the 3bafa57 prose reword
+                 was a bandage). Pin QUOTE COPIES OUTSIDE the section are
+                 NOT extractable — prose can no longer steal the pin; the
+                 anti-legs `ship-row-marker-phrase-no-hijack` +
+                 `last-occurrence-outside-section-no-hijack` in
+                 walk_quote_pin_selftest.py are the two false-green plants
+                 the W11 gate banked, MUST STAY GREEN.
   WALK side    — the first RED diagnostic in a walk log, extracted with the
                  ONE accept.sh RED law imported from m4_probe.RED_RE (no
                  second pattern home); lines are lstripped because kbuild
@@ -29,7 +41,8 @@ that missing instrument:
 usage: walk_quote_pin.py check  <ledger.md> <walk-log>
        walk_quote_pin.py selftest
 exit: 0 QUOTE-PIN OK | 2 usage/preflight (unreadable input)
-     | 3 no CURRENT-pin marker in the LEDGER | 4 walk log holds NO RED at all
+     | 3 extraction home missing (no WALK-PIN section, or no CURRENT-pin
+       marker inside it) | 4 walk log holds NO RED at all
        (a vacuous walk is never a witness) | 6 QUOTE MISMATCH (both printed).
 """
 import os
@@ -40,12 +53,34 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from m4_probe import RED_RE  # one home for the RED law (accept.sh pattern)  # noqa: E402
 
 PIN_RE = re.compile(r"CURRENT pin[^`]*`([^`]+)`")
+# The extraction home (W12 COMMIT-0, W11 gate F-1 structural fix): a level-2
+# heading whose first word is WALK-PIN; its body ends at the next level-2
+# heading OR at the first `M4 `-prefixed wave row (the 24c737d ship-row
+# shape). Quote copies OUTSIDE the home — ship rows, history prose — are NOT
+# extractable no matter how they spell the marker phrase.
+SEC_RE = re.compile(r"(?m)^## +WALK-PIN\b")
+HOME_END_RE = re.compile(r"(?m)^(?:## |M4 )")
+
+
+def _pin_section(txt):
+    """Body of the LAST WALK-PIN section (up to the next level-2 heading or
+    first `M4 ` wave row, else EOF), or None when there is no such section."""
+    starts = [m.end() for m in SEC_RE.finditer(txt)]
+    if not starts:
+        return None
+    body = txt[starts[-1]:]
+    nxt = HOME_END_RE.search(body)
+    return body[:nxt.start()] if nxt else body
 
 
 def ledger_quote(path):
-    """The CURRENT pin text, or None when the marker is absent."""
+    """The CURRENT pin text: the LAST marker inside the LAST WALK-PIN
+    section; None when the section or the marker is absent."""
     txt = open(path, encoding="utf-8", errors="replace").read()
-    hits = PIN_RE.findall(txt)
+    body = _pin_section(txt)
+    if body is None:
+        return None
+    hits = PIN_RE.findall(body)
     return hits[-1] if hits else None
 
 
@@ -80,8 +115,9 @@ def do_check(ledger, walklog):
             return 2
     lq = ledger_quote(ledger)
     if lq is None:
-        print("E3: no `CURRENT pin` marker found in %s — the pin's row form "
-              "changed and the cross-check would go blind" % ledger)
+        print("E3: no extractable CURRENT pin in %s — no WALK-PIN section or "
+              "no `CURRENT pin` marker inside it: the cross-check would go "
+              "blind" % ledger)
         return 3
     wq = walk_quote(walklog)
     if wq is None:
