@@ -7,10 +7,12 @@ x86-64. There is no libc: programs reach the kernel through raw syscalls, and
 the compiler ships its own `_start`.
 
 blcc is a compiler *for* Linux — the binaries it produces run on Linux.
-Compiling the Linux kernel source is GCC-scale work and is explicitly out of
-scope; the preprocessing pipeline, however, is designed and tested against
-the linux-5.10 kernel build: a GCC-differential test suite with a dedicated
-KERNEL_510 tier, 2411 tests in total (see Tests below).
+The v1 GA (2026-11-12) explicitly scoped kernel compilation out; that
+exclusion is superseded on the `kernel` branch (MC 12404), which works toward
+compiling an unmodified Linux 5.10 x86_64 kernel with blcc plus GNU `as`/`ld`
+and booting the result. The preprocessing and semantic layers are designed and
+tested against the real linux-5.10 kernel build: a GCC-differential test suite
+with a dedicated KERNEL_510 tier, thousands of tests (see Tests below).
 
 ## What it is
 
@@ -150,7 +152,8 @@ to assumptions:
 
     python3 -m pytest tests/ -q
 
-The suite is 2411 collected tests: lexer/preprocessor/parser/codegen/driver
+The suite runs well over 2400 collected tests (the `TOTAL-KIND` row in
+`LEDGER.md` is authoritative): lexer/preprocessor/parser/codegen/driver
 unit files, end-to-end runs of every §7 sample asserting exact stdout and
 exit codes, negative suites asserting the loud-diagnostic contract,
 regression files per fix cycle, and the GCC-differential suite described
@@ -172,9 +175,11 @@ there implements exactly what it says.
   resolves through `-I`/`-isystem` ONLY; a missing header is a loud
   preprocessor diagnostic.
 - One translation unit reaches the assembler; multi-file linking is out.
-- Compiling the Linux kernel source is OUT of scope and never claimed —
-  what is built and tested against the kernel is the *preprocessing*
-  pipeline (KERNEL_510 differential tier, 2411 tests).
+- Compiling the Linux kernel source was OUT of the v1 GA scope; the
+  `kernel` branch (MC 12404) supersedes that exclusion — it compiles real
+  linux-5.10 translation units per `make` recipe (GNU `as`/`ld` do assembly
+  and link), measured by a GCC-differential suite with a dedicated
+  KERNEL_510 tier; progress and honest status live in `LEDGER.md`.
 - Anything outside the §4 subset fails LOUD (exit 2, construct named);
   guessing codegen for input the contract rejects is the one failure mode
   the design forbids.
