@@ -1218,6 +1218,17 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
             self._fp_guard(self._ty(n.operand), n.type, n)
             self._i128_cast(n)
             return
+        if (self._discarded_parent and isinstance(nty, ast.BuiltinType)
+                and nty.name == "void"):
+            # M4 W11 COMMIT-1b (MC 12404.2.195): a cast-to-void DROPS the
+            # operand's value BY TYPE LAW — no value can escape `(void)`,
+            # so the caller's discard context INHERITS through this one
+            # level (the W-V e19 arm-inheritance posture at the cond-arm
+            # home). This is the last level the `(void)(STEP)` iterate_*
+            # spine of lib/iov_iter.c (_copy_to_iter :619, the NAMED
+            # volume-1 §1c over-refusal) needs to reach its group/ternary
+            # tail; non-void casts ride the shipped path untouched.
+            self._discarding = True
         self._fp_guard(self._ty(n.operand), n.type, n)
         self._emit_expr(n.operand)
         ty = self._decay(n.type)

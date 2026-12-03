@@ -97,6 +97,52 @@ int main(void)
 	return v == 8 ? 42 : 7;
 }
 """, 42),
+    # r06 THE `(void)(STEP)` SPINE verbatim (COMMIT-1b): lib/iov_iter.c:619
+    # _copy_to_iter — iterate_iovec/bvec/kvec wrap every STEP in a
+    # cast-to-void, which consumes the W-V one-level context before the
+    # void-tailed group/ternary ever sees it. The cast-to-void drops the
+    # value BY TYPE LAW, so the discard context inherits through it.
+    # RED-FIRST @base: §1c wall (the NAMED volume-1 over-refusal).
+    "r06_castvoid_ternary_spine": (CNT + """
+int main(void)
+{
+	int c = 1;
+	(void)({ c ? bump() : 0; });
+	return hits + 41;
+}
+""", 42),
+    # r07 cast-to-void over the nested void GROUP tail (the §2.4c twin of
+    # the same spine level): delegation rides the arm, the bump runs ONCE.
+    "r07_castvoid_nested_group": (CNT + """
+int main(void)
+{
+	(void)(({ ({ do { bump(); } while (0); }); }));
+	return hits == 1 ? 40 : 1;
+}
+""", 40),
+    # r08 the for-STEP void-ternary (COMMIT-1c): the exact lib/iov_iter
+    # :619 posture (for_each_bvec's step holds the inlined advance clone
+    # ending in a BCE ternary with VOID arms). Step values die by grammar
+    # (§6.8.5.3) — RED-FIRST @base: §1c wall. Three steps → hits=3.
+    "r08_forstep_void_ternary": (CNT + """
+int main(void)
+{
+	int c = 1, i = 0;
+	for (i = 0; i < 3; i = i + 1, c ? bump() : 0)
+		;
+	return hits + 40;
+}
+""", 43),
+    # r09 for-INIT expression statement + for-STEP void GROUP (the §2.4c
+    # twin at the same grammar level): init runs once, step twice.
+    "r09_forinit_step_void_groups": (CNT + """
+int main(void)
+{
+	for (({ ({ bump(); }); }); hits < 3; ({ ({ bump(); }); }))
+		;
+	return hits + 40;
+}
+""", 43),
 }
 
 REFUSALS = {

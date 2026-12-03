@@ -1182,6 +1182,18 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         if isinstance(n.init, ast.VarDecl):
             self._stmt_vardecl(n.init)
         elif isinstance(n.init, ast.ExprStmt) and n.init.expr is not None:
+            # M4 W11 COMMIT-1c (MC 12404.2.195): for-INIT and for-STEP are
+            # expression STATEMENTS by grammar — their values are dropped
+            # unconditionally (§6.8.5.3: "the expression is evaluated… for
+            # its side effects"), so the discard view arms here exactly as
+            # at the statement dispatch. This is the level lib/iov_iter's
+            # `for_each_bvec` step needs: the inlined `bvec_iter_advance`
+            # clone ends in a `__builtin_choose_expr` ternary with VOID
+            # arms, at the step slot (:619:1428, the NAMED volume-1 §1c
+            # over-refusal). The loop CONDITIONS (n.cond) and switch
+            # control are value-USED — they stay un-armed, and a void
+            # control keeps the §1c wall at both ends.
+            self._discarding = True
             self._emit_expr(n.init.expr)
         l_top, l_step, l_end = (self._label("for"), self._label("fostep"),
                                 self._label("endfor"))
@@ -1195,7 +1207,8 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         self.loops.pop()
         self.fn.lines.append("{}:".format(l_step))
         if n.step is not None:
-            self._emit_expr(n.step)
+            self._discarding = True     # W11 COMMIT-1c: step value dies
+            self._emit_expr(n.step)     # by grammar (see _stmt_for init)
         self._e("jmp {}".format(l_top))
         self.fn.lines.append("{}:".format(l_end))
         self.fn.locals = saved
