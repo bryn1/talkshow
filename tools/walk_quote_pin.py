@@ -49,13 +49,27 @@ def ledger_quote(path):
     return hits[-1] if hits else None
 
 
+def _rel(line):
+    """One path basis before the byte-identity law: kbuild walks emit paths
+    of the COPY tree (`…/kcopy/…`, absolute or relative depending on the
+    make invocation); the LEDGER pin quotes the repo-relative form (the
+    W10 sealed form). Normalize the FILE field only — everything from the
+    first ':' rides untouched."""
+    head, sep, rest = line.partition(":")
+    i = head.rfind("/kcopy/")
+    if i >= 0:
+        head = head[i + len("/kcopy/"):]
+    return head + sep + rest
+
+
 def walk_quote(path):
-    """First RED diagnostic of a walk log (bare, lstripped), or None."""
+    """First RED diagnostic of a walk log (bare, lstripped, kcopy-normalized),
+    or None."""
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
             line = line.rstrip("\n").lstrip()
             if RED_RE.match(line):
-                return line
+                return _rel(line)
     return None
 
 

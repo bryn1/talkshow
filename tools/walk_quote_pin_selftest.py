@@ -52,6 +52,15 @@ def main():
                   d)
         leg("green-control", 0, wqp.do_check(led, walk))
 
+        # kcopy-prefixed real traffic: kbuild walks emit COPY-TREE paths
+        # (absolute …/kcopy/…) while the LEDGER pin quotes the repo-relative
+        # sealed form (W10) — the one-basis law `_rel` must make them the
+        # SAME witness; without it the real rc0 leg screams rc6 on paths.
+        pref = GOOD.replace("kernel/events/core.c",
+                            "/KB/kcopy/kernel/events/core.c", 1)
+        walkp = _w("walk-prefixed.txt", "  %s\n" % pref, d)
+        leg("kcopy-path-normalized", 0, wqp.do_check(led, walkp))
+
         # PLANTED-WRONG-QUOTE: the W10 gate's own experiment — quote edited
         # to 9999:99 while the walk keeps speaking the real first-RED.
         bad = _w("LEDGER-bad.md", LEDGER_TMPL.format(
