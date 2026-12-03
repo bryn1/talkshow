@@ -61,7 +61,14 @@ accepted object; the law is inert on every already-accepted stream because an
 accepted stream cannot contain a form blcc REJECTED, and the six new walls were
 all RED at the sealed face), and the face GAINED EXACTLY the 6 NAMED tty/vt/
 vgacon units (accepted-643-shas.json = 637 face + 6 NEW-OBJECT receipts; lost
-set empty; rc hist {0:643,2:58,3:5}).
+set empty; rc hist {0:643,2:58,3:5}). SUPERSEDED M4 W11 (card 13019): the face
+GAINED EXACTLY ONE NAMED unit, lib_iov_iter.c.i — the wave's OWN named face
+(the §1c iterate_* for-step BCE-ternary wall, COMMIT-1b 77fb2d5): accepted-644-
+shas.json = 643 face + 1 NEW-OBJECT receipt, the 643 shared entries re-
+EXECUTED byte-IDENTICAL at tip (drift=0, lost=[], moved=0 — the W11 discard-
+law is inert on every already-accepted object for the same shipped reason);
+rc hist {0:644,2:57,3:5}; the gain is CLAIMED by name at the accept-guard
+(named-gains law, test_core_m4waz3.py teeth: an UNNAMED 644th accept SCREAMS).
 
 TEETH live in test_core_m4waz3.py (plain tier CI always sees): the revived
 saturation lawlet at the 549-era, 411-style count laws, the three fabrication
@@ -110,7 +117,8 @@ W8_LIVE_TWIN = {            # NEW live-F4 items the 7 accepted block units expos
     ('block_blk-mq.c.i', '__blk_crypto_free_request'),
     ('block_blk-mq.c.i', '__blk_crypto_rq_bio_prep'),
     ('block_blk-mq.c.i', '__blk_crypto_rq_get_keyslot')}
-RC_HIST = {0: 643, 2: 58, 3: 5}   # W9-era (card 12986): +the 6 NAMED tty/vt/vgacon
+RC_HIST = {0: 644, 2: 57, 3: 5}   # W11-era (card 13019): W9-era 643 face +
+# the 1 NAMED lib_iov_iter.c.i iterate_* gain (accepted-644-shas.json).
 # CI-SAFE import (host without the corpus must COLLECT, not crash — the
 # kernel tier skips there; the plain teeth stay always-visible):
 try:
@@ -121,7 +129,7 @@ _HAVE = os.path.isdir(LAB) and os.path.isdir(STREAMS) and len(_STREAMS) == 706
 
 RECEIPTS = json.load(open(os.path.join(FIX, "receipts-144.json")))
 S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-643-shas.json")))
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-644-shas.json")))
 # SUPERSEDED (M4 W9, card 12986): the sealed face moves 637->643 with the
 # [static] param-array declarator law; accepted-637-shas.json (W8 era) stays
 # in the fixture dir untouched — the 643 file = 637 face + 6 NEW-OBJECT
@@ -319,7 +327,7 @@ def _nm_undef_strong(path):
 # kernel tier — the census, executed
 # ---------------------------------------------------------------------------
 
-def test_wbz2_harvest_accepts_frozen_643_and_objects_frozen():
+def test_wbz2_harvest_accepts_frozen_644_and_objects_frozen():
     """ZERO-ENGINE blast law at gate scale: fresh harvest -> accepts SET-EQUAL
     vs the sealed 630 face pinned here, rc-hist EXACT, and EVERY accepted
     object sha byte-IDENTICAL to the manifest (one byte of engine drift
@@ -333,7 +341,7 @@ def test_wbz2_harvest_accepts_frozen_643_and_objects_frozen():
     assert hist == RC_HIST, "accepts census moved: %s" % hist
     acc = {f for f, r in rows.items() if r[1] == 0 and r[3]}
     assert acc == set(SHA_MANIFEST), \
-        "accepted set != sealed-643 manifest: lost=%s gained=%s" % (
+        "accepted set != sealed-644 manifest: lost=%s gained=%s" % (
             sorted(set(SHA_MANIFEST) - acc)[:5], sorted(acc - set(SHA_MANIFEST))[:5])
     drift = [(f, SHA_MANIFEST[f], rows[f][2]) for f in sorted(acc)
              if rows[f][2] != SHA_MANIFEST[f]]
