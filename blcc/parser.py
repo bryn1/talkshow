@@ -1755,6 +1755,16 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             star = self.s.accept_punct("*")
             if star is not None:
                 ty = ast.PtrType(star.file, star.line, star.col, ty)
+                # M4 W13 (MC 13088): a qualifier run AFTER the star
+                # qualifies the POINTER — `(const BYTE *const)src`
+                # (lib/zstd/decompress.c:1059 sealed wall; measured gcc
+                # twin rc0). ONE wrapper mechanism with the trailing
+                # law in parse_base_type; the declarator walk's
+                # drop-posture for the SAME spellings is UNMOVED.
+                qtail: List = []
+                self._take_qualifiers(qtail)
+                for q, qt in sorted(set(qtail)):
+                    ty = ast.Qualified(qt.file, qt.line, qt.col, q, ty)
                 continue
             lb = self.s.peek()
             if lb.kind == "punct" and lb.text == "[":
@@ -1799,6 +1809,19 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
         self._skip_gnu_attrs(attr_sink)  # decl-head/specifier (§1 row 9)
         ty = self._base_type_core(quals, attr_sink)
         self._skip_gnu_attrs(attr_sink)  # between type and declarator
+        # M4 W13 (MC 13088): qualifiers may FOLLOW the type word —
+        # `(BYTE const *)stack->end` (lib/zstd/zstd_common.c:54 sealed
+        # wall: `(BYTE const *)` inside the ZSTD_PTR_ALIGN expansion; the
+        # MEASURED gcc twin rc0). The scalar word loop already answers
+        # `int const` — the typedef/tag paths returned at the word and
+        # walled at the qualifier. ONE home takes the trailing run for
+        # EVERY core spelling, so the QUALIFIED WRAPPING below rides the
+        # SAME mechanism; shapes spelled like this were RED before
+        # (nothing accepted moves). A `restrict` here is the same word
+        # the leading law already takes; dup qualifiers keep the shipped
+        # dedup posture (pre-existing, volume 0, UNMOVED).
+        self._take_qualifiers(quals)
+        self._skip_gnu_attrs(attr_sink)
         for q, qt in sorted(set(quals)):
             ty = ast.Qualified(qt.file, qt.line, qt.col, q, ty)
         return ty
@@ -1808,6 +1831,13 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 self.s.peek().text in _QUAL_WORDS:
             qt = self.s.next()
             out.append((_QUAL_WORDS[qt.text], qt))
+
+    def _storage_conflict(self, tok) -> None:
+        # M4 W13 (MC 13088): the ONE speaker of the multiple-storage
+        # sentence (the inline-run re-arm calls it for either word order;
+        # measured gcc ERROR twin rc1, tests/test_core_m4w13.py i04).
+        self._sema(tok, "multiple storage classes in declaration "
+                   "specifiers (measured gcc ERROR twin)")
 
     # M4 W2 COMMIT-0 (AMENDMENT-2 arms a+c, MC 12545): the scalar
     # specifier words fully COMMUTE (all combinations re-measured against
@@ -2668,6 +2698,24 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 return tuple(params)
             psink: List[tuple] = []    # M4 W-I: the STAR-position attrs of
             ppos = self.s.peek()       # THIS parameter declarator
+            # M4 W13 (MC 13088): `register` BEFORE A PARAMETER —
+            # `BIT_highbit32(register U32 val)` (bitstream.h:148, the
+            # zstd×4 sealed wall) and `LZ4_NbCommonBytes(register size_t
+            # val)` (lz4defs.h:184, lz4). MEASURED gcc twin rc0: the
+            # hint DROPS for parameters too — the SAME law the declarant
+            # path already rides ("bare `register` is a hint — parses
+            # and DROPS"); a SECOND one is the measured gcc ERROR rc1
+            # "duplicate 'register'". static/extern/typedef before a
+            # parameter type STAY RED (measured gcc rc1 "storage class
+            # specified for parameter" — the existing "expected a type"
+            # sentence for them is UNMOVED).
+            if self._at("register"):
+                self.s.next()
+                self._skip_gnu_attrs(psink)
+                if self._at("register"):
+                    self._sema(self.s.peek(), "duplicate 'register' "
+                               "declaration specifier (measured gcc "
+                               "ERROR twin)")
             # M4 W-J WIG-A (MC 12655): the SPEC position feeds the SAME
             # sink (was: parse_base_type() with NO sink — the gate's
             # `param_nonptr_spec` silent section sink; layout class then
@@ -2769,9 +2817,37 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             self._skip_gnu_attrs(decl_sink)  # attrs may interleave keywords
             tok = (self._accept("inline") or self._accept("__inline__")
                    or self._accept("__inline"))
-            if tok is None:
-                break
-            inline_tok = inline_tok or tok
+            if tok is not None:
+                inline_tok = inline_tok or tok
+                continue
+            # M4 W13 (MC 13088): a storage-class word may FOLLOW the
+            # inline/attr run — `__attribute_const__ __always_inline
+            # static bool is_aligned` (lib/sort.c:33 sealed wall; the
+            # MEASURED gcc twin rc0: the specifier words commute). A
+            # SECOND storage word in any spelling is the MEASURED gcc
+            # ERROR, LOUD never a silent last-word-wins: same word rc1
+            # "duplicate 'static'/'extern'", other word rc1 "multiple
+            # storage classes in declaration specifiers" (measured this
+            # card, tests/test_core_m4w13.py negative legs).
+            if self._at("static"):
+                st = self.s.next()
+                if is_static:
+                    self._sema(st, "duplicate 'static' declaration "
+                               "specifier (measured gcc ERROR twin)")
+                if is_extern:
+                    self._storage_conflict(st)
+                is_static = True
+                continue
+            if self._at("extern"):
+                ex = self.s.next()
+                if is_extern:
+                    self._sema(ex, "duplicate 'extern' declaration "
+                               "specifier (measured gcc ERROR twin)")
+                if is_static:
+                    self._storage_conflict(ex)
+                is_extern = True
+                continue
+            break
         inline_kind = ""
         if inline_tok is not None:
             inline_kind = ("extern-inline" if is_extern
