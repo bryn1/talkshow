@@ -79,6 +79,24 @@ copy path, so every already-accepted stream keeps its shipped path (the
 first-try gate sz > 0 was measured MOVING 5 accepted objects and was
 tightened to the dead widths before ship, LEDGER COMMIT-1b). rc hist
 {0:646,2:55,3:5}; both gains CLAIMED by name at the accept-guard.
+SUPERSEDED M4 W13 (card 13088): the parse_type specifier family (register-
+param hint DROP, storage word after the inline run, TRAILING QUALIFIERS IN
+THE NO-SINK TYPE CONTEXT) GAINED EXACTLY ELEVEN NAMED units — the 7 sims-
+priced corpus members (zstd×5, lz4, sort) + the 4 STOP-AND-NAME pricing-miss
+carriers fs_exec.c.i + drivers_input_mouse_synaptics.c.i + kernel_umh.c.i +
+lib_zlib_inflate_inflate.c.i (same third-law trailing-qualifier shape,
+gcc-twin rc0 + run-pair exit-parity measured at r2 hands; sims row quoted
+VERBATIM in the LEDGER rows, falsification NAMED — never silently adopted,
+W12 ip_tunnel_core precedent): accepted-657-shas.json = 646 face + 11
+NEW-OBJECT receipts, the 644->646 shared 646 entries re-EXECUTED byte-
+IDENTICAL at tip (drift=0, lost=[], moved=0) — THE GATE IS THE WALL AGAIN:
+the first-try bytes WRAPPED a DECL-scope `struct kernel_param const` that
+base had ACCEPTED with the qualifier DROPPED, the fresh harvest measured
+19 accepted objects MOVED (d->r section smuggle), and COMMIT-1b gated the
+trailing take+wrap to the TYPE context ONLY (drift=0 BY CONSTRUCTION; the
+identical story as this file's own W12 sz>0 lesson, one wave later). rc
+hist {0:657,2:44,3:5}; all eleven gains CLAIMED by name at the accept-
+guard (NAMED rc0, UNCLAIMED rc5 SCREAM re-run at the new face).
 
 TEETH live in test_core_m4waz3.py (plain tier CI always sees): the revived
 saturation lawlet at the 549-era, 411-style count laws, the three fabrication
@@ -113,7 +131,10 @@ GCC_REC = ["-std=gnu89", "-Os", "-mno-sse", "-mno-sse2", "-mno-80387",
            "-fno-stack-protector", "-fno-pic"]
 DEF_TYPES = set("TDRBVW")
 WORLD_OFF = ("arch/x86/boot/", "arch/x86/entry/vdso/")
-TOTAL_F4 = 559   # W8-era (card 12976): 554 + the 5 NAMED W8-live items
+TOTAL_F4 = 560   # W13-era (card 13088): 559 + the ONE measured twin-DEAD item the
+# fs_exec gain exposes (W13_DEAD_TWIN, receipt owned by the wave's gate card —
+# raw scoreboard law AM55: the face MOVES BY NAME, never silently). W8-era:
+# 554 + the 5 NAMED W8-live items.
 K7_COUNT = 410
 TWIN_ITEMS = 144
 TWIN_RECEIPTS = 139
@@ -127,10 +148,23 @@ W8_LIVE_TWIN = {            # NEW live-F4 items the 7 accepted block units expos
     ('block_blk-mq.c.i', '__blk_crypto_free_request'),
     ('block_blk-mq.c.i', '__blk_crypto_rq_bio_prep'),
     ('block_blk-mq.c.i', '__blk_crypto_rq_get_keyslot')}
-RC_HIST = {0: 646, 2: 55, 3: 5}   # W12-era (card 13052): W11-era 644 face +
-# the 2 NAMED kernel_kthread.c.i + kernel_workqueue.c.i gains — the corpus
-# members of the §4 >8B struct-init class (accepted-646-shas.json); the
-# rc=2 class shrinks 57->55 EXACTLY with the two gains (2:0 shift, no new rc).
+W13_DEAD_TWIN = {           # M4 W13 (card 13088): the fs_exec.c.i gain EXPOSES
+    ('fs_exec.c.i', '__compiletime_assert_309')}
+                            # one twin-DEAD item — MEASURED at r2 hands, never
+                            # assumed: blcc's fs_exec.o carries U __compiletime_
+                            # assert_309 (the K5-FOLDED-BRANCH-CALL shape: the
+                            # fs/exec.c:268 BUILD_BUG_ON call folded to death by
+                            # gcc) but the FRESH gcc twin nm references it NOT,
+                            # it is absent from System.map and from refobjs ->
+                            # verdict_law = RECEIPTABLE-DEAD(twin-nm). Dead, NOT
+                            # engine-needed; the repair-receipt is owned by this
+                            # wave's gate card (W8 law: not closed here) — the
+                            # census row below only makes the RAW scoreboard
+                            # truthful: raw c-F4 559 -> 560 BY THIS MEASURED
+                            # item, K7 410 UNMOVED, twin face +1 BY NAME.
+RC_HIST = {0: 657, 2: 44, 3: 5}   # W13-era (card 13088): W12-era 646 face +
+# the 11 NAMED W13 gains (7 sims + 4 named carriers, accepted-657-shas.json);
+# the rc=2 class shrinks 55->44 EXACTLY with the eleven gains (2:0 shift).
 # CI-SAFE import (host without the corpus must COLLECT, not crash — the
 # kernel tier skips there; the plain teeth stay always-visible):
 try:
@@ -141,7 +175,11 @@ _HAVE = os.path.isdir(LAB) and os.path.isdir(STREAMS) and len(_STREAMS) == 706
 
 RECEIPTS = json.load(open(os.path.join(FIX, "receipts-144.json")))
 S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-646-shas.json")))
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-657-shas.json")))
+# SUPERSEDED (M4 W13, card 13088): the sealed face moves 646->657 with the
+# parse_type specifier family (see the header SUPERSEDED-M4-W13 paragraph);
+# accepted-646-shas.json stays in the fixture dir byte-IDENTICAL — the 646
+# shared entries re-verified byte-IDENTICAL at the 1b tip (moved=0).
 # SUPERSEDED (M4 W9, card 12986): the sealed face moves 637->643 with the
 # [static] param-array declarator law; accepted-637-shas.json (W8 era) stays
 # in the fixture dir untouched — the 643 file = 637 face + 6 NEW-OBJECT
@@ -339,11 +377,13 @@ def _nm_undef_strong(path):
 # kernel tier — the census, executed
 # ---------------------------------------------------------------------------
 
-def test_wbz2_harvest_accepts_frozen_646_and_objects_frozen():
+def test_wbz2_harvest_accepts_frozen_657_and_objects_frozen():
     """ZERO-ENGINE blast law at gate scale: fresh harvest -> accepts SET-EQUAL
-    vs the sealed 630 face pinned here, rc-hist EXACT, and EVERY accepted
+    vs the sealed face pinned here, rc-hist EXACT, and EVERY accepted
     object sha byte-IDENTICAL to the manifest (one byte of engine drift
-    reddens this row by name)."""
+    reddens this row by name). RED-FIRST of this retarget: the same leg at
+    the pre-retarget frozen-name failed BY NAME on the census move at the
+    1b tip harvest (retarget-redfirst.txt) before the face moved here."""
     pytest.skip("kernel-tier leg (needs lab+corpus)") if not _HAVE else None
     rows = _blcc_rows()
     assert len(rows) == 706
@@ -353,7 +393,7 @@ def test_wbz2_harvest_accepts_frozen_646_and_objects_frozen():
     assert hist == RC_HIST, "accepts census moved: %s" % hist
     acc = {f for f, r in rows.items() if r[1] == 0 and r[3]}
     assert acc == set(SHA_MANIFEST), \
-        "accepted set != sealed-646 manifest: lost=%s gained=%s" % (
+        "accepted set != sealed-657 manifest: lost=%s gained=%s" % (
             sorted(set(SHA_MANIFEST) - acc)[:5], sorted(acc - set(SHA_MANIFEST))[:5])
     drift = [(f, SHA_MANIFEST[f], rows[f][2]) for f in sorted(acc)
              if rows[f][2] != SHA_MANIFEST[f]]
@@ -361,10 +401,11 @@ def test_wbz2_harvest_accepts_frozen_646_and_objects_frozen():
         len(drift), len(acc), drift[:5])
 
 
-def test_wbz2_census_population_set_equal_559():
+def test_wbz2_census_population_set_equal_560():
     """The ledger law EXECUTED on the fresh harvest: a-CORPUS over the fresh
     630 global defs, b-VMLINUX (TDRBVW - the RAW-law scoreboard), b2 refobjs,
-    c-F4 = 554 EXACT, partition K7 410 (m4waz1-owned) + the 144-row fixture,
+    c-F4 = 560 EXACT (559 W8/W12-era + the ONE W13 twin-DEAD item above,
+    NAMED), partition K7 410 (m4waz1-owned) + the 144-row fixture,
     BOTH directions SET-EQUAL (extra F4 = an unpriced leak; missing = drift)."""
     pytest.skip("kernel-tier leg") if not _HAVE else None
     rows = _blcc_rows()
@@ -389,11 +430,11 @@ def test_wbz2_census_population_set_equal_559():
     k7 = {p for p in f4 if K7_TOKEN.match(p[1])}
     twin = f4 - k7
     assert len(k7) == K7_COUNT, "K7 face moved: %d" % len(k7)
-    assert len(f4) == TOTAL_F4, "raw c-F4 moved: %d (W8-era law owns 559)" % len(f4)
-    assert twin == set(TWIN_ROWS) | W8_LIVE_TWIN, "twin-era population moved: "
+    assert len(f4) == TOTAL_F4, "raw c-F4 moved: %d (W13-era law owns 560)" % len(f4)
+    assert twin == set(TWIN_ROWS) | W8_LIVE_TWIN | W13_DEAD_TWIN, "twin-era population moved: "
     "extra=%s missing=%s" % (
-        sorted(twin - set(TWIN_ROWS) - W8_LIVE_TWIN)[:5],
-        sorted((set(TWIN_ROWS) | W8_LIVE_TWIN) - twin)[:5])
+        sorted(twin - set(TWIN_ROWS) - W8_LIVE_TWIN - W13_DEAD_TWIN)[:5],
+        sorted((set(TWIN_ROWS) | W8_LIVE_TWIN | W13_DEAD_TWIN) - twin)[:5])
 
 
 def test_wbz2_per_item_verdict_from_primary_evidence():
@@ -516,6 +557,14 @@ def test_wbz2_live_f4_zero_final_dispositions():
     assert roll == {"RECEIPTABLE-DEAD(twin-nm)": 9,
                     "RECEIPTABLE-DEAD(TU-outside-vmlinux-link)": 4,
                     "LEDGER-ARTIFACT(link-provided)": 4}, dict(roll)
-    live = TOTAL_F4 - K7_COUNT - TWIN_RECEIPTS - PROVIDED_ITEMS
+    live = (TOTAL_F4 - K7_COUNT - TWIN_RECEIPTS - PROVIDED_ITEMS
+            - len(W13_DEAD_TWIN))   # W13 (card 13088): the FOURTH bucket — the ONE
+    # twin-DEAD item the fs_exec gain exposes (W13_DEAD_TWIN, MEASURED at r2
+    # hands: gcc twin nm references it NOT, absent System.map+refobjs): dead,
+    # NOT live work, NOT receipted here (repair-receipt owned by the wave's
+    # gate card — W8 law). Raw 560 = 410 K7 + 139 receipts + 5 provided +
+    # 1 named twin-dead + the 5 W8-live residue; identity NAMED per item, the
+    # census leg pins the SETS, this leg pins the ARITHMETIC. No fake-close,
+    # no fake-open.
     assert live == LIVE_F4 == 5, "live-F4 %d — W8-era law owes EXACTLY the 5 " \
         "or an honest residue NAMED per item (no fake-closes)" % live
