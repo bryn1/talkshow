@@ -243,6 +243,45 @@ def test_w13_named_div_const_register_pin():
             rg.returncode, rb.returncode)
 
 
+def test_w13_gate_is_the_wall_type_context_only():
+    # THE COMMIT-1b FACE PIN (GATE IS THE WALL, W12 load-16 shape): a
+    # trailing qualifier at DECL scope — moduleparam.h's expansion
+    # `static struct kernel_param const __param_##name` (scaled here) —
+    # was ALREADY ACCEPTED at base with the qualifier DROPPED by the
+    # shipped declarator machinery: object lands in DATA ('d'). The
+    # first-try W13 bytes WRAPPED it (const-mark) and the fresh harvest
+    # measured 19 accepted objects MOVED (d->r) => COMMIT-1b gated the
+    # trailing take+wrap to the no-sink TYPE context ONLY. This leg pins
+    # the MEASURED replay: both sides rc0, blcc symbol stays 'd' (a
+    # future smuggle of the wrap into DECL context reddens HERE, by
+    # name). gcc keeps its const semantics ('r'/rodata) — pre-existing
+    # blcc drop-laxness UNMOVED by this wave, an honest-GREEN pin at
+    # base AND tip (p01/p02 family; RED-FIRST contract unaffected).
+    src = "struct S { int a; };\nstatic struct S const s = { 7 };\n" \
+          "int get(void) { return s.a; }\nconst void *ps(void) { return &s; }\n" \
+          "int main(void) { return get() + (ps() != 0); }\n"
+    for tag, kind in (("g", "gcc"), ("b", "blcc")):
+        c = os.path.join("/tmp", "w13gate_" + tag + ".c")
+        open(c, "w").write(src)
+        o = os.path.join("/tmp", "w13gate_" + tag + ".o")
+        cmd = (["gcc", "-std=gnu89", "-Os", "-c", c, "-o", o] if kind == "gcc"
+               else [sys.executable, "-m", "blcc", "-c", c, "-o", o])
+        env = {"PYTHONPATH": REPO, "PATH": "/usr/bin:/bin", "LC_ALL": "C"}
+        r = subprocess.run(cmd, capture_output=True, text=True, cwd=REPO,
+                           env=env, timeout=600)
+        assert r.returncode == 0, "%s must ACCEPT the decl form:\n%s" % (
+            kind, r.stdout + r.stderr)
+        nm = subprocess.run(["nm", "--defined-only", o], capture_output=True,
+                            text=True).stdout
+        sym = [ln for ln in nm.splitlines() if ln.split()[-1] == "s"]
+        assert sym, "symbol s missing in %s object" % kind
+        if kind == "blcc":
+            assert sym[0].split()[1] == "d", \
+                "the DECL trailing-qual wrap smuggled back: symbol s is " \
+                "'%s', the base-replay face is 'd' (GATE IS THE WALL)" % (
+                    sym[0].split()[1])
+
+
 def test_w13_one_home_guard():
     # ONE home per W13 law: each new sentence has EXACTLY ONE speaker in
     # parser.py, the register arm is the ONLY `_at("register")` door in the

@@ -1813,15 +1813,26 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
         # `(BYTE const *)stack->end` (lib/zstd/zstd_common.c:54 sealed
         # wall: `(BYTE const *)` inside the ZSTD_PTR_ALIGN expansion; the
         # MEASURED gcc twin rc0). The scalar word loop already answers
-        # `int const` — the typedef/tag paths returned at the word and
-        # walled at the qualifier. ONE home takes the trailing run for
-        # EVERY core spelling, so the QUALIFIED WRAPPING below rides the
-        # SAME mechanism; shapes spelled like this were RED before
-        # (nothing accepted moves). A `restrict` here is the same word
-        # the leading law already takes; dup qualifiers keep the shipped
-        # dedup posture (pre-existing, volume 0, UNMOVED).
-        self._take_qualifiers(quals)
-        self._skip_gnu_attrs(attr_sink)
+        # `int const`; the typedef/tag CAST paths returned at the word
+        # and walled at the qualifier. THE TYPE CONTEXT ONLY (COMMIT-1b,
+        # GATE IS THE WALL): the fresh 706 harvest at first-try bytes
+        # measured 19 ACCEPTED objects MOVED — moduleparam.h's
+        # `static struct kernel_param const __param_##name` decls were
+        # ALREADY ACCEPTED at base with the trailing qualifier DROPPED by
+        # the shipped declarator machinery (the pre-commit claim "shapes
+        # spelled like this were RED before" FALSIFIED-AND-NAMED by
+        # measurement: true for CAST/sizeof, FALSE for the declarator
+        # home — module_param reaches 19 accepted TUs). A SINK marks the
+        # object-owning positions (W2.5 law): EVERY sink context replays
+        # the base posture BYTE-EXACT — no take, no wrap, no section
+        # flip; the take+wrap ride the no-sink TYPE context (cast/sizeof/
+        # _Generic key: no object exists to lay out) where the whole
+        # family wall lives. Drift=0 BY CONSTRUCTION, not by census hope.
+        # A `restrict` in a TYPE context is the same word the leading law
+        # already takes; dup qualifiers keep the shipped dedup posture.
+        if attr_sink is None:
+            self._take_qualifiers(quals)
+            self._skip_gnu_attrs(attr_sink)
         for q, qt in sorted(set(quals)):
             ty = ast.Qualified(qt.file, qt.line, qt.col, q, ty)
         return ty
