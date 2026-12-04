@@ -36,6 +36,14 @@
 #     SHIP). If anyone smuggles the §4-24B load door into this family, these
 #     streams compile and the catcher goes RED at that gate (the MAP-VIOLATION
 #     plant's witness rows — the sims' restraint, legislated).
+#     SUPERSEDED (M4 W12 REPAIR, card 13082): the catcher fired EXACTLY as
+#     legislated at tip 4b82a2d — W12 {LOAD-16} opened the §4-24B door and
+#     these 2 streams ARE the wave's priced +2 sealed accepts (frozen face
+#     644->646; NEW-OBJECT receipts kernel_kthread sha a662b10b972c3cbf,
+#     kernel_workqueue sha 924bb8e9d1695cd8; gate 13068 §3). The rows move
+#     BY NAME to the ACCEPTED face per the catcher's own command (kyber-W8
+#     precedent above): the §4-24B sentence joins the dead walls that must
+#     NEVER answer these streams again.
 import os
 import subprocess
 import uuid
@@ -158,7 +166,7 @@ def test_was_clone_happened_no_outofline_leaf():
         "the splice fell back to the CALL law: an `unbox:` leaf survived"
 
 
-# ---- corpus pins (KERNEL tier): the retargeted kyber wall + shut doors ----
+# ---- corpus pins (KERNEL tier): the retargeted kyber wall + s424b accepts --
 
 def _clean_compile(stream, tag):
     os.makedirs(TMP, exist_ok=True)
@@ -204,18 +212,22 @@ def test_was_kyber_wall_retargeted_by_value():
     reason="kernel tier: pinned corpus streams + KERNEL_510 must be set")
 @pytest.mark.parametrize("stream,line", [
     ("kernel_kthread.c.i", "48190"), ("kernel_workqueue.c.i", "44285")])
-def test_was_s424b_door_stays_shut(stream, line):
-    # THE MAP-VIOLATION CATCHER. §4-24B is NEXT-CARD territory (sims marked
-    # the combo UNMEASURED-on-second-hop; W-AS ships {R} ONLY). The stream
-    # must STILL wall, AT the §4-24B sentence, at the pinned position. A
-    # smuggled §4-24B door turns this RED — that is the plant witness.
+def test_was_s424b_wall_retargeted_accepted(stream, line):
+    # RETARGETED BY NAME (M4 W12 REPAIR, card 13082 — gate 13068 finding
+    # W12G-P1; the catcher's own command, never silently). OLD face, quoted
+    # dead: rc!=0 walled AT `sema: cannot load a 24-byte value (§4), found
+    # 'load'` at :48190:4 (kthread) / :44285:13 (workqueue) — the smuggle
+    # witness the W-AS plant legislated. W12 {LOAD-16} OPENED that door BY
+    # PRICE: these 2 streams are the wave's priced +2 sealed accepts
+    # (frozen face 644->646, NEW-OBJECT receipts sha a662b10b972c3cbf /
+    # 924bb8e9d1695cd8 — gate 13068 §3 own hands). The pin moves BY VALUE
+    # to the ACCEPTED face (kyber-W8 precedent above): rc0 STANDS and the
+    # §4-24B sentence must NEVER answer these streams again.
     r = _clean_compile(stream, "was2s424b")
     diag = (r.stdout + r.stderr).replace(TMP, "")
-    assert r.returncode != 0, (stream + ": ACCEPTED — §4-24B was smuggled "
-                               "into this wave (MAP VIOLATION):\n"
-                               + diag[:400])
-    assert "cannot load a 24-byte value (§4), found 'load'" in diag, \
-        (stream + ": no longer walls AT the §4-24B sentence — retarget this "
-         "row BY NAME (own card), never silently:\n" + diag[:300])
-    assert ":%s:" % line in diag, (stream + ": §4-24B sentence moved off "
-                                   ":" + line + ": — re-measure the row")
+    assert r.returncode == 0, (stream + ": no longer ACCEPTED (W12 sealed "
+                               "the §4-24B accept by NAME; old face walled "
+                               "at :" + line + ": — the law regressed):\n"
+                               + diag[:300])
+    assert "cannot load a 24-byte value (§4), found 'load'" not in diag, \
+        (stream + ": a retired wall answered again:\n" + diag[:300])
