@@ -325,9 +325,18 @@ class ExprParser:
         if self._starts_type(0):
             typ = self.parse_type()
             return ast.Sizeof(t.file, t.line, t.col, typ, None)
-        # 'sizeof x' (no parens): only a bare operand; anything past it is a
-        # loud parse error, never silently mis-sized.
-        return ast.Sizeof(t.file, t.line, t.col, None, self.parse_primary())
+        # M4 W14b (MC 13109): 'sizeof x' (no parens) takes a C11 6.5.3.4
+        # UNARY-EXPRESSION — the same prefix block parse_unary already runs
+        # (`* & + - ~ ! ++/-- …`) feeding the existing postfix chain, into
+        # the SAME Sizeof(None, expr) node the rc0 paren arm builds. The
+        # arm's never-silently-mis-sized law NARROWS from "primary only" to
+        # "unary-expression": anything past it (binary, comma) is still NOT
+        # the sizeof operand — `sizeof x + 1` is `(sizeof x)+1`,
+        # `sizeof *p == 0` is `(sizeof *p) == 0`. Every form newly ACCEPTED
+        # here is a parse WALL at base (a bare-sizeof `*`-head or a
+        # `.`/`->` tail cannot sit in an accepted object), so drift is 0 BY
+        # CONSTRUCTION — the GATE IS THE WALL (W12/W13 precedent).
+        return ast.Sizeof(t.file, t.line, t.col, None, self.parse_unary())
 
     # M4 W2.5 (MC 12557, AMENDMENT-3): the ONE alignof family, measured
     # gcc 11.4 gnu89 law (fx/a1-a3): the PARENTHESIZED form takes a TYPE
