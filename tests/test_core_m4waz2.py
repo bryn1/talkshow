@@ -97,6 +97,22 @@ trailing take+wrap to the TYPE context ONLY (drift=0 BY CONSTRUCTION; the
 identical story as this file's own W12 sz>0 lesson, one wave later). rc
 hist {0:657,2:44,3:5}; all eleven gains CLAIMED by name at the accept-
 guard (NAMED rc0, UNCLAIMED rc5 SCREAM re-run at the new face).
+SUPERSEDED M4 W14b (card 13109): the parse_sizeof BARE arm (un-parenthesized
+operand parse_primary -> parse_unary, C11 6.5.3.4 unary-expression, ONE home
+in blcc/expr_parser.py) GAINED EXACTLY FIVE NAMED units — fs_char_dev.c.i +
+drivers_tty_pty.c.i + drivers_virtio_virtio_pci_common.c.i (the `sizeof *x`
+walls: `sizeof *cdev`, `sizeof **ports`, `sizeof *vp_dev->...`) +
+fs_statfs.c.i (`sizeof buf.f_blocks`) + kernel_fork.c.i (`sizeof sig->rlim`)
+— the WHOLE MEASURED bucket of the W14a classification (3 shapes; probe face
+31->26, flips EXACTLY these 5, new-reds=[]): accepted-662-shas.json = 657
+face + 5 NEW-OBJECT receipts, the 657 shared entries re-EXECUTED byte-
+IDENTICAL at tip (drift=0, lost=[], moved=[] MEASURED at the fresh r3 tip
+harvest) — zero-drift BY CONSTRUCTION: every newly-accepted spelling (the
+bare `*` head; the `.`/`->` tail after a bare-sizeof ident) is a parse WALL
+at the base face, so no accepted object can carry it and the fresh harvest
+confirmed moved=[] (the GATE IS THE WALL, third precedent armed, NOT
+tripped). rc hist {0:662,2:39,3:5}; all five gains CLAIMED by name at the
+accept-guard (NAMED rc0, UNCLAIMED rc5 SCREAM re-run at the new face).
 
 TEETH live in test_core_m4waz3.py (plain tier CI always sees): the revived
 saturation lawlet at the 549-era, 411-style count laws, the three fabrication
@@ -162,9 +178,9 @@ W13_DEAD_TWIN = {           # M4 W13 (card 13088): the fs_exec.c.i gain EXPOSES
                             # census row below only makes the RAW scoreboard
                             # truthful: raw c-F4 559 -> 560 BY THIS MEASURED
                             # item, K7 410 UNMOVED, twin face +1 BY NAME.
-RC_HIST = {0: 657, 2: 44, 3: 5}   # W13-era (card 13088): W12-era 646 face +
-# the 11 NAMED W13 gains (7 sims + 4 named carriers, accepted-657-shas.json);
-# the rc=2 class shrinks 55->44 EXACTLY with the eleven gains (2:0 shift).
+RC_HIST = {0: 662, 2: 39, 3: 5}   # W14b-era (card 13109): W13-era 657 face +
+# the 5 NAMED W14b gains (the bare-sizeof bucket, accepted-662-shas.json);
+# the rc=2 class shrinks 44->39 EXACTLY with the five gains (2:0 shift).
 # CI-SAFE import (host without the corpus must COLLECT, not crash — the
 # kernel tier skips there; the plain teeth stay always-visible):
 try:
@@ -175,7 +191,12 @@ _HAVE = os.path.isdir(LAB) and os.path.isdir(STREAMS) and len(_STREAMS) == 706
 
 RECEIPTS = json.load(open(os.path.join(FIX, "receipts-144.json")))
 S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-657-shas.json")))
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-662-shas.json")))
+# SUPERSEDED (M4 W14b, card 13109): the sealed face moves 657->662 with the
+# parse_sizeof bare unary-expression arm (see the header SUPERSEDED-M4-W14b
+# paragraph); accepted-657-shas.json stays in the fixture dir byte-IDENTICAL
+# — the 657 shared entries re-verified byte-IDENTICAL at the r3 tip harvest
+# (moved=0).
 # SUPERSEDED (M4 W13, card 13088): the sealed face moves 646->657 with the
 # parse_type specifier family (see the header SUPERSEDED-M4-W13 paragraph);
 # accepted-646-shas.json stays in the fixture dir byte-IDENTICAL — the 646
@@ -377,13 +398,16 @@ def _nm_undef_strong(path):
 # kernel tier — the census, executed
 # ---------------------------------------------------------------------------
 
-def test_wbz2_harvest_accepts_frozen_657_and_objects_frozen():
+def test_wbz2_harvest_accepts_frozen_662_and_objects_frozen():
     """ZERO-ENGINE blast law at gate scale: fresh harvest -> accepts SET-EQUAL
     vs the sealed face pinned here, rc-hist EXACT, and EVERY accepted
     object sha byte-IDENTICAL to the manifest (one byte of engine drift
     reddens this row by name). RED-FIRST of this retarget: the same leg at
-    the pre-retarget frozen-name failed BY NAME on the census move at the
-    1b tip harvest (retarget-redfirst.txt) before the face moved here."""
+    the pre-retarget frozen-name failed BY NAME on the census move
+    657->662 at the r3 tip harvest (harvest-tip-r3-redfirst witness) BEFORE
+    the face moved here (M4 W14b, card 13109; kyber-W8/was2 retarget shape:
+    leg name + SUPERSEDED header + params, the old 657 face quoted IN-ROW
+    above, UNMOVED)."""
     pytest.skip("kernel-tier leg (needs lab+corpus)") if not _HAVE else None
     rows = _blcc_rows()
     assert len(rows) == 706
@@ -393,7 +417,7 @@ def test_wbz2_harvest_accepts_frozen_657_and_objects_frozen():
     assert hist == RC_HIST, "accepts census moved: %s" % hist
     acc = {f for f, r in rows.items() if r[1] == 0 and r[3]}
     assert acc == set(SHA_MANIFEST), \
-        "accepted set != sealed-657 manifest: lost=%s gained=%s" % (
+        "accepted set != sealed-662 manifest: lost=%s gained=%s" % (
             sorted(set(SHA_MANIFEST) - acc)[:5], sorted(acc - set(SHA_MANIFEST))[:5])
     drift = [(f, SHA_MANIFEST[f], rows[f][2]) for f in sorted(acc)
              if rows[f][2] != SHA_MANIFEST[f]]
