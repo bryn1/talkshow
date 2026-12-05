@@ -178,9 +178,16 @@ W13_DEAD_TWIN = {           # M4 W13 (card 13088): the fs_exec.c.i gain EXPOSES
                             # census row below only makes the RAW scoreboard
                             # truthful: raw c-F4 559 -> 560 BY THIS MEASURED
                             # item, K7 410 UNMOVED, twin face +1 BY NAME.
-RC_HIST = {0: 662, 2: 39, 3: 5}   # W14b-era (card 13109): W13-era 657 face +
-# the 5 NAMED W14b gains (the bare-sizeof bucket, accepted-662-shas.json);
-# the rc=2 class shrinks 44->39 EXACTLY with the five gains (2:0 shift).
+RC_HIST = {0: 666, 2: 35, 3: 5}   # W15b-era (card 13128): W14b-era 662 face +
+# the 4 NAMED W15b gains (accepted-666-shas.json): the 3 sealed units that
+# flipped at the data-fold door (kernel_events_core, lib_string_helpers,
+# fs_devpts_inode) + the ONE by-name pricing-miss gain arch_x86_boot_printf
+# (the C 6.7.9 §14 exact-fit law at digits[16]="0123456789ABCDEF", stream
+# face 1570:33 — STOP-AND-NAME executed, gcc-identical acceptance, shared
+# 662 re-executed byte-IDENTICAL: lost=[] moved=[]);
+# the rc=2 class shrinks 39->35 EXACTLY with the four gains (2:0 shift).
+# SUPERSEDED (M4 W14b, card 13109): RC_HIST {0: 662, 2: 39, 3: 5}.
+# SUPERSEDED (M4 W13, card 13088): RC_HIST {0: 657, 2: 44, 3: 5}.
 # CI-SAFE import (host without the corpus must COLLECT, not crash — the
 # kernel tier skips there; the plain teeth stay always-visible):
 try:
@@ -191,7 +198,16 @@ _HAVE = os.path.isdir(LAB) and os.path.isdir(STREAMS) and len(_STREAMS) == 706
 
 RECEIPTS = json.load(open(os.path.join(FIX, "receipts-144.json")))
 S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-662-shas.json")))
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-666-shas.json")))
+# SUPERSEDED (M4 W15b, card 13128): the sealed face moves 662->666 with the
+# GLOBAL-DATA FOLD (designated-run placement + exact-fit char fill + static
+# sibling decay + NULL-chain offset + qualified typedef sizing; see the
+# header SUPERSEDED-M4-W15b paragraph). The ONE pricing-miss gain
+# (arch_x86_boot_printf, exact-fit digits[16]) is NAMED in the harvest
+# ledger BEFORE the face moved here; RED-FIRST witnessed at tip hands (the
+# frozen_662 leg FAILED BY NAME on the census move 662->666).
+# accepted-662-shas.json stays in the fixture dir byte-IDENTICAL — the 662
+# shared entries re-verified byte-IDENTICAL at the tip harvest (moved=0).
 # SUPERSEDED (M4 W14b, card 13109): the sealed face moves 657->662 with the
 # parse_sizeof bare unary-expression arm (see the header SUPERSEDED-M4-W14b
 # paragraph); accepted-657-shas.json stays in the fixture dir byte-IDENTICAL
@@ -398,16 +414,17 @@ def _nm_undef_strong(path):
 # kernel tier — the census, executed
 # ---------------------------------------------------------------------------
 
-def test_wbz2_harvest_accepts_frozen_662_and_objects_frozen():
+def test_wbz2_harvest_accepts_frozen_666_and_objects_frozen():
     """ZERO-ENGINE blast law at gate scale: fresh harvest -> accepts SET-EQUAL
     vs the sealed face pinned here, rc-hist EXACT, and EVERY accepted
     object sha byte-IDENTICAL to the manifest (one byte of engine drift
     reddens this row by name). RED-FIRST of this retarget: the same leg at
     the pre-retarget frozen-name failed BY NAME on the census move
-    657->662 at the r3 tip harvest (harvest-tip-r3-redfirst witness) BEFORE
-    the face moved here (M4 W14b, card 13109; kyber-W8/was2 retarget shape:
-    leg name + SUPERSEDED header + params, the old 657 face quoted IN-ROW
-    above, UNMOVED)."""
+    662->666 at the W15b tip harvest (harvest-tip-redfirst witness:
+    {0: 666}!={0: 662}, {2: 35}!={2: 39}) BEFORE the face moved here
+    (M4 W15b, card 13128; kyber-W8/was2 retarget shape: leg name +
+    SUPERSEDED header + params). The prior W14b text carried the same law
+    at the 657->662 move (card 13109), UNMOVED in spirit above."""
     pytest.skip("kernel-tier leg (needs lab+corpus)") if not _HAVE else None
     rows = _blcc_rows()
     assert len(rows) == 706
@@ -417,7 +434,7 @@ def test_wbz2_harvest_accepts_frozen_662_and_objects_frozen():
     assert hist == RC_HIST, "accepts census moved: %s" % hist
     acc = {f for f, r in rows.items() if r[1] == 0 and r[3]}
     assert acc == set(SHA_MANIFEST), \
-        "accepted set != sealed-662 manifest: lost=%s gained=%s" % (
+        "accepted set != sealed-666 manifest: lost=%s gained=%s" % (
             sorted(set(SHA_MANIFEST) - acc)[:5], sorted(acc - set(SHA_MANIFEST))[:5])
     drift = [(f, SHA_MANIFEST[f], rows[f][2]) for f in sorted(acc)
              if rows[f][2] != SHA_MANIFEST[f]]

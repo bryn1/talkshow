@@ -55,8 +55,9 @@ address constant, a qualified unsized typedef array walled at the decl —
 drift=0 BY CONSTRUCTION, and the fresh 706 harvest re-executes the claim
 (frozen leg + accept-guard NAMED/UNCLAIMED, waz2 law).
 
-RED-FIRST CONTRACT (measured @16637e6: 9 FAIL / 8 PASS): the d01, n01,
-s01, t01, z01 run-pairs FAIL on the five sealed sentences (the wave's
+RED-FIRST CONTRACT (measured @16637e6: 10 FAIL / 8 PASS — the s03
+exact-fit digits leg joins the RED set at base, the boot_printf law): the
+d01, n01, s01, t01, z01 run-pairs FAIL on the five sealed sentences (the wave's
 own walls — the FAM-carrying/unsizable shapes that reach the data
 emitter RAW), the s01 byte bar and the pin-site face FAIL, the r01
 ceiling face fails on the OLD sentence (placement is the tip shape that
@@ -67,7 +68,7 @@ so the shipped walk already normalized them: they witness the tip law
 AGREEING with the shipped one where both hold, and they fail-loud if
 placement ever DIVARGES from the parser. The replay legs (t02, v01,
 v02) and the shipped refusal faces (s02, n02) are GREEN both ends.
-At tip ALL 17 legs GREEN.
+At tip ALL 18 legs GREEN.
 """
 import os
 import re
@@ -114,6 +115,15 @@ int main(void) { return q.low_ino - 9; }
 struct tab { char op[2]; int v; };
 struct tab mn[] = { { "rd", 1 }, { "wr", 2 } };
 int main(void) { return mn[0].op[0] == 'r' && mn[0].v == 1 ? 0 : 1; }
+""", 0),
+    # s03: THE FOURTH GAIN'S LAW (arch_x86_boot_printf.c.i:1570 by name):
+    # `static const char digits[16] = "0123456789ABCDEF";` — the harvest
+    # stream face walled at base with THIS wave's sentence; exact-fit
+    # acceptance, gcc-identical (STOP-AND-NAME closed, LEDGER row).
+    "s03_digits16_exact_fit": ("""
+static const char digits[16] = "0123456789ABCDEF";
+int idx(int n) { return digits[n]; }
+int main(void) { return idx(15) == 'F' && idx(0) == '0' ? 0 : 1; }
 """, 0),
     # ---- F3: static sibling decay (RED AT BASE: "static initializer
     # must be an integer/char constant or address-of-global, found

@@ -245,16 +245,20 @@ def test_w10_one_home_selection_texts():
                     reason="kernel tier + pinned streams corpus required")
 def test_w10_events_core_queue_leg(tmp_path):
     # THE corpus unit of the wave, MEASURED posture: the sealed §8 wall
-    # FALLS (9122:584 — the sentence the walk carried since the M4-walk
-    # era) and the stream RE-WALLS ONE DOOR LATER at the §4 global-data
-    # initializer crowd (`.i :80688` `static struct perf_callchain_entry
-    # __empty_callchain = { .nr = 0, };` — source 7243:56, the W24-class
-    # queue every never-accepted stream carries (W-Y law 3, re-measured
-    # at this tip BY NAME, not smoothed: the sims' §C W10 row "+1 corpus
-    # sealed(events/core)" is FALSIFIED — the 4th falsified sims premise,
-    # the program's own precedent W-Z falsified-P3 revived). The §8
+    # FALLS (9122:584) and the stream RE-WALLS ONE DOOR LATER at the §4
+    # global-data initializer crowd (`.i :80688` `static struct
+    # perf_callchain_entry __empty_callchain = { .nr = 0, };` — source
+    # 7243:56, the W24-class queue... — SUPERSEDED-M4-W15b (MC 12404.2.214
+    # / card 13128): THAT door is now open: the W15b designated-run
+    # placement folds the brace AT the WALK-PIN site, the stream ACCEPTS
+    # (kernel_events_core.c.i is a NEW-OBJECT receipt of
+    # accepted-666-shas.json), and the LEDGER walk-pin moved with it (the
+    # WALK-REANCHOR row rides W15b COMMIT-2). RED-FIRST of this retarget:
+    # THIS leg, verbatim in the COMMIT-1 bytes, FAILED BY NAME at the W15b
+    # tip battery (`events/core first wall moved off the §4 queue face` —
+    # logs/battery-tip-redfirst-2.txt); the §8 law above stays a law: the
     # sentence may NEVER re-appear as this stream's first refusal without
-    # the W10 door being moved back; §4 rides ITS wave, not this one.
+    # the W10 door being moved back.
     clean = _clean_i(os.path.join(STREAMS, "kernel_events_core.c.i"),
                      tmp_path, "w10deep")
     gr = subprocess.run(["gcc", "-std=gnu89", "-Os", "-mno-sse",
@@ -263,16 +267,15 @@ def test_w10_events_core_queue_leg(tmp_path):
                          "-o", str(tmp_path / "w10deep.gcc.o")],
                         capture_output=True, text=True)
     assert gr.returncode == 0, "gcc precondition broke (wag0 face)"
+    o = tmp_path / "w10deep.o"
     r = subprocess.run([sys.executable, "-m", "blcc", "-c", str(clean),
-                        "-o", str(tmp_path / "w10deep.o")],
+                        "-o", str(o)],
                        capture_output=True, text=True, cwd=REPO,
                        env=dict(os.environ, PYTHONPATH=REPO))
     err = r.stdout + r.stderr
     first = next((ln for ln in err.splitlines() if ln.strip()), "(silent)")
     assert "§8" not in err, "the sealed §8 wall came BACK — the W10 " \
         "door (light Generic arm + light type-view) moved back:\n" + first
-    assert r.returncode == 2 and \
-        "global initializer must be an integer/char constant" in err, \
-        "events/core first wall moved off the §4 queue face (expected " \
-        "the W24-class global-init wall; anything else is a NEW " \
-        "unpriced class):\n" + first
+    assert r.returncode == 0 and o.exists() and o.stat().st_size > 0, \
+        "events/core must LAND at W15b (the W24-class global-init queue " \
+        "is this card's door) — first wall:\n" + first

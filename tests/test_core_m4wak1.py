@@ -164,10 +164,19 @@ static const char *func_table[3][2] = {
 static struct T t = { 5, { 'a', 'b', 'c', 'd', 0, 0 } };
 static char *c = t.name + 0;
 """, "return c[0] == 'a' && c == &t.name[0];", ("PAIR",)),
-    # THE PINNED FINDING (sims §2.4): the NUL-capacity §2.4 law answers
-    # blcc-only WALL at BOTH trees — this lever must NOT re-scope it:
+    # THE PINNED FINDING (sims §2.4): the NUL-capacity §2.4 law answered
+    # blcc-only WALL at BOTH W-AK trees. SUPERSEDED-M4-W15b (MC 12404.2.214
+    # / card 13128): the GLOBAL-DATA FOLD takes this face — C 6.7.9 §14:
+    # the terminator is stored ONLY IF IT FITS, and "1234567!" EXACTLY
+    # fills char[8], so the exact-fit form now BUILDS and the row rides
+    # the run-pair (x[7] == '!' == 33 at both compilers, byte-for-byte).
+    # RED-FIRST of this retarget: the WALLPIN form FAILED BY NAME at the
+    # W15b tip battery ("the pinned finding went SILENT" — SILENT here is
+    # the ACCEPT this card minted, by name; logs/battery-tip-redfirst.txt).
+    # The §2.4 law itself is UNMOVED for what does NOT fit: see
+    # test_core_m4w15b s02 — a LONGER string keeps the shipped sentence.
     "aj18_string_nul_capacity": (PRE + """static char x[8] = "1234567!";
-""", "return x[7] == 33;", ("WALLPIN", "string initializer longer than")),
+""", "return x[7] == 33;", ("PAIR",)),
 }
 
 
@@ -237,7 +246,9 @@ def test_wak_globals_init_law(name):
 
 
 # ---- kernel tier: the FOUR streams the door lands (sims CENSUS-PAID) and
-# the string_helpers SECOND raise-site the door deliberately leaves walled.
+# the string_helpers SECOND raise-site — WILLED BY M4 W15B (card 13128,
+# sibling-decay fold; the leg below carries the SUPERSEDED law + the new
+# accepted truth, BY NAME).
 
 from test_core_m4w1 import STREAMS                       # noqa: E402
 from test_core_m4w25b import _clean_i                    # noqa: E402
@@ -268,24 +279,35 @@ def test_wak_globals_init_lands_the_gained_4(stream, tmp_path):
 @pytest.mark.skipif(not (os.environ.get("KERNEL_510")
                          and os.path.isdir(STREAMS)),
                     reason="kernel tier + pinned streams corpus required")
-def test_wak_string_helpers_rewalls_at_second_site(tmp_path):
-    # THE NAMED-REUSE ROW, NOT CHASED (brief law): string_helpers' first
-    # wall moves OFF the `global initializer` sentence and lands on the
-    # SECOND raise-site of the SAME §4 law — the `static initializer`
-    # sentence (different emitter; sims §2: one law, two sites — the
-    # cover ride is its own card). This leg PINS the second site stands.
+def test_wak_string_helpers_second_site_folded_at_w15b(tmp_path):
+    """SUPERSEDED-M4-W15b (MC 12404.2.214 / card 13128): this leg stood as
+    `test_wak_string_helpers_rewalls_at_second_site` and PINS (verbatim
+    law): "string_helpers' first wall moves OFF the `global initializer`
+    sentence and lands on the SECOND raise-site of the SAME §4 law — the
+    `static initializer` sentence ... This leg PINS the second site
+    stands." — it asserted rc != 0 + the `static initializer` sentence.
+    The W15b GLOBAL-DATA FOLD takes that second site: the §1c SIBLING
+    decay (data._const Ident door + the per-function static-group anchor)
+    folds `units_str[] = { units_10, ... }` in the emitting function's
+    scope, and the sealed unit ACCEPTS (lib_string_helpers.c.i is a
+    NEW-OBJECT receipt of accepted-666-shas.json). RED-FIRST of this
+    retarget: the old leg FAILED BY NAME at the tip battery pre-retarget
+    (logs/battery-tip-redfirst.txt). NEW truth pinned here: the stream
+    LANDS (rc0, object non-empty) and the §4 first-site sentence never
+    fires. The W-AK first-site law itself (the leg above, rc0 LAND) is
+    UNMOVED — W15b moved the SECOND site, by name, in its own card."""
     clean = _clean_i(os.path.join(STREAMS, "lib_string_helpers.c.i"),
                      tmp_path, "wak1sh")
+    o = tmp_path / "wak1sh.o"
     r = subprocess.run([sys.executable, "-m", "blcc", "-c", str(clean),
-                        "-o", str(tmp_path / "wak1sh.o")],
+                        "-o", str(o)],
                        capture_output=True, text=True,
                        env=dict(os.environ, PYTHONPATH=REPO), cwd=REPO)
     first = next((ln for ln in (r.stdout + r.stderr).splitlines()
                   if ln.strip()), "(no output)")
-    assert r.returncode != 0, ("string_helpers must NOT accept — the second "
-                               "raise-site is NOT this card's law")
-    assert "static initializer must be an integer/char constant or " \
-           "address-of-global" in first, \
-        "string_helpers moved off the SECOND-site sentence: " + first[:200]
-    assert "global initializer must be" not in first, \
-        "the lever-A law missed the FIRST-site sentence at :33750: " + first[:200]
+    assert r.returncode == 0, ("string_helpers must LAND at W15b (sibling "
+                               "decay) — first wall:\n" + first[:300])
+    assert o.exists() and o.stat().st_size > 0, "empty object"
+    assert "global initializer must be" not in first \
+        and "static initializer must be" not in first, \
+        "a §4 initializer site re-opened: " + first[:300]

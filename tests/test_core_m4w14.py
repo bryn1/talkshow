@@ -35,7 +35,7 @@ paren-twin rows, honest-GREEN at BASE). Laws PRESERVED (each a leg below):
       form this arm NEWLY ACCEPTS is a parse WALL today (a `*`-head or a
       `.`/`->`/`[`-tail after bare sizeof could not sit in any ACCEPTED
       object), so drift=0 BY CONSTRUCTION — the fresh 706 harvest re-executes
-      the claim (frozen_662 leg + accept-guard NAMED/UNCLAIMED, waz2 law).
+      the claim (frozen_666 leg, face 662->666 at W15b, + accept-guard NAMED/UNCLAIMED, waz2 law).
 
 RED-FIRST CONTRACT: at base c79ea04 the a01..a04, b01, c01, v02 run-pairs and
 the compile-time-parity leg FAIL ("expected an expression, found '*'" /
