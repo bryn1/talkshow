@@ -93,6 +93,14 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         # is declaration order, deterministic per TU).
         self._static_n = 0
         self.static_objs: List[ast.VarDecl] = []
+        # M4 W15b (MC 12404.2.214): §1c SIBLING scope groups — per
+        # COLLECTING FUNCTION (id(self.fn): one dict per body, the scope
+        # the flat static_objs map could not honestly carry — W-AD's
+        # ib19/ib30 refusal), plain name → §1c symbol. The emit anchor
+        # (`_fold_siblings`) reads exactly the emitting object's group;
+        # data._const's static-ctx door binds ONLY through it.
+        self._static_sibs: Dict[int, Dict[str, str]] = {}
+        self._static_group_of: Dict[str, int] = {}
         self.fn = _FnState("<none>")
         # M3 §3.10 file-scope binds (asm.h:189 current_stack_pointer): name
         # → (reg, type). NEVER .bss/.data storage (v2 posture) — the name
@@ -696,10 +704,13 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             # symbol (data._static_self_root reads exactly this
             # attribute); cleared once the object's bytes are out.
             self._fold_static = vd
+            self._fold_siblings = self._static_sibs.get(
+                self._static_group_of.get(vd.name))
             try:
                 section, lines = self._emit_global(vd, "static")
             finally:
                 self._fold_static = None
+                self._fold_siblings = None
             if isinstance(section, tuple) and section[0] == "sec":
                 cust.append((section[1], section[2], lines))
                 continue
@@ -1229,6 +1240,9 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             sym = "{}.{}".format(vd.name, self._static_n)
             self._static_n += 1
             self.fn.statics[vd.name] = (sym, ty, vd.init, vd.type)
+            grp = id(self.fn)
+            self._static_group_of[sym] = grp
+            self._static_sibs.setdefault(grp, {})[vd.name] = sym
             self.static_objs.append(ast.VarDecl(vd.file, vd.line, vd.col,
                                                 sym, ty, vd.init, True))
             return

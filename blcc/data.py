@@ -105,6 +105,23 @@ class DataEmitter:
                 return ("lab", n.name)
             if n.name in getattr(self, "sigs", {}):
                 return ("lab", n.name)
+            if gd is None and ctx == "static":
+                # M4 W15b (MC 12404.2.214): §1c SIBLING decay — a
+                # function-scope `static` initializer naming ANOTHER
+                # static of the SAME function (string_helpers.c units_str
+                # carrying `units_10`/`units_2`) is the address constant
+                # of the sibling's §1c symbol `name.N` (gcc measures the
+                # pointer table; base LOUDs found 'units_10'). The bind
+                # comes from the EMITTING function's own scope — the
+                # codegen `_fold_siblings` anchor, set from the per-
+                # function static group — which is exactly what the
+                # W-AD law REFUSED without it (flat static_objs map =
+                # the ib19/ib30 reuse SILENT-DIVERGE, DO-NOT-SHIP). A
+                # same-named global keeps the shipped resolution above:
+                # accepted bytes never move through this door.
+                sib = getattr(self, "_fold_siblings", None)
+                if sib is not None and n.name in sib:
+                    return ("lab", sib[n.name])
         if isinstance(n, ast.Unary) and n.op == "-":
             v = self._const(n.operand, ctx)
             if isinstance(v, int):
@@ -293,6 +310,21 @@ class DataEmitter:
         which is gcc's own posture at every one of those shapes
         (measured LOUD twins e27 bitfield / e28 non-constant index)."""
         from blcc.lexer import DiagError as _DE
+        _b = n
+        while isinstance(_b, (ast.Select, ast.Index)):
+            _b = _b.base
+        if (isinstance(_b, ast.Cast) and isinstance(_b.type, ast.PtrType)
+                and isinstance(_b.operand, ast.IntLit)
+                and _b.operand.value == 0):
+            # M4 W15b (MC 12404.2.214): NULL-anchored chain — the
+            # `&((T *)0)->f[i]` member-offset idiom (neighbour.c
+            # NEIGH_PARMS_DATA_OFFSET, the neighbour.o seed). gcc folds
+            # the displacement to the integer byte OFFSET from null
+            # (measured: the kernel ships these .data entries as
+            # absolute offsets); see _fold_null_chain for the law and
+            # its soft-None refusals. Every OTHER root walks the shipped
+            # chain below, byte-ident.
+            return self._fold_null_chain(n, _b)
         chain = []
         while isinstance(n, (ast.Select, ast.Index)):
             if isinstance(n, ast.Select):
@@ -327,14 +359,18 @@ class DataEmitter:
         for kind, arg in reversed(chain):      # ROOT-most op first
             ty = self._untype(ty)
             if kind == "m":
-                if not isinstance(ty, ast.StructType):
-                    return None
-                flat, total, slots = self._struct_layout(ty, n)
-                hit = next((s for s in slots if s[0] == arg), None)
-                if hit is None or hit[4] is not None:
+                # M4 W15b (MC 12404.2.214): the offset law via
+                # `_member_off_ty` — byte-ident for every top-level name
+                # (the shipped slot hit), NEWLY folding the T+7 PROMOTED
+                # names inside anonymous members (the init-mm seed
+                # `&init_mm.context.lock.wait_list` through mm_struct's
+                # anonymous inner); bitfields and unknown names answer
+                # None exactly as before.
+                r = self._member_off_ty(ty, arg, n)
+                if r is None:
                     return None                 # bitfield: not addressable
-                off += hit[2]
-                ty = hit[1]
+                off += r[0]
+                ty = r[1]
             else:
                 if not isinstance(ty, ast.ArrayType):
                     return None
@@ -355,6 +391,110 @@ class DataEmitter:
         if off == 0:
             return ("lab", lab)
         return ("lab", "{}+{}".format(lab, off))
+
+    def _promoted_member_type(self, sty, name):
+        """Declaration-order walk for the TYPE behind a PROMOTED name
+        (anonymous-member descent, T+7); bitfields carry no addressable
+        type and are skipped. None = unknown — the caller keeps the LOUD."""
+        members = self.structs.get(self._untype(sty).tag)
+        if members is None:
+            return None
+        for m in members:
+            if getattr(m, "width", None) is not None:
+                continue
+            if m.name == name:
+                return m.type
+            if m.name is None:
+                ity = self._untype(m.type)
+                if isinstance(ity, ast.StructType):
+                    r = self._promoted_member_type(ity, name)
+                    if r is not None:
+                        return r
+        return None
+
+    def _member_off_ty(self, ty, name, at):
+        """(byte offset, member type) for a SELECT name on a struct — the
+        SHIPPED `_struct_layout` law (the table gcc's bytes follow),
+        M4 W15b-extended to the PROMOTED names inside anonymous members:
+        the flat offset map already carries them (T+7 promotion), the
+        TYPE arrives through `_promoted_member_type`. The seed: init-mm
+        `&init_mm.context.lock.wait_list` through mm_struct's anonymous
+        inner. Bitfields, undefined layouts and unknown names answer
+        None — the callers' shipped §4 LOUD stands byte-identical."""
+        if not isinstance(ty, ast.StructType):
+            return None
+        flat, _tot, slots = self._struct_layout(ty, at)
+        hit = next((s for s in slots if s[0] == name), None)
+        if hit is not None:
+            if hit[4] is not None:
+                return None                       # bitfield: not addressable
+            return hit[2], hit[1]
+        o = flat.get(name)
+        if o is None:
+            return None
+        mt = self._promoted_member_type(ty, name)
+        if mt is None:
+            return None
+        return o, mt
+
+    def _fold_null_chain(self, n, root):
+        """M4 W15b (MC 12404.2.214) — the NULL-anchored member-address
+        fold: `&((T *)0)->f[i].g[k]` (root: the Cast of IntLit 0 to
+        PtrType, found by _fold_addr_member's base peek) answers the
+        BYTE OFFSET — gcc's constant displacement from the null address,
+        measured rc0 and stored as an absolute integer (the neighbour.c
+        NEIGH_PARMS_DATA_OFFSET family; `void *` index rides the shipped
+        W-K sizeof(void)==1 law). EVERY shape that is not a constant
+        displacement answers None — a DOT hop (null is no object), a
+        bitfield (never addressable), a non-constant index, an
+        incomplete or undefined layout — and the caller's shipped §4
+        LOUD stands byte-identical for them all.
+        """
+        from blcc.lexer import DiagError as _DE
+        hops = []
+        while isinstance(n, (ast.Select, ast.Index)):
+            if isinstance(n, ast.Select):
+                hops.append(("a" if n.arrow else "d", n.field))
+            else:
+                try:
+                    idx = self._fold_const(n.index, None)
+                except _DE:
+                    return None
+                if not isinstance(idx, int):
+                    return None
+                hops.append(("i", idx))
+            n = n.base
+        ty = root.type                       # PtrType — the first ARROW eats it
+        off = 0
+        try:
+            for kind, arg in reversed(hops):   # ROOT-most hop first
+                ty = self._untype(ty)
+                if kind == "a":
+                    if not isinstance(ty, ast.PtrType):
+                        return None
+                    ty = self._untype(ty.inner)
+                if kind in ("a", "d"):
+                    r = self._member_off_ty(ty, arg, root)
+                    if r is None:
+                        return None             # unknown / bitfield / non-struct
+                    off += r[0]
+                    ty = r[1]
+                    continue
+                if isinstance(ty, ast.ArrayType):
+                    esz = self._size(ty.inner, root)
+                    ty = ty.inner
+                elif isinstance(ty, ast.PtrType):
+                    inner = self._untype(ty.inner)
+                    esz = (1 if isinstance(inner, ast.BuiltinType)
+                           and inner.name == "void"
+                           else self._size(inner, root))
+                    ty = inner
+                else:
+                    return None
+                off += arg * esz
+        except _DE:
+            return None
+        return off
 
     def _static_self_root(self, name):
         """M4 W-AD (MC 12801) — the ONE home of the static-root scope
@@ -495,6 +635,176 @@ class DataEmitter:
                and not any(isinstance(it, ast.Desig)
                            for it in init.items)):
             init = init.items[0]
+        return init
+
+    def _desig_const(self, node, at) -> int:
+        """A designator index folded at the DATA home: the shipped
+        constant-fold law owns a non-constant (its own sentence stands);
+        the two shape guards mirror the parser's §1 row 10 posture."""
+        v = self._fold_const(node, at)
+        if not isinstance(v, int):
+            self._err(at, "array designator requires a constant index "
+                      "(§1 row 10)", self._what(node))
+        if v < 0:
+            self._err(at, "array designator index must be non-negative "
+                      "(§1 row 10)", str(v))
+        return v
+
+    def _merge_place(self, a, b, pos):
+        """Two placements of the SAME subobject merge per C: a later
+        designation overwrites leaf-by-leaf (redesignation last-wins), a
+        ZERO fill never erases what an earlier item placed. The §1 row
+        10 merge law of the parser's `_merge_init`, at the fold home."""
+        if a is None or isinstance(a, ast.ZeroFill):
+            return b
+        if isinstance(b, ast.ZeroFill):
+            return a
+        if isinstance(a, ast.InitList) and isinstance(b, ast.InitList):
+            out = []
+            for i in range(max(len(a.items), len(b.items))):
+                out.append(self._merge_place(
+                    a.items[i] if i < len(a.items)
+                    else ast.ZeroFill(pos.file, pos.line, pos.col),
+                    b.items[i] if i < len(b.items)
+                    else ast.ZeroFill(pos.file, pos.line, pos.col), pos))
+            return ast.InitList(pos.file, pos.line, pos.col, tuple(out))
+        return b                        # last written leaf wins
+
+    def _place_field_slot(self, slots, name, at):
+        """Resolve `.name` against the SHIPPED layout slots: a named slot
+        wins; else a PROMOTED name inside an anonymous member — DESCEND
+        (the T+7 promotion law, the parser's `_find_field_slot` twin over
+        the §4 layout table)."""
+        from blcc.types import walk_fields
+        for i, s in enumerate(slots):
+            if s[0] == name:
+                return i, ()
+        for i, s in enumerate(slots):
+            if s[0] is None and isinstance(self._untype(s[1]),
+                                           ast.StructType):
+                inner = self.structs.get(self._untype(s[1]).tag)
+                if inner is not None and any(
+                        n2 == name for n2, _t2 in
+                        walk_fields(inner, self.structs)):
+                    return i, (("f", name),)
+        self._err(at, "designator: no member '{}' in the initialized "
+                  "aggregate (§1 row 10)", name)
+
+    def _place_desigs(self, ty, init, at):
+        """M4 W15b (MC 12404.2.214) — THE GLOBAL-DATA DESIGNATOR LAW.
+
+        The §2.13 light parser walk normalizes designated brace runs
+        (`_norm_init`, §1 row 10) only where ITS OWN view can size the
+        members; a level carrying an unsizable one (a flexible-array
+        member, a completed-later aggregate) is returned AS WRITTEN and
+        the raw Desig run reaches this emitter, where the shipped §4
+        LOUD fired (the five W15b first-RED roots: events/core.c:7243
+        `{ .nr = 0, }` over a trailing-FAM entry, init-mm.c:29,
+        proc/root.c:361, ipv6/route.c:279, sch_generic.c:577). C
+        6.7.9 §19/§20 + the gnu89 measured posture are ONE law (the
+        parser's): named slot wins, anonymous members DESCEND, the
+        positional run RESUMES after the last designated item, a later
+        designation overwrites, ranges FILL every index, and every
+        subobject the init does not mention is ZERO. Here the law is
+        taken over the SHIPPED §4 layout (`_struct_layout` slots — the
+        table gcc's own bytes follow), which is where these levels have
+        a layout at all.
+
+        Child levels are NOT normalized inside this walk: the shipped
+        `_bytes_of` descent re-enters placement at the depth where a raw
+        Desig actually sits (one home, every depth). The GATE is the
+        wall BY CONSTRUCTION: a parser-normalized run carries NO Desig
+        node, so no accepted object ever reaches this walk — the fresh
+        harvest re-executes the claim (W13/W14b precedent)."""
+        ty = self._untype(ty)
+        pos = init
+        out: List = []
+        if isinstance(ty, ast.ArrayType):
+            declared = None
+            if ty.size is not None:
+                declared = self._arrlen(ty, at)
+            cur = 0
+
+            def pad_to(k):
+                while len(out) <= k:
+                    out.append(ast.ZeroFill(pos.file, pos.line, pos.col))
+
+            for it in init.items:
+                if not isinstance(it, ast.Desig):
+                    if declared is not None and cur >= declared:
+                        self._err(at, "too many initializers for {} "
+                                  "elements (§4)", "initializer")
+                    pad_to(cur)
+                    out[cur] = it
+                    cur += 1
+                    continue
+                kind = it.desigs[0][0]
+                if kind == "f":
+                    self._err(at, "'.field' designator in an array "
+                              "initializer (§1 row 10)", self._what(it))
+                if kind == "i":
+                    idxs = [self._desig_const(it.desigs[0][1], at)]
+                else:
+                    lo = self._desig_const(it.desigs[0][1], at)
+                    hi = self._desig_const(it.desigs[0][2], at)
+                    if hi < lo:
+                        self._err(at, "range designator '{}' beyond "
+                                  "'{}' (§1 row 10)".format(hi, lo),
+                                  str(hi))
+                    if hi - lo > 2 ** 20:
+                        self._err(at, "range designator exceeds the "
+                                  "implementation limit (§4)", str(hi))
+                    idxs = list(range(lo, hi + 1))
+                rest = it.desigs[1:]
+                for k in idxs:
+                    if declared is not None and k >= declared:
+                        self._err(at, "too many initializers for {} "
+                                  "elements (§4)", "initializer")
+                    pad_to(k)
+                    out[k] = self._merge_place(
+                        out[k],
+                        ast.Desig(pos.file, pos.line, pos.col, rest,
+                                  it.value) if rest else it.value, pos)
+                cur = max(idxs) + 1
+            return ast.InitList(pos.file, pos.line, pos.col, tuple(out))
+        total, slots = self._struct_layout(ty, at)[1:]
+        out = [None] * len(slots)
+        cur = 0
+        for it in init.items:
+            if not isinstance(it, ast.Desig):
+                if cur >= len(slots):
+                    self._err(at, "excess elements in struct initializer "
+                              "(§4)", self._what(init))
+                out[cur] = it
+                cur += 1
+                continue
+            kind = it.desigs[0][0]
+            if kind != "f":
+                self._err(at, "'[index]' designator in a struct/union "
+                          "initializer (§1 row 10)", self._what(it))
+            s_i, descend = self._place_field_slot(slots, it.desigs[0][1], at)
+            rest = (descend + it.desigs[1:]) if descend else it.desigs[1:]
+            out[s_i] = self._merge_place(
+                out[s_i],
+                ast.Desig(pos.file, pos.line, pos.col, rest,
+                          it.value) if rest else it.value, pos)
+            cur = s_i + 1
+        return ast.InitList(pos.file, pos.line, pos.col,
+                            tuple(z if z is not None else
+                                  ast.ZeroFill(pos.file, pos.line, pos.col)
+                                  for z in out))
+
+    def _gate_desigs(self, ty, init, at):
+        """The aggregate-arm hook of `_place_desigs`: a bare Desig re-
+        wraps as a one-item brace (the parser's nested-path posture), a
+        brace carrying a Desig AT THIS LEVEL places; anything else —
+        positional, string, scalar — returns UNTOUCHED, the shipped walk
+        byte-identical (accepted objects never carry raw designators)."""
+        if isinstance(init, ast.Desig):
+            init = ast.InitList(init.file, init.line, init.col, (init,))
+        if isinstance(init, ast.InitList) and \
+                any(isinstance(it, ast.Desig) for it in init.items):
+            return self._place_desigs(ty, init, at)
         return init
 
     def _bytes_of(self, ty: ast.Node, init, at,
@@ -641,11 +951,24 @@ class DataEmitter:
             return [("q", v[1])]
         if isinstance(ty, ast.ArrayType):
             n = 0 if ty.size is None else self._arrlen(ty, at)
+            init = self._gate_desigs(ty, init, at)   # M4 W15b placement
             if isinstance(init, ast.StrLit):
-                raw = init.value.encode("utf-8", "surrogateescape") + b"\0"
-                if ty.size is not None and len(raw) > n:
+                # M4 W15b (MC 12404.2.214): C 6.7.9 §14 — "…if the array
+                # is initialized by a string literal … an uninitialized
+                # remainder is initialized by zero"; the terminator is
+                # stored ONLY IF IT FITS: `char op[2] = "rd";` (the
+                # task_mmu.c mnemonics crowd) measures gcc-11.4 rc0 with
+                # EXACTLY the two bytes 'r','d' and NO NUL. The shipped
+                # wall keeps its sentence byte-ident for a string LONGER
+                # than the array; the exact-fit boundary now truncates
+                # the terminator like gcc, never the array.
+                sbytes = init.value.encode("utf-8", "surrogateescape")
+                raw = sbytes + b"\0"
+                if ty.size is not None and len(sbytes) > n:
                     self._err(init, "string initializer longer than char[{}] (§4)"
                               .format(n), "initializer")
+                if ty.size is not None and len(raw) > n:
+                    raw = raw[:n]           # exact fit: terminator not stored
                 out = [("b", b) for b in raw]
                 if n - len(raw) > 0:
                     out.append(("z", n - len(raw)))
@@ -672,6 +995,7 @@ class DataEmitter:
             return out
         if isinstance(ty, ast.StructType):
             total, slots = self._struct_layout(ty, at)[1:]
+            init = self._gate_desigs(ty, init, at)   # M4 W15b placement
             items = init.items if isinstance(init, ast.InitList) else \
                 ([] if init is None else None)
             if items is None or len(items) > len(slots):

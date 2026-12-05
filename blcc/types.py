@@ -843,8 +843,29 @@ class TypeMap(CompatLawMixin):
         strlen+1 bytes). The `size is None` proxy is legal only for array
         PARAMETERS; leaving an unsized array with storage made _slot emit an
         8-byte frame hole and _ex_ident load array content as a pointer."""
+        # M4 W15b (MC 12404.2.214): a QUALIFIED typedef array declares
+        # through the marker — `typedef struct match_token match_table_t[];`
+        # + `static const match_table_t tokens = {…}` (devpts inode.c:109)
+        # arrives Qualified-wrapped, and the shipped count-from-initiator
+        # law below only ever saw the UNQUALIFIED shape (codegen passes
+        # the declared node at file scope, _untype only at block scope).
+        # The wall this reopens: _fill_plan → _arrlen → _fold_const(None)
+        # "array size must be a compile-time constant expression" — gcc
+        # measures rc0 (the init sizes the array, qualifier or not,
+        # C 6.7.9 §32). C 6.7.3 §5 owns the SHAPE: a qualified array is
+        # adjusted to an ARRAY OF QUALIFIED ELEMENTS — exactly blcc's
+        # storage convention (how `const char s[]` ships), so the sized
+        # array re-joins every shipped consumer (decay, size, emit) as
+        # one of the thousands of accepted arrays instead of a node no
+        # shipped arm ever met. Any OTHER node returns its input
+        # UNCHANGED — byte-identical.
+        t0 = ty
+        quals = []
+        while isinstance(ty, ast.Qualified):
+            quals.append(ty.qual)
+            ty = ty.inner
         if not isinstance(ty, ast.ArrayType) or ty.size is not None or init is None:
-            return ty
+            return t0
         n = None
         if isinstance(init, ast.InitList):
             inner = ty.inner
@@ -859,8 +880,11 @@ class TypeMap(CompatLawMixin):
                 and TYPE_SIZE[ty.inner.name] == 1:
             n = len(init.value.encode("utf-8", "surrogateescape")) + 1
         if n is None:
-            return ty                       # scalar init: the loud §4 reject owns
-        return ast.ArrayType(ty.file, ty.line, ty.col, ty.inner,
+            return t0                       # scalar init: the loud §4 reject owns
+        inner = ty.inner
+        for q in reversed(quals):           # C 6.7.3 §5: array OF qualified
+            inner = ast.Qualified(t0.file, t0.line, t0.col, q, inner)
+        return ast.ArrayType(ty.file, ty.line, ty.col, inner,
                              ast.IntLit(ty.file, ty.line, ty.col, n))
 
     # -- array initializer descent (§6.7.9 brace elision, DA-c3 P0-2) ----------
