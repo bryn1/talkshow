@@ -700,7 +700,26 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                         return None
                     mss.append(cs)
                 if not mss:
-                    return None
+                    # M4 W15c (MC 12404.2.217 / card 13137): a DEFINED
+                    # EMPTY aggregate (every member compiled out — the
+                    # blk_types.h:240 `union { #if … #endif };` class
+                    # behind the bio/block_dev §2.13 walls) sizes 0. The
+                    # SHIPPED codegen law already says so (M4 W-S,
+                    # MC 12716: the registry stores () for a defined-
+                    # empty tag; gcc -Os MEASURED sizeof(struct/union
+                    # {}) == 0, align 1 — the spinlock typedef class
+                    # lives in the accepted universe); the fold mirror
+                    # LAGGED it. The align loop below answers 1 for no
+                    # members and a tag `aligned(N)` still rounds — the
+                    # W-S measured law, mirrored, not re-derived. A
+                    # PADDING-ONLY union (members exist, none sizeable)
+                    # keeps the None posture UNTOUCHED: no measured law,
+                    # corpus volume 0 (r01 pins the face).
+                    if not members:
+                        pass            # defined-empty: size falls out
+                                        # of the loop as 0 (rounded)
+                    else:
+                        return None
                 align = 1
                 for m in members:
                     w = getattr(m, "width", None)
@@ -2411,7 +2430,18 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
         # union/alone rules belong to the member list, checked by
         # parse_struct_members). Any other unsized member dimension keeps
         # the M1 wall (gcc: "array size missing").
-        fam_only = ctx == "member" and len(dims) == 1 and len(unsized) == 1
+        # M4 W15c (MC 12404.2.217 / card 13137) opens ONE named door on
+        # this rule, POSITION-LAWED: the virtio_net.h:254 `__u8 macs[]
+        # [ETH_ALEN];` trailing 2-D flex (gcc gnu89 rc0) — exactly ONE
+        # unsized dimension AND it is the OUTERMOST one (last in the
+        # inside-out fold = dims[-1]), so the ELEMENT (`macs[i]`) is a
+        # complete type. `x[6][]` (incomplete ELEMENT — gcc ERROR) and
+        # `x[][]` (two unsized) keep the §5 wall byte-ident; the fam
+        # flag lands on the OUTER ArrayType, so the §1 row-13 PLACEMENT
+        # law (not-at-end / in-a-union / alone), which keys `.fam`,
+        # rides UNMOVED over the new shape.
+        fam_only = (ctx == "member" and len(unsized) == 1
+                    and unsized[0] is dims[-1])
         if unsized and ctx == "member" and not fam_only:
             self._sema(unsized[0][1], "'array' members of a struct must "
                        "have a fixed size (§5)")
