@@ -118,7 +118,7 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                                self.parse_stmt_expr, self.fold_truthy,
                                self.resolve_offsetof,
                                parse_init=self.parse_initializer,
-                               norm_init=self._norm_init,
+                               norm_init=self._norm_init_lit,
                                objsize=self.resolve_objsize,
                                volatile_final=self.volatile_final)
 
@@ -3452,11 +3452,16 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             return dataclasses.replace(ty, typ=self._requat(ty.typ, new))
         return new
 
-    def _init_slots(self, ty):
+    def _init_slots(self, ty, lit=False):
         """Slot view (name_or_None, type, off, size) in declaration order
         for a struct/union — the designator walk does NOT promote anonymous
         members (it DESCENDS their slots instead). Same layout family as
-        _offsetof_flat; None = incomplete member layout (§2.13 posture)."""
+        _offsetof_flat; None = incomplete member layout (§2.13 posture).
+        M4 W15d: `lit=True` (the COMPOUND-LITERAL caller, `_norm_init_lit`)
+        additionally models the §1 row 13 FLEX member as the shipped
+        `_struct_layout` arm already does — offset aligned to the element,
+        size ZERO; the run spans the member instead of the §2.13 None.
+        The DECL caller (lit False) keeps the None posture byte-ident."""
         ty = self._unqual(ty)
         if not isinstance(ty, ast.StructType):
             return None
@@ -3488,6 +3493,21 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 continue
             msz = self._csize(m.type)
             mal = self._calign(m.type)
+            if msz is None and lit and self._fam_slot(m.type) \
+                    and mal is not None:
+                # M4 W15d (MC 12404.2.218 / job 13141): the literal
+                # caller models the §1 row 13 flex member exactly as the
+                # shipped types._struct_layout arm does — the member
+                # spans ZERO bytes at the header end (off aligned to the
+                # ELEMENT's align; `_calign` of `T f[]` is the element
+                # align, measured), so `off` does NOT advance and the
+                # struct size stays the fixed-part total. A SUPPLIED
+                # item here is `_fam_supplied_refuse`, never a store
+                # into a zero-size slot. Decl callers keep the §2.13
+                # None (r01/r03 pin the held refusals VERBATIM).
+                o = 0 if ty.is_union else (off + mal - 1) // mal * mal
+                slots.append((m.name, m.type, o, 0))
+                continue
             if msz is None or mal is None:
                 return None
             mal = self._malign_f(m, packed, mal, ty)
@@ -3549,7 +3569,44 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             return ast.InitList(pos.file, pos.line, pos.col, tuple(out))
         return b                        # last written leaf wins
 
-    def _norm_init(self, ty, init, at):
+    def _fam_slot(self, ty) -> bool:
+        """§1 row 13 member test: the trailing FLEXIBLE array member the
+        SHIPPED `_struct_layout` law models at zero bytes (M4 W15d's ONE
+        predicate — the slot view and the supplied-member refusal share
+        it, no second spelling)."""
+        return isinstance(ty, ast.ArrayType) and getattr(ty, "fam", False)
+
+    def _fam_supplied_refuse(self, slots, items, at) -> None:
+        """M4 W15d (MC 12404.2.218 / job 13141): a SUPPLIED flexible
+        array member is the shipped §5 LOUD — the SAME sentence the
+        codegen `_init_local` row-13 KEEP-law speaks; a second raise
+        home would fork the posture. The literal door refuses it HERE,
+        at the normalization home, BEFORE any store into the zero-size
+        slot could land in silence. A slot the run leaves unheld (None /
+        ZeroFill) is NOT supplied — the corpus `= { .a = 1 }` posture
+        (f01-f05) rides the zero-size slot UNSEEN."""
+        for i, (_n, sty, _o, _s) in enumerate(slots):
+            if not self._fam_slot(sty):
+                continue
+            it = items[i] if i < len(items) else None
+            if it is not None and not isinstance(it, ast.ZeroFill):
+                self._sema(at, "a flexible array member initializer is "
+                           "not in the subset (§5 — §1 row 13)", "{")
+
+    def _norm_init_lit(self, ty, init, at):
+        """M4 W15d: the §1 row 11 COMPOUND-LITERAL caller of the ONE
+        normalization home. `lit=True` is the LITERAL flag: `_init_slots`
+        models the trailing flex member exactly as the shipped
+        `_struct_layout` §1 row 13 arm does (zero bytes at the header
+        end), so the designator run SPANS the member instead of handing
+        the emitter a raw `Desig` (the seed 'construct' FALLBACK); a
+        SUPPLIED flex member answers the shipped §5 sentence. Every
+        DECL-position caller rides `_norm_init` UNMOVED: the §2.13 None
+        posture stands there (r01 keeps the local designated refusal,
+        r03 the data-side global posture, both VERBATIM both ends)."""
+        return self._norm_init(ty, init, at, lit=True)
+
+    def _norm_init(self, ty, init, at, lit=False):
         """Normalize ONE brace level: designators expand into a positional
         list padded with ZeroFill; positional runs RESUME AFTER the last
         designated member/element (gnu89 measured, d-mix leg); repeated
@@ -3593,12 +3650,17 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             # recurse the normalization to member/element depth.
             if isinstance(ty, ast.ArrayType):
                 return ast.InitList(init.file, init.line, init.col, tuple(
-                    self._norm_init(ty.inner, it, at) for it in init.items))
-            _sl = self._init_slots(ty)
+                    self._norm_init(ty.inner, it, at, lit) for it in init.items))
+            _sl = self._init_slots(ty, lit)
             if _sl is None:
                 return init                      # scalar: as written
+            if lit:
+                # M4 W15d: a positional run that reaches the flex slot
+                # SUPPLIES it — the §5 §1 row 13 LOUD (see the helper).
+                self._fam_supplied_refuse(_sl, init.items, at)
             return ast.InitList(init.file, init.line, init.col, tuple(
-                self._norm_init(_sl[i][1], it, at) if i < len(_sl) else it
+                self._norm_init(_sl[i][1], it, at, lit) if i < len(_sl)
+                else it
                 for i, it in enumerate(init.items)))
         pos = init
         if isinstance(ty, ast.ArrayType):
@@ -3646,17 +3708,17 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                                 ty.inner,
                                 ast.Desig(pos.file, pos.line, pos.col,
                                           rest, it.value) if rest
-                                else it.value, at), pos)
+                                else it.value, at, lit), pos)
                     cur = max(idxs) + 1
                 else:
                     if declared is not None and cur >= declared:
                         self._sema(at, "too many initializers for {} "
                                    "elements (§4)".format(declared))
                     pad_to(cur)
-                    out[cur] = self._norm_init(ty.inner, it, at)
+                    out[cur] = self._norm_init(ty.inner, it, at, lit)
                     cur += 1
             return ast.InitList(pos.file, pos.line, pos.col, tuple(out))
-        slots = self._init_slots(ty)
+        slots = self._init_slots(ty, lit)
         if slots is None:
             return init                          # non-aggregate: as written
         out = [None] * len(slots)
@@ -3676,14 +3738,18 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                         slots[s_i][1],
                         ast.Desig(pos.file, pos.line, pos.col, rest,
                                   it.value) if rest else it.value,
-                        at), pos)
+                        at, lit), pos)
                 cur = s_i + 1
             else:
                 if cur >= len(slots):
                     self._sema(at, "excess elements in struct initializer "
                                "(§4)")
-                out[cur] = self._norm_init(slots[cur][1], it, at)
+                out[cur] = self._norm_init(slots[cur][1], it, at, lit)
                 cur += 1
+        if lit:
+            # M4 W15d: a designated run (or its positional resume) that
+            # lands on the flex slot SUPPLIES it — §5 §1 row 13 LOUD.
+            self._fam_supplied_refuse(slots, out, at)
         filled = tuple(z if z is not None else
                        ast.ZeroFill(pos.file, pos.line, pos.col)
                        for z in out)

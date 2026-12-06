@@ -172,6 +172,27 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
                             or d.type)
                         self.globals[d.name] = d
                         continue
+                    if (prev.init is None and not prev.is_extern
+                            and d.init is None and not d.is_extern
+                            and prev.is_static and d.is_static):
+                        # M4 W15d (MC 12404.2.218 / job 13141): the
+                        # INTERNAL half of the §2.8 one-object rule —
+                        # C11 6.9.2p2 lets TWO TENTATIVE declarations of
+                        # one internal-linkage object stand (net/netlink/
+                        # genetlink.c:819 `genl_ctrl`; gcc-11.4 rc0, the
+                        # t01 twin measured in tests/test_core_m4w15d.py).
+                        # The FIRST row stands — type, attrs and the
+                        # zero-init .bss emission UNMOVED (the W-AC i5
+                        # bytes; the single `for name in self.globals`
+                        # walk emits ONE object, the single-emission leg
+                        # pins it). The EXTERNAL pair stays the rd04
+                        # NAMED residual (the COMMON-merge law is that
+                        # card's separately priced decision — r04); a
+                        # tentative AFTER a definition stays LOUD (rd06
+                        # twin, r05); the linkage-clash pair already
+                        # answers the extern arms above (pair-LOUD with
+                        # gcc, measured, r06).
+                        continue
                     self._err(d, "redefinition of global '{}'".format(d.name),
                               d.name)
                 sized = self._sized_array_decl(d.type, d.init, d)
