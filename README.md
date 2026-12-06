@@ -81,9 +81,11 @@ it is what the M4 kbuild walks run under (`CC=<repo>/bin/blcc-cc make ...`).
 
 ## Supported C
 
-The exact supported/rejected line is owned by `docs/ARCHITECTURE.md` §4/§5 as
-amended by the kernel-milestone contract rows; each amendment lands with its
-LEDGER row. In summary:
+The exact supported/rejected line is owned by the LEDGER.md milestone rows, which
+record each wave's measured accepts and rejects. `docs/ARCHITECTURE.md` §4/§5 pin
+the GA-era baseline; where the kernel milestones have shipped constructs §4/§5
+still list as rejects, the LEDGER rows are the current truth (the §4/§5 re-pin is a
+tracked out-of-scope contract finding). In summary:
 
 - The GA foundation: the integer types and interning rules, structs and
   fixed-size arrays of any rank, `typedef`/`enum`, functions, the statement
@@ -153,5 +155,6 @@ every wave — machine-verified counts live in LEDGER.md.
 - The full kernel LINK and BOOT (M5) are ahead: today blcc links single-TU
   sample binaries and, under `-c`, emits the per-TU objects a kbuild walk
   consumes — no claim is made that a blcc-built vmlinux exists.
-- GA-era exclusions superseded by the kernel milestones are retired in the
-  contract and LEDGER rows named above; this README restates no live count.
+- GA-era exclusions listed in `docs/ARCHITECTURE.md` §4/§5 are superseded by the
+  kernel milestones; the retirement is recorded in the LEDGER rows named above,
+  not in the §4/§5 contract text; this README restates no live count.
