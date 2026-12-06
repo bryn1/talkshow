@@ -32,7 +32,7 @@ from test_core_m4waz1 import lawlet, saturation
 from test_core_m4waz2 import (RECEIPTS, S2REL, TMP, TOTAL_F4, K7_COUNT,
                              TWIN_RECEIPTS, PROVIDED_ITEMS, LIVE_F4, _HAVE,
                              _twin_symbols, _lab_universe_raw, verdict_law,
-                             instr_class, W13_DEAD_TWIN)
+                             instr_class, W13_DEAD_TWIN, W15C_DEAD_TWIN)
 
 K7C = "K7-NONTEXT-REF"
 TWC = "TWIN-DEAD(twin-nm)"
@@ -179,11 +179,13 @@ def test_wbz3_plain_fixture_rollups():
                     "RECEIPTABLE-DEAD(TU-outside-vmlinux-link)": 5,
                     "LEDGER-ARTIFACT(link-provided)": 5}, hist
     assert TOTAL_F4 - K7_COUNT - TWIN_RECEIPTS - PROVIDED_ITEMS \
-        - len(W13_DEAD_TWIN) == LIVE_F4 == 5, \
+        - len(W13_DEAD_TWIN) - len(W15C_DEAD_TWIN) == LIVE_F4 == 5, \
         "the rollup owes EXACTLY the 5 NAMED live items (W8_LIVE_TWIN, card " \
         "12976) minus nothing else — W13 (card 13088) adds the FOURTH bucket: " \
         "the ONE measured twin-DEAD item (W13_DEAD_TWIN, receipt owned by the " \
-        "wave gate card), never a silent other"
+        "wave gate card), never a silent other; W15c (card 13137) adds the " \
+        "FIFTH bucket: the THREE measured twin-DEAD items the block_bio gain " \
+        "exposes (W15C_DEAD_TWIN, receipts owned by the wave gate card)"
     assert len({(r[0], r[1]) for r in RECEIPTS}) == 144
     # universe-scope face present PER ITEM (COMMIT-2 dispositions read it):
     assert all(r[0] in S2REL and r[5]["r0"] for r in RECEIPTS)

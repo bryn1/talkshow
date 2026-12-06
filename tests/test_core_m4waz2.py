@@ -147,10 +147,12 @@ GCC_REC = ["-std=gnu89", "-Os", "-mno-sse", "-mno-sse2", "-mno-80387",
            "-fno-stack-protector", "-fno-pic"]
 DEF_TYPES = set("TDRBVW")
 WORLD_OFF = ("arch/x86/boot/", "arch/x86/entry/vdso/")
-TOTAL_F4 = 560   # W13-era (card 13088): 559 + the ONE measured twin-DEAD item the
-# fs_exec gain exposes (W13_DEAD_TWIN, receipt owned by the wave's gate card —
-# raw scoreboard law AM55: the face MOVES BY NAME, never silently). W8-era:
-# 554 + the 5 NAMED W8-live items.
+TOTAL_F4 = 563   # W15c-era (card 13137): 560 + the THREE measured twin-DEAD
+# items the block_bio gain exposes (W15C_DEAD_TWIN, receipts owned by the
+# wave's gate card — raw scoreboard law AM55: the face MOVES BY NAME, never
+# silently). SUPERSEDED W13-era (card 13088): 559 + the ONE measured twin-DEAD
+# item the fs_exec gain exposes (W13_DEAD_TWIN). W8-era: 554 + the 5 NAMED
+# W8-live items.
 K7_COUNT = 410
 TWIN_ITEMS = 144
 TWIN_RECEIPTS = 139
@@ -178,14 +180,36 @@ W13_DEAD_TWIN = {           # M4 W13 (card 13088): the fs_exec.c.i gain EXPOSES
                             # census row below only makes the RAW scoreboard
                             # truthful: raw c-F4 559 -> 560 BY THIS MEASURED
                             # item, K7 410 UNMOVED, twin face +1 BY NAME.
-RC_HIST = {0: 666, 2: 35, 3: 5}   # W15b-era (card 13128): W14b-era 662 face +
-# the 4 NAMED W15b gains (accepted-666-shas.json): the 3 sealed units that
-# flipped at the data-fold door (kernel_events_core, lib_string_helpers,
-# fs_devpts_inode) + the ONE by-name pricing-miss gain arch_x86_boot_printf
-# (the C 6.7.9 §14 exact-fit law at digits[16]="0123456789ABCDEF", stream
-# face 1570:33 — STOP-AND-NAME executed, gcc-identical acceptance, shared
-# 662 re-executed byte-IDENTICAL: lost=[] moved=[]);
-# the rc=2 class shrinks 39->35 EXACTLY with the four gains (2:0 shift).
+W15C_DEAD_TWIN = {          # M4 W15c (card 13137): the block_bio.c.i gain
+    ('block_bio.c.i', '__bio_crypt_advance'),      # EXPOSES THREE twin-DEAD
+    ('block_bio.c.i', '__bio_crypt_clone'),         # items — MEASURED at
+    ('block_bio.c.i', '__bio_crypt_free_ctx')}      # own hands, never
+                            # assumed: blcc's bio.o carries the three U rows
+                            # (the K5-FOLDED-BRANCH-CALL class W13 named, at
+                            # scale: crypto/blk-crypt refs under a folded
+                            # integrity branch) but the FRESH gcc-REC twin
+                            # nm references NONE (DCE'd holders), all three
+                            # are absent from EVERY gcc-REC twin object
+                            # (R2 world-scan), from System.map and from
+                            # refobjs (lab real bio.o: 0 bio_crypt refs;
+                            # crypto/bio.o NOT-BUILT) -> verdict_law =
+                            # RECEIPTABLE-DEAD(twin-nm) x3. Dead, NOT
+                            # engine-needed; repair-receipts owned by the
+                            # wave's gate card (W8 law: not closed here) —
+                            # the RAW scoreboard only moves truthful: raw
+                            # c-F4 560 -> 563 BY THESE THREE MEASURED items,
+                            # K7 410 UNMOVED, twin face +3 BY NAME.
+                            # Analyzer face: logs/pop-byname.txt.
+RC_HIST = {0: 668, 2: 33, 3: 5}   # W15c-era (card 13137): W15b-era 666 face +
+# the 2 NAMED W15c gains (accepted-668-shas.json): block_bio + fs_block_dev —
+# the sealed corpus members of the §2.13 DEFINED-EMPTY-UNION fold door (the
+# drivers_net_virtio_net + net_socket flips at the §5 member-array door ride
+# the 903-roll PROBE face: their streams are OUTSIDE this 706 universe — W15a
+# §2 corpus law, membership MEASURED — never a harvest receipt);
+# the rc=2 class shrinks 35->33 EXACTLY with the two gains (2:0 shift).
+# SUPERSEDED (M4 W15b, card 13128): RC_HIST {0: 666, 2: 35, 3: 5}; the 4
+# W15b gains (kernel_events_core, lib_string_helpers, fs_devpts_inode + the
+# NAMED pricing-miss arch_x86_boot_printf exact-fit) stay in the face.
 # SUPERSEDED (M4 W14b, card 13109): RC_HIST {0: 662, 2: 39, 3: 5}.
 # SUPERSEDED (M4 W13, card 13088): RC_HIST {0: 657, 2: 44, 3: 5}.
 # CI-SAFE import (host without the corpus must COLLECT, not crash — the
@@ -198,7 +222,7 @@ _HAVE = os.path.isdir(LAB) and os.path.isdir(STREAMS) and len(_STREAMS) == 706
 
 RECEIPTS = json.load(open(os.path.join(FIX, "receipts-144.json")))
 S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-666-shas.json")))
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-668-shas.json")))
 # SUPERSEDED (M4 W15b, card 13128): the sealed face moves 662->666 with the
 # GLOBAL-DATA FOLD (designated-run placement + exact-fit char fill + static
 # sibling decay + NULL-chain offset + qualified typedef sizing; see the
@@ -414,17 +438,16 @@ def _nm_undef_strong(path):
 # kernel tier — the census, executed
 # ---------------------------------------------------------------------------
 
-def test_wbz2_harvest_accepts_frozen_666_and_objects_frozen():
+def test_wbz2_harvest_accepts_frozen_668_and_objects_frozen():
     """ZERO-ENGINE blast law at gate scale: fresh harvest -> accepts SET-EQUAL
     vs the sealed face pinned here, rc-hist EXACT, and EVERY accepted
     object sha byte-IDENTICAL to the manifest (one byte of engine drift
     reddens this row by name). RED-FIRST of this retarget: the same leg at
     the pre-retarget frozen-name failed BY NAME on the census move
-    662->666 at the W15b tip harvest (harvest-tip-redfirst witness:
-    {0: 666}!={0: 662}, {2: 35}!={2: 39}) BEFORE the face moved here
-    (M4 W15b, card 13128; kyber-W8/was2 retarget shape: leg name +
-    SUPERSEDED header + params). The prior W14b text carried the same law
-    at the 657->662 move (card 13109), UNMOVED in spirit above."""
+    666->668 at the W15c tip harvest (harvest-tip-redfirst witness) BEFORE
+    the face moved here (M4 W15c, card 13137; kyber-W8/was2 retarget shape:
+    leg name + SUPERSEDED header + params). The prior W15b text carried the
+    same law at the 662->666 move (card 13128), UNMOVED in spirit above."""
     pytest.skip("kernel-tier leg (needs lab+corpus)") if not _HAVE else None
     rows = _blcc_rows()
     assert len(rows) == 706
@@ -434,7 +457,7 @@ def test_wbz2_harvest_accepts_frozen_666_and_objects_frozen():
     assert hist == RC_HIST, "accepts census moved: %s" % hist
     acc = {f for f, r in rows.items() if r[1] == 0 and r[3]}
     assert acc == set(SHA_MANIFEST), \
-        "accepted set != sealed-666 manifest: lost=%s gained=%s" % (
+        "accepted set != sealed-668 manifest: lost=%s gained=%s" % (
             sorted(set(SHA_MANIFEST) - acc)[:5], sorted(acc - set(SHA_MANIFEST))[:5])
     drift = [(f, SHA_MANIFEST[f], rows[f][2]) for f in sorted(acc)
              if rows[f][2] != SHA_MANIFEST[f]]
@@ -442,12 +465,15 @@ def test_wbz2_harvest_accepts_frozen_666_and_objects_frozen():
         len(drift), len(acc), drift[:5])
 
 
-def test_wbz2_census_population_set_equal_560():
+def test_wbz2_census_population_set_equal_563():
     """The ledger law EXECUTED on the fresh harvest: a-CORPUS over the fresh
     630 global defs, b-VMLINUX (TDRBVW - the RAW-law scoreboard), b2 refobjs,
-    c-F4 = 560 EXACT (559 W8/W12-era + the ONE W13 twin-DEAD item above,
-    NAMED), partition K7 410 (m4waz1-owned) + the 144-row fixture,
-    BOTH directions SET-EQUAL (extra F4 = an unpriced leak; missing = drift)."""
+    c-F4 = 563 EXACT (560 W13-era + the THREE W15c twin-DEAD items the
+    block_bio gain exposes, W15C_DEAD_TWIN, NAMED + MEASURED at own hands —
+    RED-FIRST witnessed at the tip harvest pre-retarget: 563 != 560, logs/
+    harvest-tip-redfirst.txt), partition K7 410 UNMOVED (m4waz1-owned) + the
+    144-row fixture, BOTH directions SET-EQUAL (extra F4 = an unpriced leak;
+    missing = drift)."""
     pytest.skip("kernel-tier leg") if not _HAVE else None
     rows = _blcc_rows()
     sysmap, refobjs, _, _ = _lab_universe_raw()
@@ -472,10 +498,13 @@ def test_wbz2_census_population_set_equal_560():
     twin = f4 - k7
     assert len(k7) == K7_COUNT, "K7 face moved: %d" % len(k7)
     assert len(f4) == TOTAL_F4, "raw c-F4 moved: %d (W13-era law owns 560)" % len(f4)
-    assert twin == set(TWIN_ROWS) | W8_LIVE_TWIN | W13_DEAD_TWIN, "twin-era population moved: "
+    assert twin == (set(TWIN_ROWS) | W8_LIVE_TWIN | W13_DEAD_TWIN
+                    | W15C_DEAD_TWIN), "twin-era population moved: "
     "extra=%s missing=%s" % (
-        sorted(twin - set(TWIN_ROWS) - W8_LIVE_TWIN - W13_DEAD_TWIN)[:5],
-        sorted((set(TWIN_ROWS) | W8_LIVE_TWIN | W13_DEAD_TWIN) - twin)[:5])
+        sorted(twin - set(TWIN_ROWS) - W8_LIVE_TWIN - W13_DEAD_TWIN
+               - W15C_DEAD_TWIN)[:5],
+        sorted((set(TWIN_ROWS) | W8_LIVE_TWIN | W13_DEAD_TWIN
+                | W15C_DEAD_TWIN) - twin)[:5])
 
 
 def test_wbz2_per_item_verdict_from_primary_evidence():
@@ -599,13 +628,16 @@ def test_wbz2_live_f4_zero_final_dispositions():
                     "RECEIPTABLE-DEAD(TU-outside-vmlinux-link)": 4,
                     "LEDGER-ARTIFACT(link-provided)": 4}, dict(roll)
     live = (TOTAL_F4 - K7_COUNT - TWIN_RECEIPTS - PROVIDED_ITEMS
-            - len(W13_DEAD_TWIN))   # W13 (card 13088): the FOURTH bucket — the ONE
+            - len(W13_DEAD_TWIN) - len(W15C_DEAD_TWIN))   # W13 (card 13088):
+    # the FOURTH bucket — the ONE
     # twin-DEAD item the fs_exec gain exposes (W13_DEAD_TWIN, MEASURED at r2
     # hands: gcc twin nm references it NOT, absent System.map+refobjs): dead,
     # NOT live work, NOT receipted here (repair-receipt owned by the wave's
-    # gate card — W8 law). Raw 560 = 410 K7 + 139 receipts + 5 provided +
-    # 1 named twin-dead + the 5 W8-live residue; identity NAMED per item, the
-    # census leg pins the SETS, this leg pins the ARITHMETIC. No fake-close,
-    # no fake-open.
+    # gate card — W8 law) + W15c (card 13137): the FIFTH bucket — the THREE
+    # twin-DEAD items the block_bio gain exposes (W15C_DEAD_TWIN, MEASURED at
+    # own hands). Raw 563 = 410 K7 + 139 receipts + 5 provided + 1 W13 named
+    # twin-dead + 3 W15c named twin-dead + the 5 W8-live residue; identity
+    # NAMED per item, the census leg pins the SETS, this leg pins the
+    # ARITHMETIC. No fake-close, no fake-open.
     assert live == LIVE_F4 == 5, "live-F4 %d — W8-era law owes EXACTLY the 5 " \
         "or an honest residue NAMED per item (no fake-closes)" % live

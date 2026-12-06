@@ -377,14 +377,25 @@ def test_unsized_array_struct_member_is_diagnostic():
     # M46 resync (§1 row 13): the single-bracket `int v[];` declarator is
     # the FLEXIBLE ARRAY MEMBER now — this source LOUDs for a DIFFERENT
     # reason (a FAM may not be the struct's only named content, the gcc
-    # "structure has no members" error). The remaining §5 wall shape is
-    # an unsized MULTI-dimensional member (gcc: "array size missing").
+    # "structure has no members" error).
+    # RETARGETED M4 W15c (card 13137): the "remaining §5 wall shape is an
+    # unsized MULTI-dimensional member" sentence FALSIFIED by the position-
+    # lawed declarator door — `int m[][4]` (ONE unsized dim, the OUTERMOST:
+    # the ELEMENT is complete) passes the declarator at the virtio_net.h:254
+    # law, so this shape now answers through the SHIPPED §1 row-13 PLACEMENT
+    # law (member not last) — still LOUD rc2, sentence MOVED (own RED-first
+    # witness: CI run 47585999293 @d7387c2 + logs/parser-leg-redfirst.txt).
+    # The TRUE remaining §5 wall shape is an unsized dim that is NOT the
+    # outermost (`int m[6][]`, incomplete ELEMENT, gcc "array size missing")
+    # — pinned HERE by name and by the W15c battery r02 leg.
     d = diag("struct S { int tail[]; };")
     assert "flexible array member" in d.message
     d = diag("struct S { int m[][4]; int n; };")
-    assert "'array'" in d.message
+    assert "not at the end" in d.message
     d = diag("struct S { int a[]; int b; };")
     assert "not at the end" in d.message
+    d = diag("struct S { int m[6][]; int n; };")
+    assert "'array'" in d.message
 
 
 def test_for_init_beyond_one_simple_declaration():
