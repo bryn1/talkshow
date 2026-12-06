@@ -187,6 +187,40 @@ int w15d_b6;
 static int w15d_b6;
 int main(void) { return w15d_b6; }
 """, "redefinition of global 'w15d_b6'", True),
+    # n01: THE fs/proc/base.o ROOT, measured to a minimal witness — the
+    # `genradix_init` posture `*(&fa) = (typeof(fa)) { .tree = … };` (the
+    # brace list behind a GNU typeof-CAST). blcc parses it as a cast of a
+    # brace-init and the emitter answers the 'construct' FALLBACK at BOTH
+    # ends of this wave: the R2 door answers the `(TYPE){…}` literal only.
+    # The classification's INFERRED root for this unit is CORRECTED by
+    # measurement — this leg is the finding row's teeth (gcc rc0).
+    "n01_base_c_typof_cast_brace_loud": ("""
+struct w15d_gr { void *root; };
+int main(void) {
+	struct w15d_genradix {
+		struct w15d_gr tree;
+		char type[0] __attribute__((aligned(1)));
+	} fa;
+	fa = (typeof(fa)) { .tree = { .root = (void *)0 }, };
+	return fa.tree.root != 0;
+}
+""", "cannot emit expression", False),
+    # n02: THE deeper net/netlink/genetlink.o wall the R7 door EXPOSES —
+    # include/net/genetlink.h:178-179 declares the return type on one line
+    # and the declarator on the NEXT; the split-line declarator loses the
+    # return type, so the call answers non-struct. Reproduces at BASE too
+    # (masked there by the collect-time redefinition LOUD) => pre-existing,
+    # NOT this wave's law, and NAMED by this leg (gcc rc0).
+    "n02_genetlink_two_line_decl_loud": ("""
+struct w15d_dinfo { int op; };
+struct w15d_cb { void *data; };
+static inline const struct w15d_dinfo *
+w15d_dumpit_info(struct w15d_cb *cb)
+{
+	return cb->data;
+}
+int w15d_use(struct w15d_cb *cb) { return w15d_dumpit_info(cb)->op; }
+""", "'.'/'->' applied to a non-struct value", False),
     # p01: THE PIN-SITE FACE (kernel/signal.c:1519:5, W15-E DEFER-NAMED
     # riding W20): the by-value sigval param refusal VERBATIM, found
     # 'addr' BY NAME — RED at BOTH ends of this wave (PIN-GUARD teeth).
