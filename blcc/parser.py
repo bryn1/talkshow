@@ -3128,6 +3128,13 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 self._sema(pos, "'static' local '{}' collides with a name "
                            "declared in this scope (parameter or object)"
                            .format(name))
+            if isinstance(ty, ast.ArrayType) and ty.size is None \
+                    and init is not None:
+                # M4 W15e (MC 12404.2.219): the PARSE-side completion
+                # at the ONE define home (see `_complete_unsized`) —
+                # the fold mirror, not a layout law; the tentative
+                # `[]`-without-init path above is UNMOVED.
+                ty = self._complete_unsized(ty, init, pos)
             self.define(name, ("var", ty), pos)
             # M4 W2.5 (MC 12557): an AUTO local `aligned(N)` beyond 16 is
             # LOUD-DIV (measured: gcc REALIGNS the frame — `andq $-64,
@@ -3593,6 +3600,82 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 self._sema(at, "a flexible array member initializer is "
                            "not in the subset (§5 — §1 row 13)", "{")
 
+    def _lit_typeof(self, ty):
+        """M4 W15e (MC 12404.2.219): materialize `__typeof__(EXPR)` at
+        the COMPOUND-LITERAL door ONLY. The DECL posture is UNMOVED:
+        `_unqual` refuses to materialize the EXPR form BY SHIPPED LAW
+        (M4 W-AD, one home; wd109/wd110 pin both non-materializing) —
+        so `(typeof(fa)) { .tree = ... }` (genradix_init, fs/proc/base.c
+        :2388:39 VERBATIM) reached the emitter as a raw Desig run:
+        'cannot emit expression, found "construct"'. At the literal
+        door the type resolves through the light `expr_type` mirror
+        (W-AF {T2}: the EXPR form types through THIS mirror, NO decay —
+        the mirror's own arm), and the brace list normalizes exactly
+        like the NAMED spelling that is rc0 today. A mirror that cannot
+        answer keeps the shipped posture (None-safe direction, never a
+        guessed type)."""
+        if isinstance(ty, ast.TypeOf) and not ty.auto and ty.typ is None \
+                and ty.expr is not None:
+            rt = self.expr_type(ty.expr)
+            if rt is not None:
+                return self._unqual(rt)
+        return ty
+
+    def _complete_unsized(self, ty, init, at):
+        """M4 W15e (MC 12404.2.219): the PARSE-side completion of
+        `T a[] = init`, the M4 W15b `_csize_impl` idiom — the light
+        view answers what the data side ALREADY answers, so the
+        constant-fold (`sizeof(a)/sizeof(a[0])`, the ARRAY_SIZE law the
+        ethtool common.c:199:1 static assert rides) sees a size at
+        PARSE time instead of LOUD 'not constant'. Restricted to the
+        shapes whose count the shipped `types._sized_array_decl` law
+        provably answers the SAME by construction:
+        (a) a FLAT InitList WITHOUT designators over a non-array
+            element — the shipped answer is n = len(items) (the
+            brace-elided `_leaf_cap` arm enters only for array
+            elements, and designators are the max-index+1 C law the
+            shipped len() answer does NOT mirror — a pre-existing
+            divergence this wave does not legislate: a05/a06 pins);
+        (b) a StrLit over a sizeof-1 element — the shipped answer is
+            the utf-8/surrogateescape byte count + 1, VERBATIM law.
+        Everything else returns the node UNCHANGED: the completion
+        completes the fold, never a second layout law — the layout
+        consumer (`_sized_array_decl`) then sees a SIZED node and
+        returns it byte-identical."""
+        from blcc.types import TYPE_SIZE
+
+        def whole(inner, it):
+            # mirror arm of types._whole_elem (the W15b `_csize_impl`
+            # idiom): a brace list, or a string literal for a char
+            # array row, initializes ONE element wholesale.
+            if isinstance(it, ast.InitList):
+                return True
+            return (isinstance(it, ast.StrLit)
+                    and isinstance(inner, ast.ArrayType)
+                    and isinstance(inner.inner, ast.BuiltinType)
+                    and TYPE_SIZE.get(inner.inner.name) == 1)
+
+        n = None
+        if isinstance(init, ast.InitList):
+            if not any(isinstance(it, ast.Desig) for it in init.items) \
+                    and (not isinstance(ty.inner, ast.ArrayType)
+                         or all(whole(ty.inner, it)
+                                for it in init.items)):
+                # flat non-array inner, OR an array-of-whole-elements
+                # (the ethtool link_mode_names[][ETH_GSTRING_LEN]
+                # string-row law) — the shipped answer is len(items)
+                # either way; the brace-elided flat-row `_leaf_cap`
+                # arm stays OUTSIDE the mirror (fold LOUD, a07 pin).
+                n = len(init.items)
+        elif isinstance(init, ast.StrLit) and \
+                isinstance(ty.inner, ast.BuiltinType) and \
+                TYPE_SIZE.get(ty.inner.name) == 1:
+            n = len(init.value.encode("utf-8", "surrogateescape")) + 1
+        if n is None:
+            return ty
+        return ast.ArrayType(ty.file, ty.line, ty.col, ty.inner,
+                             ast.IntLit(ty.file, ty.line, ty.col, n))
+
     def _norm_init_lit(self, ty, init, at):
         """M4 W15d: the §1 row 11 COMPOUND-LITERAL caller of the ONE
         normalization home. `lit=True` is the LITERAL flag: `_init_slots`
@@ -3614,6 +3697,11 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
         runs MIX with nested paths by RE-WRAPPING the tail ([0].hi = 5 →
         index here, `.hi` descends into the element's own normalization)."""
         ty = self._unqual(ty)
+        if lit:
+            # M4 W15e (MC 12404.2.219): the EXPR-typeof materialization
+            # at the LITERAL door only (see `_lit_typeof`); the lit=False
+            # DECL posture rides `_unqual` UNMOVED (wd109/wd110 stand).
+            ty = self._lit_typeof(ty)
         # M4 W-T COMMIT-1 (MC 12736): the §1 row 11 byte-identical law
         # at EVERY brace level — an AGGREGATE object or MEMBER
         # initialized from a compound literal measures byte-identical

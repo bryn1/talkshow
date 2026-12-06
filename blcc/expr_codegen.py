@@ -2366,6 +2366,21 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
         self._reintern_stored(ty)
         self._unt(2)
 
+    def _arith_scale(self, elem_ty, at) -> int:
+        """M4 W15e (MC 12404.2.219): the element SIZE OF POINTER
+        ARITHMETIC — the shipped `_size` law with ONE named widening: a
+        FUNCTION element scales 1. gcc 11.4 REC MEASURED at own hands:
+        `f - 3` moves the address by 3 and `f - g` answers the raw
+        difference (BPF_EMIT_CALL's `.imm = (FUNC) - __bpf_call_base`,
+        filter.c:441:163 seed) — rc0 both. The SIZEOF sentence is NOT
+        this helper's business: sizeof(function) keeps the VERBATIM §4
+        wall (p04 pins it; the W15a pair's "gcc ERRORS the same form"
+        is contradicted at own hands — gcc answers 1 — the wall stands
+        as a NAMED LOUD-DIV, GATE IS THE WALL)."""
+        if isinstance(elem_ty, ast.FuncType):
+            return 1
+        return self._size(elem_ty, at)
+
     def _ptr_add(self, n, op, elem_ty) -> None:
         lt = self._decay(self._ty(n.left))
         lp = isinstance(lt, ast.PtrType)
@@ -2384,7 +2399,7 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
             self._e("movq {}, %rax".format(t))
             self._unt()
             self._e("subq %rcx, %rax")
-            esz = self._size(elem_ty, n)
+            esz = self._arith_scale(elem_ty, n)
             if esz > 1:
                 self._e("movq ${}, %rcx".format(esz))
                 self._e("cqto")
@@ -2396,7 +2411,7 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
         t = self._t()
         self._e("movq %rax, {}".format(t))
         self._emit_expr(n.right if lp else n.left)     # integer count
-        self._ptr_scale(self._size(elem_ty, n), "%rax")
+        self._ptr_scale(self._arith_scale(elem_ty, n), "%rax")
         self._e("movq %rax, %rcx")
         self._e("movq {}, %rax".format(t))
         self._unt()

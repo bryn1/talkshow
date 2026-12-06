@@ -1660,7 +1660,18 @@ class TypeMap(CompatLawMixin):
                                        ast.BuiltinType(n.file, n.line,
                                                        n.col, "void"))
                 return ast.BuiltinType(n.file, n.line, n.col, "int")
-            return self.sigs[name][1]
+            # M4 W15e (MC 12404.2.219): the call arm rides the SAME
+            # materialization the ident-as-value arm has always used
+            # ("the ONE arm", M4 W2) — the raw sigs ret node can carry
+            # the §1 row 10 Qualified INSIDE the Ptr (`const struct P *`),
+            # and `_struct_of` then mislabels the value non-struct
+            # (psmouse-base.c:2045:63 found 'name' VERBATIM; the deeper
+            # genetlink wall is the same door). GATE IS THE WALL: every
+            # object that emitted before answered through the untyped
+            # shape or never touched `_struct_of`; the raw node could
+            # only ever RAISE here (measured: 903-roll SET-EQUAL both
+            # ends, drift 0 re-executed by the harvest).
+            return self._untype(self.sigs[name][1])
         if isinstance(n, ast.Generic):            # §2.6d: the type of the SELECTED association's expression.
             return self._ty(self.generic_select(n)[1])
         if isinstance(n, (ast.Assign, ast.AssignOp)):
@@ -1706,6 +1717,25 @@ class TypeMap(CompatLawMixin):
                   "pointer' (§8 — blcc-only: the target typed and is "
                   "still not callable through the call-law home; rc1 "
                   "twin UNMEASURED here)", "call")
+
+    def _null_ptr_arm(self, node) -> bool:
+        """M4 W15e (MC 12404.2.219): the ENGINE twin of the light
+        mirror's `_light_null_ptr_const` (M4 W-Z CH37T) — a NULL
+        POINTER CONSTANT is an integer constant expression of value 0
+        (C11 6.3.2.3p3), cast or not: C's canonical spellings are the
+        casts-to-void of such constants (`((void *) 0)`, NULL). The
+        twin test peels casts and asks the literal/enum for 0; it
+        never RAISES and never guesses (None-shaped arms answer False,
+        the shipped void-wins posture stands)."""
+        while isinstance(node, ast.Cast):
+            node = node.operand
+        if isinstance(node, ast.IntLit):
+            return node.value == 0
+        if isinstance(node, ast.CharLit):
+            return node.value == 0
+        if isinstance(node, ast.Ident):
+            return self.enums.get(node.name) == 0
+        return False
 
     def _cond_ty(self, n: ast.Cond) -> ast.Node:
         """§1c AMENDMENT v4.2 (MC 12486) — the conditional's result type,
@@ -1759,6 +1789,18 @@ class TypeMap(CompatLawMixin):
         lp = isinstance(lt, ast.PtrType)
         rp = isinstance(rt, ast.PtrType)
         if lp and rp:
+            # M4 W15e (MC 12404.2.219): the ENGINE twin of the shipped
+            # light-mirror law `_light_null_ptr_const` (M4 W-Z CH37T) —
+            # a NULL POINTER CONSTANT arm (C11 6.3.2.3p3, the kernel's
+            # `((void *)0)`) answers the OTHER arm's pointer type: the
+            # rb_entry_safe posture, tcp_input.c:5381:220 found
+            # 'truesize' VERBATIM. A REAL void* variable keeps the
+            # shipped void*-wins posture (gcc rc1 measured — the r03
+            # pair-LOUD face pins it; GATE IS THE WALL).
+            if self._null_ptr_arm(n.test if n.gnu else n.arm1):
+                return rt
+            if self._null_ptr_arm(n.arm2):
+                return lt
             if isinstance(lt.inner, ast.BuiltinType) and \
                     lt.inner.name == "void":
                 return lt
