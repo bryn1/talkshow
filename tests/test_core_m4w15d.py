@@ -59,6 +59,17 @@ the tip answers the §5 row-13 sentence); the one-home guard FAILS (the
 tip forms do not exist yet). t02/r01/r03/r04/r05/r06/p01 are the
 honest-GREEN both-end witnesses — the held refusals and the shipped
 laws this wave must NOT move. At tip ALL legs GREEN.
+
+M4 W15e {RETARGET} (MC 12404.2.219): n01/n02 were the finding rows
+pinning the two non-flip roots LOUD. The W15e wave priced and OPENED
+both roots — the typeof-CAST brace list at the compound-literal door
+and the const-qualified return at the Call arm (its split-line gloss
+CORRECTED by measurement: newline innocent) — so the two legs now run
+the rc0 SPINE as run-pairs, SUPERSEDED-IN-PLACE with the RED-first
+witness at the W15e tip (exactly {n01, n02} failed before the
+retarget). Every OTHER leg of this battery is UNMOVED; the W15d doors
+(FAM literals, internal tentatives) and the p01 pin-site refusal stay
+as shipped.
 """
 import os
 import re
@@ -130,6 +141,40 @@ static struct w15d_fam w15d_ctrl;
 static struct w15d_fam w15d_ctrl;
 int main(void) { return w15d_ctrl.id; }
 """, 0),
+    # ---- M4 W15e {RETARGET} (MC 12404.2.219): the two finding rows of
+    # this wave's COMMIT-2 flip to rc0 run-pairs — SUPERSEDED-IN-PLACE by
+    # the W15e doors, WITNESSED RED-FIRST at the W15e tip BEFORE this
+    # retarget (logs/w15d-at-tip-redfirst.txt: exactly {n01, n02} fail).
+    # n01: the typeof-CAST brace list opens at the LITERAL door
+    # (tests/test_core_m4w15e.py j01 owns the law now); the DECL posture
+    # and the FAM literal posture of THIS wave are UNMOVED (j04, r01).
+    "n01_base_c_typof_cast_brace_lands": ("""
+struct w15d_gr { void *root; };
+int main(void) {
+	struct w15d_genradix {
+		struct w15d_gr tree;
+		char type[0] __attribute__((aligned(1)));
+	} fa;
+	fa = (typeof(fa)) { .tree = { .root = (void *)0 }, };
+	return fa.tree.root != 0;
+}
+""", 0),
+    # n02: the deeper genetlink wall — the W15e MEASURED root is the
+    # const-qualified return node at the Call arm (the newline split is
+    # INNOCENT: same-line const FAILS, split-line non-const rc0, both
+    # measured at W15e hands); the E1 materialization lands the arrow.
+    "n02_genetlink_const_ret_lands": ("""
+struct w15d_dinfo { int op; };
+struct w15d_dinfo w15d_real = { 7 };
+struct w15d_cb { void *data; };
+static inline const struct w15d_dinfo *
+w15d_dumpit_info(struct w15d_cb *cb)
+{
+	return cb->data;
+}
+int main(void) { struct w15d_cb cb; cb.data = &w15d_real;
+	return w15d_dumpit_info(&cb)->op - 7; }
+""", 0),
     # honest-GREEN both ends: the SHIPPED W-AC tentative+definition arm
     # (rd01 family) over the same internal linkage — this wave must not
     # move it; the leg goes RED the day the door replaces that arm.
@@ -187,40 +232,6 @@ int w15d_b6;
 static int w15d_b6;
 int main(void) { return w15d_b6; }
 """, "redefinition of global 'w15d_b6'", True),
-    # n01: THE fs/proc/base.o ROOT, measured to a minimal witness — the
-    # `genradix_init` posture `*(&fa) = (typeof(fa)) { .tree = … };` (the
-    # brace list behind a GNU typeof-CAST). blcc parses it as a cast of a
-    # brace-init and the emitter answers the 'construct' FALLBACK at BOTH
-    # ends of this wave: the R2 door answers the `(TYPE){…}` literal only.
-    # The classification's INFERRED root for this unit is CORRECTED by
-    # measurement — this leg is the finding row's teeth (gcc rc0).
-    "n01_base_c_typof_cast_brace_loud": ("""
-struct w15d_gr { void *root; };
-int main(void) {
-	struct w15d_genradix {
-		struct w15d_gr tree;
-		char type[0] __attribute__((aligned(1)));
-	} fa;
-	fa = (typeof(fa)) { .tree = { .root = (void *)0 }, };
-	return fa.tree.root != 0;
-}
-""", "cannot emit expression", False),
-    # n02: THE deeper net/netlink/genetlink.o wall the R7 door EXPOSES —
-    # include/net/genetlink.h:178-179 declares the return type on one line
-    # and the declarator on the NEXT; the split-line declarator loses the
-    # return type, so the call answers non-struct. Reproduces at BASE too
-    # (masked there by the collect-time redefinition LOUD) => pre-existing,
-    # NOT this wave's law, and NAMED by this leg (gcc rc0).
-    "n02_genetlink_two_line_decl_loud": ("""
-struct w15d_dinfo { int op; };
-struct w15d_cb { void *data; };
-static inline const struct w15d_dinfo *
-w15d_dumpit_info(struct w15d_cb *cb)
-{
-	return cb->data;
-}
-int w15d_use(struct w15d_cb *cb) { return w15d_dumpit_info(cb)->op; }
-""", "'.'/'->' applied to a non-struct value", False),
     # p01: THE PIN-SITE FACE (kernel/signal.c:1519:5, W15-E DEFER-NAMED
     # riding W20): the by-value sigval param refusal VERBATIM, found
     # 'addr' BY NAME — RED at BOTH ends of this wave (PIN-GUARD teeth).

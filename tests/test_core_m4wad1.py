@@ -200,8 +200,17 @@ def test_wd102_wall_posture_silent():
 # same guard elsewhere — even a behaviorally identical restatement — is
 # the second normalization home the wave's one-home plant writes, and
 # this gate turns it RED deterministically.
+# M4 W15e {RETARGET} (MC 12404.2.219): the regex now DISTINGUISHES the
+# law it guards — the __typeof__(TYPE) UNWRAP (`ty.typ is not None` ->
+# named type, ONE home `_unqual`) — because W15e added a DIFFERENT typeof
+# law, `_lit_typeof`, the compound-literal door over the EXPR VARIANT
+# (`ty.typ is None`, reads `ty.expr`, NEVER unwraps the TYPE form). The
+# loose regex counted both and reddened the plain suite BY NAME (ad1 leg,
+# witness logs/ad1-at-tip-redfirst.txt); the stricter regex keeps the
+# MC 12801 law's teeth — a SECOND TYPE-unwrap home still counts 2.
 _UNWRAP = re.compile(
-    r"isinstance\(\s*ty\s*,\s*ast\.TypeOf\s*\)\s*and\s+not\s+ty\.auto")
+    r"isinstance\(\s*ty\s*,\s*ast\.TypeOf\s*\)\s*and\s+not\s+"
+    r"ty\.auto\s*\\?\s*and\s+ty\.typ\s+is\s+not\s+None")
 
 
 def _parser_src():
