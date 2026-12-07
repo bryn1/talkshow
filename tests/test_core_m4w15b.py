@@ -197,18 +197,11 @@ int k;
 struct p2 *b = &((struct p2 *)0)->d[k];
 int main(void) { return (int)(long)b; }
 """, "global initializer must be", True),
-    # r01: THE §5 CEILING PIN (NAMED, the init-mm.o ceiling): a designated
-    # init on a REAL flexible-array member keeps the shipped §5 wall.
-    # gcc measures ACCEPT-with-storage-spill (.data 0x30, bytes past the
-    # object end — own hands); blcc LOUD is the shipped §1-row-13 posture
-    # (m2_fam-pinned) and W15b does NOT open the §5 subset. At BASE this
-    # face reads the OLD brace-wall sentence (the raw Desig never reached
-    # §5 at all) — the leg is RED-first BY DESIGN, tip-GREEN pins §5.
-    "r01_fam_init_ceiling": ("""
-struct f1 { int n; unsigned long bm[]; };
-struct f1 v = { .bm = { [0 ... 2] = 0 } };
-int main(void) { return v.n; }
-""", "flexible array member initializer", False),
+    # r01 MOVED TO test_w15_r01_fam_init_retarget BELOW — M4 W16
+    # SUPERSEDED-IN-PLACE (MC 12404.2.221): the §5 FAM-INIT ceiling this
+    # leg pinned CLOSED at W16's placement door. RED-first @W16 tip
+    # witnessed BY NAME (logs/retarget-redfirst-tip.txt) before the
+    # retarget; the W15b-era prose above stands intact as history.
 }
 
 
@@ -303,6 +296,43 @@ def test_w15_refusal_faces(name, tmp_path):
         assert rg.returncode == 0, \
             "r01: the gcc side of the NAMED LOUD-DIV moved (measured " \
             "ACCEPT with a storage spill): %s" % rg.stderr[:300]
+
+
+def test_w15_r01_fam_init_retarget(tmp_path):
+    # [SUPERSEDED-IN-PLACE, M4 W16 / MC 12404.2.221] The r01 ceiling
+    # RETARGET: the SAME source (designated range run on a REAL flexible
+    # array member) now compiles rc0 — the W16 door at data._bytes_of
+    # sizes and fills it — and the emitted bytes are the gcc twin's,
+    # spill included. RED-first @W16 tip witnessed BY NAME before this
+    # retarget (logs/retarget-redfirst-tip.txt); the W15b-era ceiling
+    # prose in the module docstring stands as history.
+    src_txt = """
+struct f1 { int n; unsigned long bm[]; };
+struct f1 v = { .bm = { [0 ... 2] = 0 } };
+int main(void) { return v.n; }
+"""
+    rg, go = _build(src_txt, "r01rt", "gcc", tmp_path)
+    assert rg.returncode == 0, rg.stderr[:300]
+    rb, bo = _build(src_txt, "r01rt", "blcc", tmp_path)
+    assert rb.returncode == 0, \
+        "r01-retarget: the CLOSED §5-FAM door must answer rc0:\n" + \
+        (rb.stdout + rb.stderr)[:400]
+    gexit = subprocess.run([go], capture_output=True, timeout=60).returncode
+    bexit = subprocess.run([bo], capture_output=True, timeout=60).returncode
+    assert (bexit, ) == (gexit, ), "r01-retarget run parity: %s vs %s" % (
+        bexit, gexit)
+    rg2, go2 = _build(src_txt, "r01rto", "gcc", tmp_path, obj=True)
+    rb2, bo2 = _build(src_txt, "r01rto", "blcc", tmp_path, obj=True)
+    assert rg2.returncode == 0 and rb2.returncode == 0
+    seen = False
+    for s in (".data", ".bss"):
+        g, b = _objdump_hex(go2, s), _objdump_hex(bo2, s)
+        if g or b:
+            seen = True
+            assert g == b, "r01-retarget %s bytes diverge: %s vs %s" % (s,
+                                                                        g, b)
+    _ = seen    # all-zero run: both may sit NOBITS; the rc0+exit
+    #            parity asserts above carry the truth
 
 
 def test_w15_walk_pin_face(tmp_path):

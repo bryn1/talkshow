@@ -200,7 +200,15 @@ W15C_DEAD_TWIN = {          # M4 W15c (card 13137): the block_bio.c.i gain
                             # c-F4 560 -> 563 BY THESE THREE MEASURED items,
                             # K7 410 UNMOVED, twin face +3 BY NAME.
                             # Analyzer face: logs/pop-byname.txt.
-RC_HIST = {0: 669, 2: 32, 3: 5}   # W15e-era (card 13145): W15c-era 668 face +
+RC_HIST = {0: 670, 2: 31, 3: 5}   # W16-era (card 13176): W15e-era 669 face +
+# the ONE NAMED W16 gain (accepted-670-shas.json):
+# mm_init-mm — the corpus member of the §5-FAM INIT door (supplied
+# trailing flexible array brace-run sizes and fills at the placement
+# home); kernel_bpf_core + net_ipv4_arp ride the 903-roll PROBE face
+# (their streams are OUTSIDE this 706 universe — W15a §2 corpus law,
+# membership MEASURED — never a harvest receipt);
+# the rc=2 class shrinks 32->31 EXACTLY with the one gain (2:0 shift).
+# SUPERSEDED (M4 W15e, card 13145): RC_HIST {0: 669, 2: 32, 3: 5}   # W15e-era (card 13145): W15c-era 668 face +
 # the ONE NAMED W15e gain (accepted-669-shas.json):
 # drivers_input_mouse_psmouse-base — the corpus member of the CALL-ARM
 # QUALIFIED-RETURN materialization door (the tcp_input/filter/fs_proc_base/
@@ -231,7 +239,7 @@ _HAVE = os.path.isdir(LAB) and os.path.isdir(STREAMS) and len(_STREAMS) == 706
 
 RECEIPTS = json.load(open(os.path.join(FIX, "receipts-144.json")))
 S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-669-shas.json")))
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-670-shas.json")))
 # SUPERSEDED (M4 W15b, card 13128): the sealed face moves 662->666 with the
 # GLOBAL-DATA FOLD (designated-run placement + exact-fit char fill + static
 # sibling decay + NULL-chain offset + qualified typedef sizing; see the
@@ -447,7 +455,7 @@ def _nm_undef_strong(path):
 # kernel tier — the census, executed
 # ---------------------------------------------------------------------------
 
-def test_wbz2_harvest_accepts_frozen_669_and_objects_frozen():
+def test_wbz2_harvest_accepts_frozen_670_and_objects_frozen():
     """ZERO-ENGINE blast law at gate scale: fresh harvest -> accepts SET-EQUAL
     vs the sealed face pinned here, rc-hist EXACT, and EVERY accepted
     object sha byte-IDENTICAL to the manifest (one byte of engine drift
@@ -470,7 +478,7 @@ def test_wbz2_harvest_accepts_frozen_669_and_objects_frozen():
     assert hist == RC_HIST, "accepts census moved: %s" % hist
     acc = {f for f, r in rows.items() if r[1] == 0 and r[3]}
     assert acc == set(SHA_MANIFEST), \
-        "accepted set != sealed-669 manifest: lost=%s gained=%s" % (
+        "accepted set != sealed-670 manifest: lost=%s gained=%s" % (
             sorted(set(SHA_MANIFEST) - acc)[:5], sorted(acc - set(SHA_MANIFEST))[:5])
     drift = [(f, SHA_MANIFEST[f], rows[f][2]) for f in sorted(acc)
              if rows[f][2] != SHA_MANIFEST[f]]

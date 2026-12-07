@@ -318,22 +318,30 @@ def test_1f_typedef_spelled_array(tmp_path):
     assert br.returncode == 0, br.stderr
 
 
-# ---- row 1g — LOUD twin (star-form fn-ptr RETURN) ----------------------------
+# ---- row 1g — CLOSED M4 W16 (MC 12404.2.221): legs RETARGETED to the
+# ACCEPT truth. RED-first @W16 tip witnessed BY NAME before the retarget
+# (logs/retarget-redfirst-tip.txt); the DEFER-era prose above stands as
+# history. The §4 gcc-ERROR twins (fn returning fn / array) stay LOUD
+# (legs a02/a03 in test_core_m4w16.py; the matrix rows unchanged).
 
 def test_1g_star_form_return_stays_loud(tmp_path):
+    # [SUPERSEDED-IN-PLACE W16] name kept as the stable leg-id; the
+    # posture FLIPPED: the star-form declaration now compiles rc0 with
+    # an object (the gcc-VALID side of the retired LOUD-DIV).
     src = ("int (*selector(int))(void);\n"
            "int main(void){ return 0; }\n")
     s = tmp_path / "m1g.c"
     s.write_text(src)
     gr = gcc(s, tmp_path / "m1g.gcc.o", "-c")
-    assert gr.returncode == 0        # LOUD-DIV: oracle agrees the C is valid
+    assert gr.returncode == 0        # the C was ALWAYS valid (gcc rc0)
     br = blcc(["-c", str(s), "-o", str(tmp_path / "m1g.blcc.o")])
-    assert br.returncode == 2
-    assert "row 1g" in br.stderr, br.stderr
-    assert not (tmp_path / "m1g.blcc.o").exists()
+    assert br.returncode == 0, br.stderr
+    assert (tmp_path / "m1g.blcc.o").exists()
 
 
 def test_1g_star_form_definition_loud_and_signal_shape(tmp_path):
+    # [SUPERSEDED-IN-PLACE W16] the signal(2) declaration shape — the
+    # star-form is CLOSED; rc0 with object, both sides.
     src = ("int (*signal(int, void (*)(int)))(int);\n"
            "int main(void){ return 0; }\n")
     s = tmp_path / "m1gs.c"
@@ -341,8 +349,8 @@ def test_1g_star_form_definition_loud_and_signal_shape(tmp_path):
     gr = gcc(s, tmp_path / "m1gs.gcc.o", "-c")
     assert gr.returncode == 0
     br = blcc(["-c", str(s), "-o", str(tmp_path / "m1gs.blcc.o")])
-    assert br.returncode == 2
-    assert "row 1g" in br.stderr, br.stderr
+    assert br.returncode == 0, br.stderr
+    assert (tmp_path / "m1gs.blcc.o").exists()
 
 
 def test_1g_typedef_spelled_return_is_ACCEPTED(tmp_path):
@@ -530,7 +538,10 @@ SMATRIX = {
     # needle; the call itself lands, c2c run-pair in test_core_m4w3_ind).
     "S01_decl_local":         (0, None, 0),
     "S02_decl_param":         (0, None, 0),
-    "S03_decl_return":        (2, "row 1g", 1),
+    # S03 [SUPERSEDED-IN-PLACE W16 / MC 12404.2.221]: row 1g CLOSED —
+    # the star-form return rides the FuncType law; RED-first @W16 tip
+    # witnessed BY NAME before this retarget.
+    "S03_decl_return":        (0, None, 0),
     "S04_decl_member":        (0, None, 0),
     "S05_decl_typedef":       (0, None, 0),
     "S06_decl_typedef_chain": (2, "row 1h", 2),

@@ -350,14 +350,11 @@ static const char w15e_qn[][4] = { "ab", "cd", "ef" };
 _Static_assert(sizeof(w15e_qn) / sizeof(w15e_qn[0]) == 3, "n");
 int main(void) { return (int)w15e_qn[2][0] - (int)'e'; }
 """, "expression in static assertion is not constant", False),
-    # arp01: THE decision row's teeth — the row-1g VERBATIM sentence
-    # (ax25.h:401:28, net/ipv4/arp.o's first-RED), pinned by the DEFER
-    # disposition: RED at BOTH ends. gcc rc0 (the LOUD-DIV side).
-    "arp01_row1g_fnptr_return_defer": ("""
-int (*w15e_ax25_protocol_function(unsigned int))(void *skb, void *cb);
-int main(void) { return 0; }
-""", "'function pointer' as a RETURN type (row 1g) is not in the subset "
-     "(§5 LOUD twin)", False),
+    # arp01 MOVED TO test_w15e_arp01_row1g_retarget BELOW — M4 W16
+    # SUPERSEDED-IN-PLACE (MC 12404.2.221): the DEFER resolved
+    # IMPLEMENT (owner ruling "A" §5 wave); RED-first @W16 tip witnessed
+    # BY NAME (logs/retarget-redfirst-tip.txt). The R6 DEFER prose above
+    # stands intact as W15e-era history (its named target was THIS wave).
     # pin01: THE WALK PIN FACE (kernel/signal.c:1519:5, W15-E DEFER to
     # W20): the by-value sigval refusal VERBATIM, found 'addr' — RED at
     # BOTH ends (PIN-GUARD teeth, the W15d p01 law re-pinned).
@@ -415,6 +412,26 @@ def test_w15e_run_pairs(name, tmp_path):
     br = subprocess.run([bexe], capture_output=True, text=True)
     assert br.returncode == expect, "%s: blcc witness exit %s != %s (the " \
         "W12/W13 gcc-twin VALUE-parity law)" % (name, br.returncode, expect)
+
+
+def test_w15e_arp01_row1g_retarget(tmp_path):
+    # [SUPERSEDED-IN-PLACE, M4 W16 / MC 12404.2.221] The decision row's
+    # teeth RETARGET: the ax25.h:401 star-form (net/ipv4/arp.o's
+    # first-RED) is CLOSED — the declarator rides the FuncType line it
+    # always built — so the same source now compiles rc0 on both sides
+    # and the object exists. RED-first @W16 tip witnessed BY NAME before
+    # this retarget (logs/retarget-redfirst-tip.txt).
+    src_txt = """
+int (*w15e_ax25_protocol_function(unsigned int))(void *skb, void *cb);
+int main(void) { return 0; }
+"""
+    rg, _ = _build(src_txt, "arp01rt", "gcc", tmp_path, obj=True)
+    assert rg.returncode == 0, rg.stderr[:300]
+    rb, bo = _build(src_txt, "arp01rt", "blcc", tmp_path, obj=True)
+    assert rb.returncode == 0, \
+        "arp01-retarget: the CLOSED row-1g declarator must answer rc0:\n" \
+        + (rb.stdout + rb.stderr)[:400]
+    assert os.path.exists(bo), "arp01-retarget: no object emitted"
 
 
 @pytest.mark.parametrize("name", sorted(REFUSALS))
