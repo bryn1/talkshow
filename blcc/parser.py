@@ -2497,21 +2497,21 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 if isinstance(ty, ast.ArrayType):
                     self._sema(lp, "'function' returning an 'array' is a "
                                "gcc ERROR (§4)", "function")
-                if (idx == len(ops) - 1             # the ENTITY is the
-                        and isinstance(ty, ast.PtrType)   # FUNCTION here
-                        and isinstance(ty.inner, ast.FuncType)
-                        and ty is not base):
-                    # §1 row 1g — LOUD TWIN kept by v4 §7 W1 (census EXACT
-                    # class, kernel volume 0): the star-form `T (*f(…))(…)`
-                    # — the ENTITY is a function whose return fn-ptr is
-                    # BUILT IN THIS declarator. `int *(*(*q)(void))(int)`
-                    # (an inner fn-ptr RETURNS a fn-ptr; entity is a ptr)
-                    # is NOT this row — gcc rc 0, leg-pinned. A typedef'd
-                    # fn-ptr base (`ty is base`) — `work_func_t
-                    # wq_worker_last_func(…)` (5 corpus streams) — passes.
-                    self._sema(lp, "'function pointer' as a RETURN type "
-                               "(row 1g) is not in the subset (§5 LOUD "
-                               "twin)", "function pointer")
+                # §1 row 1g — M4 W16 CLOSED (MC 12404.2.221; W15e DEFERed
+                # this row to the named §5 decision wave — THIS one —
+                # under owner ruling "A": blcc IMPLEMENTS the §5 subset
+                # shapes, no TU delegation). The star-form `T (*f(…))(…)`,
+                # a function whose return fn-ptr is BUILT IN THIS
+                # declarator, now rides the FuncType line below EXACTLY
+                # like the shipped inner-fn-ptr form `int *(*(*q)(void))
+                # (int)` (rc0, leg-pinned) and the typedef'd-fn-ptr base
+                # (`ty is base`, `work_func_t wq_worker_last_func(…)`, 5
+                # corpus streams). MEASURED at own hands: ax25.h:401 —
+                # net/ipv4/arp.o, the ONLY 903-universe site (census
+                # re-run at the tip roll) — reaches rc0. The LOUD was
+                # subset POSTURE over a representable type; the gcc-ERROR
+                # twin arms above ('function' returning a 'function' / an
+                # 'array') are UNMOVED.
                 ty = ast.FuncType(lp.file, lp.line, lp.col, ty, params,
                                   variadic, nostd)
         return ty
@@ -4013,14 +4013,20 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 self._ft_run = False         # a real statement resets
                 return _st
             if t.text == "goto":
-                # M2 §1 row 4: real goto. `goto *p` stays a LOUD parse wall
-                # (§1 row 4c / M56 — the new grammar must not eat the '*').
+                # M2 §1 row 4: real goto. M4 W16 (§1 row 4c CLOSED, owner
+                # ruling "A"): `goto *expr` is the JUMP half of the
+                # labels-as-values family the §2.6 `&&label` address half
+                # already shipped — the indirect jump of the BPF
+                # interpreter dispatch (`goto *jumptable[insn->code]`).
+                # The target is a full expression (the shipped `return`
+                # arm's reading); emission is the ONE `_stmt` arm in
+                # codegen (`jmp *%rax`, the shipped call-*%reg posture).
                 self.s.next()
                 if self.s.at_punct("*"):
-                    st = self.s.next()
-                    self._parse_err(
-                        st, "a computed 'goto' (goto *ptr) is not in the "
-                        "subset (§5 — DEFER, 0 sites in the 692)")
+                    self.s.next()          # consume the '*'
+                    tgt = self.expr.parse_comma_expression()
+                    self.s.expect_punct(";")
+                    return ast.ComputedGoto(t.file, t.line, t.col, tgt)
                 lt = self.s.expect_id()
                 self.s.expect_punct(";")
                 return ast.Goto(t.file, t.line, t.col, lt.text)

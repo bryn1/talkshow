@@ -93,6 +93,22 @@ class DataEmitter:
             return n.value
         if isinstance(n, ast.CharLit):
             return n.value - 256 if n.value > 127 else n.value
+        if isinstance(n, ast.LabelAddr):
+            # M4 W16 (owner ruling "A"): `&&label` IS an address constant
+            # in a static initializer — the BPF interpreter jumptable
+            # family (`static const void *tbl[] = { [OP] = &&L, … }`).
+            # The symbol is the owning function's MINTED M2-C1 label name
+            # (codegen `_static_labels` anchor) — the SAME string the
+            # body emits, never a fresh one (M2-C4). Emission rides the
+            # shipped ("lab", …) .quad law: a cross-section address in
+            # .rodata/.data records a lawful R_X86_64_64 reloc at link.
+            # NO `_fold_labels` anchor (file scope) or a name the group
+            # never minted keeps the shipped §4 LOUD — gcc's own "label
+            # used in outer/nested scope" / "used but not defined" error
+            # twins, measured at the pair battery.
+            fl = getattr(self, "_fold_labels", None)
+            if fl is not None and n.name in fl:
+                return ("lab", fl[n.name])
         if isinstance(n, ast.Ident) and n.name in self.enums:
             return self.enums[n.name]
         if isinstance(n, ast.Ident):
@@ -1003,6 +1019,11 @@ class DataEmitter:
                           "member constants (§4)", "initializer")
             out = []
             bsup = []
+            famrun = None          # M4 W16 §5-FAM INIT: the emitted run
+            # of a SUPPLIED trailing flexible array member, appended AFTER
+            # the bf merge (which rebuilds only `total` bytes — the run
+            # lives PAST the struct extent, exactly like gcc's ENLARGED
+            # symbol; init-mm.c CPU_BITS_NONE, gcc rc0 gnu89).
             for i, (sname, sty, mo, ssz, bfx) in enumerate(slots):
                 gap = mo - self._bytelen(out)
                 if gap > 0:
@@ -1011,9 +1032,41 @@ class DataEmitter:
                         not isinstance(items[i], ast.ZeroFill):
                     if bfx is not None:
                         if bfx == ("fam",):
-                            self._err(init, "a flexible array member "
-                                      "initializer is not in the subset "
-                                      "(§5 — §1 row 13)", "initializer")
+                            # M4 W16 (MC 12404.2.221, owner §5 wave): the
+                            # ONE placement door — the LAST slot of a
+                            # file/§1c object, supplied with a BRACE list.
+                            # The run SIZES from its items (the shipped
+                            # W12 "unsized array sizes from the init" law
+                            # at the W15b designator-placement home: a
+                            # raw `[lo ... hi]` range run is placed by
+                            # `_gate_desigs`, exactly the shipped array
+                            # arm's posture). EVERYTHING else keeps the
+                            # shipped §5 row-13 LOUD VERBATIM: a non-
+                            # trailing fam (grammar law refuses anyway),
+                            # a scalar/string supply, and every LOCAL /
+                            # compound-literal level (the parser lit-
+                            # door and codegen `_init_local` are the
+                            # shipped raise homes, UNTOUCHED). sizeof
+                            # (struct) is UNMOVED — the run EXTENDS the
+                            # emitted object, never the layout table.
+                            if ctx not in ("global", "static") or \
+                                    i != len(slots) - 1:
+                                self._err(init, "a flexible array member "
+                                          "initializer is not in the "
+                                          "subset (§5 — §1 row 13)",
+                                          "initializer")
+                            famv = self._gate_desigs(sty, items[i], at)
+                            if not isinstance(famv, ast.InitList):
+                                self._err(init, "a flexible array member "
+                                          "initializer is not in the "
+                                          "subset (§5 — §1 row 13)",
+                                          "initializer")
+                            fam_ty = ast.ArrayType(
+                                sty.file, sty.line, sty.col, sty.inner,
+                                ast.IntLit(init.file, init.line, init.col,
+                                           len(famv.items)), True)
+                            famrun = self._bytes_of(fam_ty, famv, at, ctx)
+                            continue
                         # M4 W-W COMMIT-1 (MC 12753) data STRUCT twin:
                         # the constant lands TRUNCATED (mod 2^w) at its
                         # bit position inside its unit; the field's
@@ -1057,6 +1110,11 @@ class DataEmitter:
                 out.append(("z", total - self._bytelen(out)))
             if bsup:
                 out = self._bf_merge(total, out, bsup, init)
+            if famrun is not None:
+                # M4 W16: appended AFTER the merge — `_bf_merge` rebuilds
+                # exactly `total` bytes and would otherwise DROP the run
+                # (measured at the pair battery, fam02 byte-parity leg).
+                out.extend(famrun)
             return out
         self._err(at or self.tu, "cannot initialize this type", self._what(ty))
 

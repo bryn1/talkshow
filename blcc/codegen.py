@@ -101,6 +101,9 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         # data._const's static-ctx door binds ONLY through it.
         self._static_sibs: Dict[int, Dict[str, str]] = {}
         self._static_group_of: Dict[str, int] = {}
+        # M4 W16: §1c static group -> (minted flat label map, _FnState
+        # kept alive) — the `&&label`-in-static-initializer bind home.
+        self._static_labels: Dict[int, tuple] = {}
         self.fn = _FnState("<none>")
         # M3 §3.10 file-scope binds (asm.h:189 current_stack_pointer): name
         # → (reg, type). NEVER .bss/.data storage (v2 posture) — the name
@@ -727,11 +730,20 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             self._fold_static = vd
             self._fold_siblings = self._static_sibs.get(
                 self._static_group_of.get(vd.name))
+            # M4 W16: the SAME group anchor answers `&&label` folds — the
+            # object's initializer binds label names ONLY through its
+            # owning function's minted map (None outside a group = the
+            # shipped §4 LOUD, which is also gcc's "label used in outer
+            # scope" error twin for a file-scope &&label).
+            _sl = self._static_labels.get(
+                self._static_group_of.get(vd.name))
+            self._fold_labels = _sl[0] if _sl else None
             try:
                 section, lines = self._emit_global(vd, "static")
             finally:
                 self._fold_static = None
                 self._fold_siblings = None
+                self._fold_labels = None
             if isinstance(section, tuple) and section[0] == "sec":
                 cust.append((section[1], section[2], lines))
                 continue
@@ -771,6 +783,15 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         # M2-C4: M3's `asm goto (… : : : : L)` label operands MUST resolve
         # through THIS map (self.fn_labels), by C identifier text.
         self.fn_labels = self._collect_labels(fd)
+        # M4 W16: keep the MINTED flat label map (M2-C1 names) reachable
+        # per §1c static group so a function-scope `static` initializer
+        # folding a `&&label` (the BPF jumptable family) binds the SAME
+        # symbol the body emits — never a fresh name (M2-C4 law). The
+        # value tuple HOLDS the _FnState: the group key is id(self.fn),
+        # so keeping the instance alive makes every grp id permanent
+        # (the W-AD ib19/ib30 "never reuse a group" posture completed,
+        # not a new mechanism).
+        self._static_labels[id(self.fn)] = (self.fn_labels, self.fn)
         self._se_depth = 0        # statement-expression nesting (§2.4d)
         if fd.variadic and len(fd.params) > 6:
             # M4 W-L (MC 12665): >6 params SHIP through the stack block —
@@ -1142,6 +1163,16 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             self._stmt(n.stmt)
         elif isinstance(n, ast.Goto):
             self._e("jmp {}".format(self._label_ref(n, n.name)))
+        elif isinstance(n, ast.ComputedGoto):
+            # M4 W16 (row 4c CLOSED): the value lands in %rax through the
+            # ONE shipped expression emitter (the table load is the
+            # shipped .quad-addressed pointer read); the indirect jump is
+            # the SAME `*%reg` posture the shipped fn-ptr call already
+            # uses (`call *%r10`). NO label-name resolution — the target
+            # is a VALUE; an undefined/void target is the expression
+            # layer's own LOUD.
+            self._emit_expr(n.target)
+            self._e("jmp *%rax")
         elif isinstance(n, ast.LabelDecl):
             pass                     # §1 row 4d: names only, no emission
         elif isinstance(n, ast.VarDecl):
@@ -1904,10 +1935,12 @@ def compile_tu(tu: ast.TranslationUnit) -> str:
 # argument; the 706-stream sweep measures it, LEDGER WHG-B rows).
 
 
-_FOLD_UNSAFE = (ast.AsmStmt, ast.Goto, ast.Label, ast.LabelDecl,
+_FOLD_UNSAFE = (ast.AsmStmt, ast.Goto, ast.ComputedGoto, ast.Label,
+                ast.LabelDecl,
                 ast.LabelAddr, ast.Switch, ast.Case, ast.CaseRange,
                 ast.Default, ast.StructDecl, ast.EnumDecl, ast.TypedefDecl)
-#   AsmStmt/Goto/Label/LabelDecl/LabelAddr — the §2A M2-C1 pre-pass minted
+#   AsmStmt/Goto/ComputedGoto/Label/LabelDecl/LabelAddr — the §2A
+#     M2-C1 pre-pass minted
 #     the name universe BEFORE any statement is emitted, and the W-R/W-W
 #     splice law owns asm-goto label clones per site: a live `goto`/`&&label`
 #     may target a definition that sits inside the arm, and a dead arm that

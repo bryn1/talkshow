@@ -272,6 +272,14 @@ class InlinerMixin:
                 return "__label__"
             if isinstance(s, ast.Goto):
                 return "C goto in the body stays the CALL law"  # w03
+            if isinstance(s, ast.ComputedGoto):
+                # M4 W16: the indirect jump's TARGET VALUE (a static
+                # jumptable built from &&label) names the ORIGINAL
+                # function's labels; a clone's renamed labels would never
+                # be reached (the inlclone rename law has no data-fold
+                # arm — the table folds ONCE). Stricter than the shipped
+                # plain-Goto refuse: the fold-guard direction law.
+                return "computed goto in the body stays the CALL law"
             if isinstance(s, ast.AsmStmt) and (s.goto_ or s.labels):
                 # W-R: asm-goto enters under the label law below;
                 # outputs+goto is the measured gcc w05 value-DIVERGE.
@@ -509,7 +517,8 @@ def _is_stmt(s):
     return isinstance(s, (ast.Compound, ast.ExprStmt, ast.If, ast.While,
                           ast.DoWhile, ast.For, ast.Switch, ast.Case,
                           ast.CaseRange, ast.Default, ast.Break,
-                          ast.Continue, ast.Return, ast.Goto, ast.Label,
+                          ast.Continue, ast.Return, ast.Goto,
+                          ast.ComputedGoto, ast.Label,
                           ast.LabelDecl, ast.AsmStmt, ast.VarDecl,
                           ast.StmtExpr))
 

@@ -318,6 +318,14 @@ class Goto(Node):
 
 
 @dataclass(frozen=True)
+class ComputedGoto(Node):
+    target: Node                     # M4 W16 (§1 row 4c CLOSED, owner
+    # ruling "A" per m4-w16-owner-brief.md): `goto *expr` — the indirect
+    # jump of the labels-as-values family. The ADDRESS half (`&&label`)
+    # already shipped (§2.6 LabelAddr); this is the JUMP half.
+
+
+@dataclass(frozen=True)
 class Label(Node):
     name: str
     stmt: Node
