@@ -1011,6 +1011,35 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
         rc0) because this leg runs only in lvalue position."""
         return self._q_volatile(self._qual_type_of(node))
 
+    def _fn_decay_light(self, node, ty):
+        """M4 W17b {§8-DOOR} (MC 12404.2.223 / card 13191): the arith
+        VALUE view of one Binary operand — what the engine's §4 law does
+        before the ptr test is DECAY FIRST (`_binary_ty` decays through
+        `_decay`, whose FuncType arm mints Ptr(FuncType), C 6.7.6.3p7;
+        a function name as a VALUE decays to a pointer to its function
+        type, M4 W2 VALUES — the ONE sigs arm). The mirror answers None
+        for a function designator (the parse symbol carries the plain
+        RETURN type), so `f + i` fell through UNDECAYED at base and the
+        §8 callability gate reddened kernel/bpf/core.c:1562. This helper
+        is the ONE mirror home for the view: an operand the mirror
+        already typed rides through UNCHANGED; a None operand that is an
+        Ident naming a KNOWN function takes the REAL FuncType the scope
+        symbol now carries (the ("fn", ret, fty) widening at the ONE
+        define home — the shape every older consumer reads by index 0/1,
+        UNMOVED); a raw FuncType decays to Ptr(FuncType), the shape the
+        engine's `_decay` mints. Everything else stays None — the §2.12
+        safe direction, NEVER a guessed type. Scale MATH stays in the
+        engine's `_arith_scale` (W15e E3, gcc-measured scale 1) and the
+        call-gate CONSUMPTION in `_callable_view`, both UNMOVED."""
+        if ty is None and isinstance(node, ast.Ident):
+            sym = self.lookup(node.name)
+            if sym is not None and sym[0] == "fn" and len(sym) > 2 \
+                    and isinstance(sym[2], ast.FuncType):
+                ty = sym[2]
+        if isinstance(ty, ast.FuncType):
+            return ast.PtrType(ty.file, ty.line, ty.col, ty)
+        return ty
+
     def expr_type(self, node: ast.Node) -> Optional[ast.Node]:
         """Light type-of-expression: only what §5 struct checks need."""
         if isinstance(node, ast.IntLit):
@@ -1178,6 +1207,27 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 if node.op == "+" and isinstance(right, ast.PtrType) \
                         and not isinstance(left, ast.PtrType):
                     return self._unqual(right)
+                # M4 W17b {§8-DOOR} (MC 12404.2.223 / card 13191, priced
+                # off kernel/bpf/core.c:1562 + :1567): a FUNCTION base
+                # enters the SAME ptr test through the shipped decay view.
+                # Purely ADDITIVE — the two arms above answer every shape
+                # they answered at base, UNMOVED; the pair below answers
+                # ONLY FuncType +/- int (`(__bpf_call_base + insn->imm)`),
+                # which fell through to None at base and reddened the §8
+                # callability gate. int + FuncType mirrors the gnu-side
+                # `int + ptr` symmetry; a BOTH-FuncType difference stays
+                # excluded (the ptr-ptr difference is the LONG law, never
+                # a pointer — negative leg, and `sizeof(function)` keeps
+                # its LOUD: that engine law lives in its own home and
+                # this arm types BINARY nodes only).
+                fleft = self._fn_decay_light(node.left, left)
+                fright = self._fn_decay_light(node.right, right)
+                if isinstance(fleft, ast.PtrType) and not isinstance(
+                        fright, ast.PtrType):
+                    return self._unqual(fleft)
+                if node.op == "+" and isinstance(fright, ast.PtrType) \
+                        and not isinstance(fleft, ast.PtrType):
+                    return self._unqual(fright)
             # M4 W-X COMMIT-0 (MC 12756, gate F6): the INTEGER arm of the
             # SAME light mirror — the engine's _binary_ty answer computed
             # from its OWN tables (_RANK/UNSIGNED_NAMES imported, never
@@ -3002,7 +3052,16 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 # collision, the non-builtin twin stays LOUD) runs BEFORE
                 # the name lands in the scope table.
                 self._fn_redecl_law(name, fty, is_static, pos)
-                self.define(name, ("fn", ret), pos)
+                # M4 W17b {§8-DOOR} (MC 12404.2.223 / card 13191): the
+                # symbol WIDENS to carry the REAL declarator FuncType at
+                # index 2 — every consumer reads the tuple BY INDEX 0/1
+                # (callable_known, the mirror Call arm, the §2.8 fold
+                # paths — all UNMOVED), and the W-H call-gate deferral
+                # (test_core_m4wh1) stays LOUD: the __auto_type
+                # materializer types through `expr_type`'s IDENT arm,
+                # which answers function designators None UNCHANGED. The
+                # extra slot exists for ONE reader: `_fn_decay_light`.
+                self.define(name, ("fn", ret, fty), pos)
                 body = (self.parse_function_body(params, name)
                         if self.s.at_punct("{") else None)
                 if alias is not None and body is not None:
