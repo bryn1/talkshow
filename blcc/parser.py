@@ -1702,6 +1702,24 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                     # DROPS it (vd/fd consumers are name-filtered); the
                     # underscore-strip above lands `__used__` here too.
                     sink.append(("used", None))
+                if nm == "weak" and sink is not None:
+                    # M4 W-LINK-1 (MC 13198): CAPTURE the `weak` BINDING
+                    # marker. gcc's measured emission for a weak defini-
+                    # tion is `.weak name` with NO `.globl` (the weak
+                    # mark carries the global binding; own-hands probe):
+                    # at link the pair MERGES — weak folds into the
+                    # strong twin (WHG-B fold law, the kernel's override
+                    # model). A STRONG emission turns that legal pair
+                    # into a fatal duplicate: the W17 census table's
+                    # 87/121 WEAK-LOSS class (cond_syscall stubs, the
+                    # cpu_show_*, pcibios_*, arch_* default-overridable
+                    # families — ALL definition-side spellings, the
+                    # 5.10 tree measured; underscore-strip lands the
+                    # `__weak__` spelling here too). The sink owner is
+                    # the codegen binding homes (fn/object/alias); the
+                    # fallthrough idiom: every other owner filters by
+                    # name and DROPS it.
+                    sink.append(("weak", None))
                 if self.s.accept_punct("("):
                     depth = 1
                     while depth:
@@ -2993,7 +3011,8 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                     reg[self._unqual(ty).tag] = tuple(
                         list(reg.get(self._unqual(ty).tag, ())) + [(_nm, _a)])
             oattr = tuple(x for x in sink
-                          if x[0] in ("aligned", "section", "used"))
+                          if x[0] in
+                          ("aligned", "section", "used", "weak"))
             _secs = {v for _k, v in oattr if _k == "section"}
             if len(_secs) > 1:
                 # M4 W-I (MC 12650): probe r19 — TWO DIFFERENT sections

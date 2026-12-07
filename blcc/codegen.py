@@ -674,7 +674,16 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
                 self._err(node, "'{}' cannot be both a definition and "
                           "an 'alias'".format(name), name)
             if not is_static:
-                out.append("    .globl {}".format(name))
+                # M4 W-LINK-1 (MC 13198): a `weak` alias binds WEAK —
+                # the measured gcc form is `.weak alias` + `.set`
+                # (blake2s-generic's `__weak __alias(...)` shape); the
+                # §6 law stands: letters follow EACH symbol's own
+                # declaration, the alias rides `.set`, never a body.
+                if any(_k == "weak" for _k, _a in
+                       getattr(node, "attrs", ())):
+                    out.append("    .weak {}".format(name))
+                else:
+                    out.append("    .globl {}".format(name))
             out.append("    .set {},{}".format(name, tgt))
         # M4 W-N COMMIT-3 (MC 12687): file-scope asm blocks — VERBATIM
         # text inside #APP/#NO_APP, declaration order, after the
@@ -711,7 +720,15 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             section, lines = self._emit_global(vd)
             if not vd.is_static:
                 # §2.8 nm parity: an external object binds GLOBAL (D/B).
-                lines = ["    .globl {}".format(name)] + lines
+                # M4 W-LINK-1 (MC 13198): a `weak` object definition
+                # binds WEAK (V for initialized data, measured gcc twin)
+                # — `.weak name`, no `.globl`; same fold law as the
+                # function home.
+                if any(_k == "weak" for _k, _a in
+                       getattr(vd, "attrs", ())):
+                    lines = ["    .weak {}".format(name)] + lines
+                else:
+                    lines = ["    .globl {}".format(name)] + lines
             if isinstance(section, tuple) and section[0] == "sec":
                 cust.append((section[1], section[2], lines))
                 continue
@@ -988,7 +1005,20 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         if not fd.is_static:
             # §2.8 nm: external definitions bind GLOBAL text (T); static
             # (and static-inline) stay local (t).
-            head.insert(0, "    .globl {}".format(fd.name))
+            # M4 W-LINK-1 (MC 13198): a `weak` definition binds WEAK text
+            # (W) — the measured gcc form is `.weak name` with NO
+            # `.globl` (the weak mark carries the global binding). The
+            # strong twin then MERGES at link (WHG-B fold law — the
+            # kernel override model the final vmlinux link rides); a T
+            # emission made the pair a fatal duplicate (the W17 census
+            # WEAK-LOSS class). A static with `weak` has ZERO in-universe
+            # sites (5.10 measured; gcc's own twin is rc1 "weak
+            # declaration must be public") — the mark stays inert there,
+            # never a new refusal.
+            if any(_k == "weak" for _k, _a in getattr(fd, "attrs", ())):
+                head.insert(0, "    .weak {}".format(fd.name))
+            else:
+                head.insert(0, "    .globl {}".format(fd.name))
         if frame:
             head.append("    subq ${}, %rsp".format(frame))
         if fn.var_save is not None:
