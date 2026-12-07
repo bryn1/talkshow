@@ -63,6 +63,20 @@ def main():
     b, t, seal = mk_rows(move="s008")
     leg("PLANT byte-move", check(b, t, seal, named), 6)
     b, t, seal = mk_rows(move="s008")
+    seal["s008"] = "MOVED"          # the wave reseals the face at tip
+    leg("CLAIMED byte-move (W-LINK-1 channel)",
+        check(b, t, seal, named, ["s008"]), 0)
+    b, t, seal = mk_rows(move="s008")
+    seal["s008"] = "MOVED"
+    leg("PLANT byte-move UNCLAIMED-vs-other-name",
+        check(b, t, seal, named, ["s009"]), 6)
+    b, t, seal = mk_rows(move="s008")
+    leg("PLANT move WITHOUT resealing the manifest",
+        check(b, t, seal, named, ["s008"]), 6)
+    b, t, seal = mk_rows()
+    leg("PLANT move over-claim (NAMED, not observed)",
+        check(b, t, seal, named, ["s008"]), 3)
+    b, t, seal = mk_rows(move="s008")
     del seal["s009"]              # base carries a stream the face lacks
     leg("PLANT base != sealed face", check(b, t, seal, named), 7)
     b, t, seal = mk_rows()

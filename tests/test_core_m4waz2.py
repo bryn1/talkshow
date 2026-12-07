@@ -239,7 +239,21 @@ _HAVE = os.path.isdir(LAB) and os.path.isdir(STREAMS) and len(_STREAMS) == 706
 
 RECEIPTS = json.load(open(os.path.join(FIX, "receipts-144.json")))
 S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-670-shas.json")))
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-670-shas-wlink1.json")))
+# SUPERSEDED (M4 W-LINK-1, card 13198): accepted-670-shas.json — the
+# W16-era sealed face — stays byte-identical beside this row; the face
+# moves SHA-DENSITY ONLY at W-LINK-1: NAMES 670 SET-EQUAL (lost=0 gained=0,
+# harvest-tip 21:17Z), RC_HIST UNMOVED {0:670, 2:31, 3:5}, population 563
+# GREEN the same run; 43/670 objects MOVED bytes because they CARRY weak
+# DEFINITIONS (the wave's whole point — the binding now lands in the
+# symbol table): every moved object is PROVEN symbol-table-only by the
+# gate-(ii) receipts (MOVED-OBJECT sections = symtab/strtab only, .text
+# bytes MOVED=0 both universes) and every flip mirrors the gcc twin letter
+# (symtabdiff violation-objects=0). RED-FIRST of this retarget: the same
+# leg failed BY NAME at the tip harvest (logs/harvest-tip.txt: EXACTLY
+# this one leg failed, population GREEN) BEFORE the face moved here —
+# the W15e/W15c/W15b retarget shape (leg name + SUPERSEDED header +
+# rows). MOVED-BY-NAMES list: accepted-670-shas-wlink1-moved.txt.
 # SUPERSEDED (M4 W15b, card 13128): the sealed face moves 662->666 with the
 # GLOBAL-DATA FOLD (designated-run placement + exact-fit char fill + static
 # sibling decay + NULL-chain offset + qualified typedef sizing; see the
@@ -468,7 +482,9 @@ def test_wbz2_harvest_accepts_frozen_670_and_objects_frozen():
     door; kyber-W8/was2 retarget shape: leg name + SUPERSEDED header +
     params). The prior W15c text carried the same law at the 666->668
     move (card 13137), and W15b at 662->666 (card 13128), UNMOVED in
-    spirit above."""
+    spirit above. W-LINK-1 (card 13198) moved the FACE at constant names:
+    43/670 accepted objects resealed with symbol-table-only binding
+    receipts (the SHA_MANIFEST SUPERSEDED row above carries the law)."""
     pytest.skip("kernel-tier leg (needs lab+corpus)") if not _HAVE else None
     rows = _blcc_rows()
     assert len(rows) == 706

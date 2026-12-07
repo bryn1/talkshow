@@ -35,16 +35,22 @@ NAMED, NOT SILENT:
   * asm `.weak`/`.set` (file-scope TopAsm, the compat_sys_* family):
     ALREADY faithful at base — h04 pins it, this wave does not touch the
     #APP verbatim path.
+  * weak PROPAGATION via a prototype (the ONE parity residual,
+    arch_perf_update_userpage 86/87 + 122/123): gcc carries `__weak` from
+    the extern PROTOTYPE onto a plain later definition; blcc captures at
+    the definition site (T there). Link FATE and VALUE stay at parity
+    (the fold merges; t07 measures both ends); the attribute-inheritance
+    door is a FUTURE wave, stated never hidden.
 
 RED-FIRST at base 58a8f45 (measured face logs/batt-wlink1-REDBASE.txt:
-10F/5P): the binding legs t01/t02/t03/t04/t05/t06 FAIL at base (T/D/B where
-gcc answers W/V and the two-object link is a FATAL duplicate); h03 (the no-
-coemission emission form) and h06 (the coexisting marked rails) ride the
-TIP law and fail at base too; oh1/oh2 FAIL at base (the tip texts do not
-exist yet). The both-end hold legs h01/h02/h04/h05 + pin01 are GREEN at
-base AND tip — the honest witnesses that strong stays strong, local stays
-local, the #APP `.weak`/`.set` rail and the §2.8 declaration law are
-UNMOVED. At tip ALL 15 legs GREEN.
+11F/5P): the binding legs t01/t02/t03/t04/t05/t06/t07 FAIL at base (T/D/B
+where gcc answers W/V and the two-object link is a FATAL duplicate); h03
+(the no-coemission emission form) and h06 (the coexisting marked rails)
+ride the TIP law and fail at base too; oh1/oh2 FAIL at base (the tip texts
+do not exist yet). The both-end hold legs h01/h02/h04/h05 + pin01 are
+GREEN at base AND tip — the honest witnesses that strong stays strong,
+local stays local, the #APP `.weak`/`.set` rail and the §2.8 declaration
+law are UNMOVED. At tip ALL 16 legs GREEN.
 """
 import os
 import re
@@ -256,6 +262,56 @@ def test_wlink1_t06_weak_data_fold_run_pair(tmp_path):
     assert r.returncode == 0, \
         "weak .bss def + strong def MUST fold (base face):\n" + r.stderr
     assert run.returncode == 0, "the strong initializer answers"
+
+
+def test_wlink1_t07_weak_propagation_residual_named(tmp_path):
+    # THE ONE NAMED PARITY RESIDUAL (arch_perf_update_userpage, 86/87 +
+    # 122/123): gcc's weak attribute PROPAGATES from the `extern void
+    # __weak` PROTOTYPE (perf_event.h:1609) onto a PLAIN definition in a
+    # later TU (nm W); blcc CAPTURES AT THE DEFINITION SITE and answers
+    # T there — a declared NAMED divergence (the attribute-inheritance
+    # across-redeclarations door is a FUTURE wave: it must carry the
+    # aligned/section/used propagation laws too, never a weak special
+    # case). UNIVERSE LAW UNMOVED: the fold still MERGES — blcc's weak
+    # literal def (W) + the strong plain def (T) at a real link resolve
+    # to the strong body (rc0, VALUE 100), the gcc twin (W+W at kernel
+    # link order, arch body first) resolves to the SAME body — link fate
+    # and VALUE are at parity even while the arch-side LETTER is not.
+    kern = ("__attribute__((weak)) int apuu(void) { return 1; }\n")
+    arch = ("extern int __attribute__((weak)) apuu(void);\n"
+            "int apuu(void) { return 100; }\n")
+    main = ("extern int __attribute__((weak)) apuu(void);\n"
+            "int main(void){ return apuu() == 100 ? 0 : 1; }\n")
+    letters = {}
+    objs = []
+    for tag, src in (("kern", kern), ("arch", arch)):
+        r, o = _cc(src, "t07" + tag, tmp_path)
+        assert r.returncode == 0, r.stderr
+        letters[tag] = _nm(o)["apuu"]
+        objs.append(o)
+    assert letters["kern"] == "W", "literal weak def binds WEAK (t01 law)"
+    assert letters["arch"] == "T", \
+        "NAMED residual law: prototype-carried weak does NOT propagate " \
+        "to the plain definition in blcc (gcc answers W there — the " \
+        "propagation door is a future wave, stated never hidden)"
+    r, m = _cc(main, "t07main", tmp_path)
+    assert r.returncode == 0, r.stderr
+    lk, run = _link_run(objs[::-1] + [m], "t07", tmp_path)
+    assert lk.returncode == 0, \
+        "fold fate: W+T MUST merge at link (base: multiple def):\n" + \
+        lk.stderr
+    assert run.returncode == 0, "the strong body answers"
+    gobjs = []
+    for tag, src in (("arch", arch), ("kern", kern), ("main", main)):
+        g, go = _cc(src, "t07" + tag, tmp_path, kind="gcc")
+        assert g.returncode == 0, g.stderr
+        if tag == "arch":
+            assert _nm(go)["apuu"] == "W", \
+                "gcc truth: weak PROPAGATES via the prototype"
+        gobjs.append(go)
+    glk, grun = _link_run(gobjs, "t07g", tmp_path)
+    assert glk.returncode == 0 and grun.returncode == run.returncode, \
+        "VALUE PARITY at kernel link order (arch body first both ends)"
 
 
 # ---------------------------------------------------------------------------

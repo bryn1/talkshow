@@ -17,9 +17,16 @@ sealed face: json {stream: obj_sha256} — the accepted set + object shas
 (repo fixture shape, tests/fixtures/m4waz2/accepted-*.json).
 
 usage: accept_guard.py <base-rows> <tip-rows> <sealed-json> <named-gains.txt>
+                      [named-moves.txt]
        accept_guard.py selftest
-exit 0 PASS | 3 named-missing/shortfall | 4 ACCEPT-LOSS | 5 ACCEPT-COUNT-
-INFLATION (unclaimed gain) | 6 byte-move | 7 base != sealed face.
+exit 0 PASS | 3 named-missing/shortfall (gains AND claimed-moves) |
+4 ACCEPT-LOSS | 5 ACCEPT-COUNT-INFLATION (unclaimed gain) | 6 byte-move
+UNCLAIMED | 7 base != sealed face.
+W-LINK-1 (card 13198) adds the NAMED byte-move channel: a binding wave's
+DELIVERABLE IS the accepted objects' symbol-table bytes; moves then ride
+named-moves.txt exactly as gains ride named-gains.txt — UNCLAIMED move =
+SCREAM 6, over-claim (NAMED, not observed) = shortfall 3, all-claimed =
+rows PASS. With no 5th argument the W9..W17b law is BYTE-EXACT.
 """
 import json
 import sys
@@ -33,7 +40,7 @@ def rows(path):
     return out
 
 
-def check(base, tip, sealed, named):
+def check(base, tip, sealed, named, named_moves=()):
     rc = 0
     acc_b = {k for k, r in base.items() if r[1] == 0}
     acc_t = {k for k, r in tip.items() if r[1] == 0}
@@ -42,10 +49,16 @@ def check(base, tip, sealed, named):
               (sorted(acc_b - set(sealed))[:4],
                sorted(set(sealed) - acc_b)[:4]))
         return 7
+    moved = [k for k in sorted(acc_b & acc_t)
+             if base[k][4] and tip[k][4] and base[k][4] != tip[k][4]]
+    moved_set = set(moved)
     # base face byte-frozen against the sealed manifest (membership is not
-    # enough — a moved sha at base means the sweep lied):
+    # enough — a moved sha at base means the sweep lied). W-LINK-1 channel:
+    # the manifest is the TIP face; a base sha may differ from it ONLY at
+    # a stream whose base->tip move is CLAIMED (and then TIP must match).
     drift = [k for k in sorted(acc_b)
-             if base[k][4] and sealed[k] and base[k][4] != sealed[k]]
+             if base[k][4] and sealed[k] and base[k][4] != sealed[k]
+             and k not in moved_set]
     if drift:
         print("STOP sealed-sha drift: base objects != sealed manifest: %s"
               % drift[:8])
@@ -63,12 +76,24 @@ def check(base, tip, sealed, named):
     if missing:
         print("STOP shortfall: NAMED not gained: %s" % missing)
         rc = rc or 3
-    moved = [k for k in sorted(acc_b & acc_t)
-             if base[k][4] and tip[k][4] and base[k][4] != tip[k][4]]
-    if moved:
-        print("STOP byte-move: %d accepted objects moved: %s" %
-              (len(moved), moved[:8]))
+    tdrift = [k for k in sorted(acc_t & set(sealed))
+              if tip[k][4] and sealed[k] and tip[k][4] != sealed[k]]
+    if tdrift:
+        print("STOP tip objects != sealed manifest: %s" % tdrift[:8])
         rc = rc or 6
+    unclaimed_mv = sorted(set(moved) - set(named_moves))
+    missing_mv = sorted(set(named_moves) - set(moved))
+    if moved and unclaimed_mv:
+        print("STOP byte-move: %d accepted objects moved UNCLAIMED: %s" %
+              (len(unclaimed_mv), unclaimed_mv[:8]))
+        rc = rc or 6
+    if missing_mv:
+        print("STOP shortfall: NAMED moves not observed: %s" % missing_mv[:8])
+        rc = rc or 3
+    if moved and not unclaimed_mv:
+        print("MOVED-BY-NAME: %d accepted objects moved bytes, ALL CLAIMED "
+              "(the wave's per-object SECTION receipts own the byte law)"
+              % len(moved))
     print("GUARD: base=%d tip=%d gained=%d lost=%d moved=%d" %
           (len(acc_b), len(acc_t), len(gained), len(lost), len(moved)))
     for k in gained:
@@ -85,9 +110,12 @@ if __name__ == "__main__":
         sys.path.insert(0, __file__.rsplit("/", 1)[0])
         import accept_guard_selftest
         sys.exit(accept_guard_selftest.main())
-    if len(sys.argv) != 5:
+    if len(sys.argv) not in (5, 6):
         print(__doc__)
         sys.exit(2)
     sealed = json.load(open(sys.argv[3]))
     named = [ln.strip() for ln in open(sys.argv[4]) if ln.strip()]
-    sys.exit(check(rows(sys.argv[1]), rows(sys.argv[2]), sealed, named))
+    moves = ([ln.strip() for ln in open(sys.argv[5]) if ln.strip()]
+             if len(sys.argv) == 6 else ())
+    sys.exit(check(rows(sys.argv[1]), rows(sys.argv[2]), sealed, named,
+                   moves))

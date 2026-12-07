@@ -302,12 +302,16 @@ def test_misc_error_attr_false_side_pinned(tmp_path):
 
 def test_census_weak_object_nm_letter_pinned(tmp_path):
     # WEAK objects (585 sites / 224 files, `__weak`): SUPPORTED for
-    # parse+drop+placement, but the §6 nm LETTER diverges and is PINNED
-    # here — BOTH letters measured this leg: gcc's weak *uninitialized*
-    # object is a weak COMMON (`nm` answers V); blcc emits a plain global
-    # .bss object (letter B). The §6 U-set still matches (the symbol
-    # EXISTS, global); the letter row is a NAMED pre-existing concern
-    # handed to W-close §6 with this measurement.
+    # parse+placement, and since W-LINK-1 (card 13198) for BINDING: the
+    # weak definition now emits `.weak wobj` and binds WEAK. BOTH letters
+    # measured this leg: gcc's weak *uninitialized* object is a weak
+    # COMMON (`nm` answers V); blcc emits a weak .bss object (letter W —
+    # its shipped no-.type NOTYPE rail; the strong letters D/B/R match
+    # through the section). RETARGET (W-LINK-1): the pin moved B -> W
+    # with RED-first at the tip bytes (the old B-pin went RED by name);
+    # the LETTER row stays a NAMED divergence, the BINDING CLASS now
+    # matches — this is the handoff from W2.5c §6 to W-close §6 CLOSED at
+    # the class level, letter honestly stated.
     src = ("int __attribute__((weak)) wobj;\n"
            "int main(void){ return wobj; }\n")
     s = tmp_path / "c_weak.c"
@@ -327,8 +331,9 @@ def test_census_weak_object_nm_letter_pinned(tmp_path):
     bnm = subprocess.run(["nm", str(bx)], capture_output=True, text=True)
     b = {m.group(2): m.group(1) for m in
          re.finditer(r"[0-9a-f]* ([A-Za-z]) (\S+)", bnm.stdout)}
-    assert b.get("wobj") == "B", \
-        "blcc's pinned letter (B vs the gcc V — the NAMED divergence):\n" \
+    assert b.get("wobj") == "W", \
+        "blcc's pinned letter (W vs the gcc V — the NAMED divergence, "\
+        "the BINDING class WEAK on both sides since W-LINK-1):\n" \
         + bnm.stdout
 
 

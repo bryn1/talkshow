@@ -258,11 +258,15 @@ def test_wi_same_section_twice_accepted(tmp_path):
 # ------------------------------------------------ nm law: weak marker
 
 def test_wi_weak_marker_nm_divergence_named(tmp_path):
-    # NAMED DIVERGENCE (W2.5 marker law, NOT this wave's approval):
-    # gcc gives a weak DEFINITION the nm letter V; blcc's marker class
-    # parses-and-drops → B. Corpus volume of the STAR form of weak:
-    # ONE site, an extern PROTOTYPE (no symbol) — zero acceptance
-    # impact; retirement rides the weak-nm law, never a silent flip.
+    # NAMED DIVERGENCE retargeted by W-LINK-1 (card 13198): the weak mark
+    # now RIDES to the object home — blcc emits `.weak w` and nm answers
+    # W (RED-first: the old B-pin went RED at the tip bytes by name).
+    # gcc's weak-definition letter V stays the MEASURED pair fact (the
+    # NOTYPE-rail letter divergence, class parity WEAK both sides). The
+    # retirement the old comment promised ("rides the weak-nm law, never
+    # a silent flip") is exactly this retarget — measured, named,
+    # RED-first. Corpus volume of the STAR form: ONE site, an extern
+    # PROTOTYPE (no symbol) — zero acceptance impact, UNMOVED.
     s, b = _compile(tmp_path, "wi2_weak",
                     "int * __attribute__((__weak__)) w = 0;\n")
     assert b.returncode == 0, b.stderr
@@ -278,7 +282,7 @@ def test_wi_weak_marker_nm_divergence_named(tmp_path):
                 return f[1] if len(f) == 3 else "U"
         return "?"
     assert letter(str(tmp_path / "wi2_weak.g.o")) == "V"      # gcc
-    assert letter(str(tmp_path / "wi2_weak.o")) == "B"         # blcc
+    assert letter(str(tmp_path / "wi2_weak.o")) == "W"        # blcc W-LINK-1
 
 
 # ------------------------------------------------- member layout pair
