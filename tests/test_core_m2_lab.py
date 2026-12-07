@@ -254,14 +254,29 @@ def test_label_addr_undefined_loud():
 # ---- M56: computed goto stays a LOUD wall (§1 row 4c) -----------------------
 
 def test_computed_goto_still_loud_after_m2_grammar():
-    # DA-m2-9/mandatory: the NEW goto grammar must not silently eat '*'.
+    # [SUPERSEDED-IN-PLACE, M4 W16 / MC 12404.2.221] OWNER RULING "A"
+    # CLOSED this posture: `goto *p` is IN the subset. The leg RETARGETS
+    # to the measured acceptance twin (both sides compile rc0 at the W16
+    # engine). RED-first @W16 tip witnessed BY NAME at the plain suite on
+    # the final bytes (logs/plain-suite-tip.txt: exactly this leg FAILED)
+    # and @base at the new expectation. NO RUN ON EITHER SIDE: this shape
+    # goto*s BACKWARD to its own label — an infinite loop in the SOURCE,
+    # loop-equivalent at both ends by construction; the value-parity of
+    # COMPUTED targets is owned by the m4w16 run-pair legs (g01..g05),
+    # which run and compare exits AND stdout.
     p = _fresh("cgot")
     src = p + ".c"
     with open(src, "w") as fh:
         fh.write("int main(void){ void *p; &&L; L: ; p = &&L; goto *p; }\n")
-    r = subprocess.run([sys.executable, "-m", "blcc", src, "-o", p + ".b"],
+    r = subprocess.run([sys.executable, "-m", "blcc", "-c", src,
+                        "-o", p + ".b.o"],
                        cwd=ROOT, capture_output=True, text=True, timeout=60)
-    assert r.returncode == 2, \
-        "M56: `goto *p` MUST stay rc2 after M2's real goto grammar: " + r.stderr
-    assert "goto" in r.stderr
+    assert r.returncode == 0, \
+        "W16: `goto *p` + `p = &&L` are IN the subset: " + r.stderr
+    assert os.path.exists(p + ".b.o"), "no object emitted"
+    g = subprocess.run(
+        ["gcc", "-std=gnu89", "-Os", "-mno-sse", "-mno-sse2", "-mno-80387",
+         "-fno-stack-protector", "-fno-pic", "-c", src, "-o", p + ".g.o"],
+        capture_output=True, text=True, timeout=60)
+    assert g.returncode == 0, g.stderr[:200]
     os.remove(src)
