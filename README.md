@@ -23,7 +23,8 @@ over kernel translation units through the `bin/blcc-cc` wrapper, advancing
 until the first wall, where it stops LOUD and NAMED (the LEDGER's WALK-PIN
 row records where). The link and boot phases (M5) are ahead, NOT yet claimed.
 Machine-verified counts live in LEDGER.md — this README deliberately
-hard-codes none, because every count moves each wave.
+hard-codes none beyond the dated, tool-reproduced snapshot of §Project scale
+below, because every count moves each wave.
 
 ## Requirements
 
@@ -147,6 +148,26 @@ every wave — machine-verified counts live in LEDGER.md.
   (host evidence dirs referenced by the Mission Control card named in each
   LEDGER row); sealed expectations ride as fixtures under `tests/fixtures/`.
 
+## Project scale (measured 2026-12-08T17:04Z)
+
+One timed run of `python3 tools/project_stats.py` at this tree — the tool
+folds this build host's harness session store for this project directory
+(`assistant/message` rows carry PER-CALL token usage; the tool's docstring
+spells the row semantics):
+
+    SESSIONS=268
+    SUBAGENT-SESSIONS=265
+    MODEL-CALLS=39796
+    TOKENS-READ=5492106658
+    TOKENS-CACHED=5341258624
+    TOKENS-FRESH=150848034
+    TOKENS-WRITTEN=35833656
+
+Reproduce: `python3 tools/project_stats.py` (stdlib Python 3.10; zstd via
+`zstdcat`; exactly these seven rows, exit 0, ~10 s). One honest note: these
+counts cover this build host's harness session store for this project
+directory only — verifier judge calls and other harnesses are excluded.
+
 ## Scope and limits
 
 - Static, non-PIE freestanding ELF for Linux x86-64 only — no PIE or dynamic
@@ -157,4 +178,6 @@ every wave — machine-verified counts live in LEDGER.md.
   consumes — no claim is made that a blcc-built vmlinux exists.
 - GA-era exclusions listed in `docs/ARCHITECTURE.md` §4/§5 are superseded by the
   kernel milestones; the retirement is recorded in the LEDGER rows named above,
-  not in the §4/§5 contract text; this README restates no live count.
+  not in the §4/§5 contract text; apart from the dated §Project scale snapshot
+  above (reproducible with `python3 tools/project_stats.py`), this README
+  restates no live count.
