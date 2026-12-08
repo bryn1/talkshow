@@ -216,8 +216,16 @@ class Lexer:
         for t in toks:
             if t.kind == "str" and out and out[-1].kind == "str":
                 p = out.pop()
-                out.append(Token("str", p.text + t.text, p.file, p.line,
-                                 p.col, p.value + t.value))
+                # M4 W19 CL-3 (MC 13216): the merged token IS ONE literal
+                # — quotes OUTSIDE, concatenated CONTENTS inside. The old
+                # raw-text join kept BOTH quote pairs inside `text`, so
+                # every `text[1:-1]` reader (the section/alias attribute
+                # names) saw `.data""`-family NAMES: ELF sections the
+                # linker cannot match (the percpu/shared_aligned class,
+                # orphaned) and modpost cannot see. `value` was already
+                # the correct concatenation; `text` now agrees with it.
+                out.append(Token("str", '"' + (p.value + t.value) + '"',
+                                 p.file, p.line, p.col, p.value + t.value))
             else:
                 out.append(t)
         return out

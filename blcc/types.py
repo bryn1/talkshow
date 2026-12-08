@@ -590,6 +590,44 @@ class TypeMap(CompatLawMixin):
             return None
         return self._fold_w(self._decay(self._untype(ty)))
 
+    def _stmt_folds_dead(self, s, pnames=frozenset()) -> bool:
+        """M4 W19 CL-8 (MC 13216): may this statement be DISCARDED when
+        the enclosing stub folds to its closed RETURN? Accept ONLY: an
+        `if` whose control folds FALSE, with NO else, whose then-arm
+        carries no re-entry surface (a Label/&&label/case marker inside a
+        dead arm could be jumped to from outside — refused; the shipped
+        `_tail_reachable` walk owns that law); and a Compound whose
+        members all fold dead. Every other statement (live expressions,
+        loops, switches, asm, gotos, declarations) answers False: the
+        stub stays unfolded, the shipped call posture rides. Nothing is
+        EVALUATED here — a never-executed arm takes its references with
+        it, exactly the gcc -Os posture the W19 vmlinux link measured."""
+        if isinstance(s, ast.If):
+            try:
+                k = self._fold_const(s.cond, s.cond)
+            except DiagError:
+                return False
+            from blcc.codegen import _tail_reachable
+            _fc = set()
+            _collect_idents(s.cond, _fc)
+            return (k == 0 and s.orelse is None
+                    and not _fc & pnames
+                    and not _tail_reachable([s.then]))
+        if isinstance(s, ast.Compound):
+            return all(self._stmt_folds_dead(x, pnames) for x in s.body)
+        if isinstance(s, ast.DoWhile):
+            # `do BODY while (0)` with a dead BODY — the shipped
+            # BUILD_BUG_ON_INVALID/VM_BUG_ON lattice in its do-while
+            # spelling — runs once and dies with an all-dead body.
+            try:
+                k = self._fold_const(s.cond, s.cond)
+            except DiagError:
+                return False
+            from blcc.codegen import _tail_reachable
+            return (k == 0 and self._stmt_folds_dead(s.body, pnames)
+                    and not _tail_reachable([s.body]))
+        return False
+
     def _fold_const(self, n, at) -> int:
         """Constant-fold an array-size expression (§4: integer literals, enum
         constants, + - * / % and parentheses; gcc's C rules)."""
@@ -654,6 +692,68 @@ class TypeMap(CompatLawMixin):
             # BOTH sides emit), never a silent prune of what the runtime
             # may need.
             return 1 if self._types_compatible(n.args[0], n.args[1]) else 0
+        if (isinstance(n, ast.Call)
+                and isinstance(n.callee, ast.Ident)
+                and getattr(self, "funcs", None)):
+            # M4 W19 CL-5 (MC 13216): the CONST-STUB CALL fold at the ONE
+            # codegen fold entry — a call to a TU-static function whose
+            # WHOLE body is a single `return <closed constant>;` folds to
+            # that constant. gcc -Os splices the disabled-config stubs
+            # (`is_vm_hugetlb_page(){return false;}`, debug_object_…, the
+            # frontswap/blk-crypto/efi/THP families) and PROPAGATES
+            # through them, so the dead arm and its reference to an
+            # extern that is NEVER DEFINED in this config (the unit is
+            # not even built — `linear_hugepage_index`) vanish; without
+            # the fold blcc splices, leaves a runtime test, EMITS the
+            # dead arm and carries the reference to a link FAIL the gcc
+            # twin cannot produce (vmlinux link, 105-ref class). Guards:
+            # a single Return, NO param name of the callee may appear in
+            # the returned expression (a param shadowing an enum name
+            # never folds — silent-wrong is never shipped), constant-
+            # CLOSURE only (this door's own kernel resolves Idents
+            # through `self.enums`: a mutable global raises like any
+            # non-constant), a DEPTH CAP answers the raise on a stub
+            # cycle, and every callee outside the TU's statics keeps the
+            # shipped call posture UNMOVED.
+            fd = self.funcs.get(n.callee.name)
+            if (fd is not None and fd.is_static and fd.body is not None
+                    and getattr(self, "_stub_fold", 0) < 6):
+                _st = (fd.body.body
+                       if isinstance(fd.body, ast.Compound)
+                       else (fd.body,))
+                # M4 W19 CL-8 (MC 13216): the closed RETURN may be the
+                # LAST statement of a body whose PROSEQUENCE all folds
+                # dead (see `_stmt_folds_dead`) — the kernel's disabled-
+                # config stubs prefix their assert lattice (`VM_BUG_ON_*`
+                # = `if (IS_ENABLED(CONFIG_DEBUG_VM) && …)`, folding 0
+                # here) before the `return -ENXIO;`. Same guards, widened
+                # to every statement of the body: no param name may
+                # appear anywhere, depth-capped.
+                # Resolution-grounded SHADOW guard: this fold kernel can
+                # resolve a bare Ident ONLY through `self.enums` (and the
+                # splice-time `_inl_imm`, inert here) — so a param name is
+                # DANGEROUS exactly when it names an enum constant too.
+                _pnames = {p.name for p in fd.params if p.name} \
+                    & set(self.enums)
+                if (_st and isinstance(_st[-1], ast.Return)
+                        and _st[-1].value is not None
+                        and all(self._stmt_folds_dead(s, _pnames)
+                                for s in _st[:-1])):
+                    # The SHADOW guard binds where a name is RESOLVED:
+                    # the folded RETURN (and every folded `if` control,
+                    # guarded inside `_stmt_folds_dead`) must not carry a
+                    # callee param name (a param shadowing an enum name
+                    # never folds); a param appearing ONLY inside a
+                    # statement that folds DEAD is never evaluated — the
+                    # dead arm and its names drop together, gcc-posture.
+                    _free = set()
+                    _collect_idents(_st[-1].value, _free)
+                    if not _free & _pnames:
+                        self._stub_fold = getattr(self, "_stub_fold", 0) + 1
+                        try:
+                            return self._fold_const(_st[-1].value, at)
+                        finally:
+                            self._stub_fold -= 1
         if isinstance(n, ast.Unary) and n.op == "~":
             v = self._fold_const(n.operand, at)
             oty = self._fold_ty(n.operand, at)
@@ -1929,3 +2029,21 @@ class TypeMap(CompatLawMixin):
             self._err(n, "no member '{}' in struct '{}'".format(n.field, base.tag),
                       n.field)
         return offsets[n.field]
+
+
+def _collect_idents(node, out):
+    """M4 W19 CL-5 helper: every free Ident NAME in an expression subtree
+    (const-stub-fold shadow guard). Dataclass-generic; TYPE nodes carry no
+    runtime reads — the walk is expression-scoped by construction."""
+    if isinstance(node, ast.Ident):
+        out.add(node.name)
+        return
+    if dataclasses.is_dataclass(node) and not isinstance(node, type):
+        for f in dataclasses.fields(node):
+            v = getattr(node, f.name)
+            if isinstance(v, (list, tuple)):
+                for x in v:
+                    if dataclasses.is_dataclass(x) and not isinstance(x, type):
+                        _collect_idents(x, out)
+            elif dataclasses.is_dataclass(v) and not isinstance(v, type):
+                _collect_idents(v, out)

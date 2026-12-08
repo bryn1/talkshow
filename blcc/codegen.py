@@ -119,6 +119,14 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
     # -- collection pass -------------------------------------------------------
 
     def _collect(self) -> None:
+        # M4 W19 CL-4 (MC 13216): a function's `section` attribute MERGES
+        # across its declarations (gcc-11.4 twin law measured: kernel
+        # `static void __init ssb_select_mitigation(void);` forward at
+        # bugs.c:40 + the bare definition at :2155 — the DEFINITION lands
+        # in .init.text; riding the prototype-less definition blcc kept
+        # it .text, referencing .init.text:__ssb_select_mitigation — the
+        # single modpost residual left by CL-1..CL-3).
+        dsec: Dict[str, Tuple[tuple, ...]] = {}
         for d in self.tu.decls:
             if isinstance(d, ast.FuncDecl):
                 if d.name in self.sigs and d.body is not None \
@@ -132,8 +140,20 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
                         self._err(d, "duplicate 'alias' for '{}'".format(
                                   d.name), d.name)
                     self.aliases[d.name] = (d.alias_of, d.is_static, d)
-                if d.body is not None:
-                    self.funcs[d.name] = d
+                _s = tuple(a for a in getattr(d, "attrs", ())
+                           if a[0] == "section")
+                if d.body is None:
+                    if _s:
+                        dsec[d.name] = _s
+                else:
+                    if _s:
+                        self.funcs[d.name] = d
+                    else:
+                        if d.name in dsec:
+                            d = dataclasses.replace(d, attrs=tuple(
+                                a for a in getattr(d, "attrs", ())
+                                if a[0] != "section") + dsec[d.name])
+                        self.funcs[d.name] = d
             elif isinstance(d, ast.VarDecl):
                 if d.asm_bind is not None:
                     # M3 §3.10: a file-scope register-asm bind is a REG
@@ -788,6 +808,14 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
 
     def _emit_func(self, fd: ast.FuncDecl):
         self.fn = fn = _FnState(fd.name)
+        # M4 W19 CL-2 (MC 13216): the function's OWN section, known to
+        # the body emitter — the L9 section belt restores THIS (never a
+        # hardcoded `.text`, which stranded the tail of a section-
+        # attributed function into `.text` after its first asm statement
+        # — the dominant modpost TEXT_TO_ANY_INIT class; gcc never
+        # leaves the function's section mid-body).
+        fn.section = next((v for k, v in getattr(fd, "attrs", ())
+                           if k == "section"), None)
         # §2A M2-C1 (VERBATIM contract): "On collecting a function body, a
         # pre-pass enumerates every C label (nested-block labels included —
         # C label scope is the whole function) and assigns each a
@@ -1040,8 +1068,44 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
     # -- statements --------------------------------------------------------------------------
 
     def _stmt_seq(self, stmts) -> None:
-        for s in stmts:
+        # M4 W19 CL-6 (MC 13216): THE UNREACHABLE-TAIL LAW — after a
+        # statement that transfers control unconditionally (`return`,
+        # `goto`), the REST of the sequence is unreachable and gcc emits
+        # NOTHING for it (the kernel gate idiom `if (!sev_active())
+        # return;` + `if (!IS_ENABLED(CONFIG_EFI)) return;` folds its
+        # first arm to a bare return and the whole efi_mem_type/… tail
+        # — with its references to externs defined in NOT-BUILT units —
+        # never reaches the object; blcc emitting the tail carried them
+        # to a link FAIL the gcc twin cannot produce). Conservative
+        # guards, named: a tail holding ANY `Label:` statement (a goto
+        # can re-enter it) or ANY `&&label` address (the computed-goto
+        # target) keeps the shipped straight-line emission UNMOVED.
+        stmts = list(stmts)
+        for i, s in enumerate(stmts):
             self._stmt(s)
+            if (self._ends_unconditional(s)
+                    and not _tail_reachable(stmts[i + 1:])):
+                return
+
+    def _ends_unconditional(self, s) -> bool:
+        """CL-6 predicate (emission-decoupled, so no stale state): does
+        this statement, AS THE FOLD WILL RUN IT, end with an unconditional
+        transfer? `return`/`goto` syntactically; a FOLDED `if` (the same
+        `_asm_const` + `_fold_ok` entry the shipped dead-branch fold uses
+        — no second oracle) answers through its surviving arm; everything
+        else answers False (the shipped fallthrough rides). A Compound
+        answers through its LAST statement only — conservative, named."""
+        if isinstance(s, (ast.Return, ast.Goto)):
+            return True
+        if isinstance(s, ast.Compound):
+            return bool(s.body) and self._ends_unconditional(s.body[-1])
+        if isinstance(s, ast.If):
+            k = self._asm_const(s.cond)
+            if k is None or not _fold_ok(s, k):
+                return False
+            arm = s.then if k != 0 else s.orelse
+            return arm is not None and self._ends_unconditional(arm)
+        return False
 
     def _stmt(self, n: ast.Node) -> None:
         if isinstance(n, ast.Compound):
@@ -1333,8 +1397,16 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             grp = id(self.fn)
             self._static_group_of[sym] = grp
             self._static_sibs.setdefault(grp, {})[vd.name] = sym
+            # M4 W19 CL-1 (MC 13216): the rebuild RIDE-S the declarator's
+            # attrs — a block-scope `static T x __section(".init.data")`
+            # (kernel __quirk/int3_exception_nb/__warned-once shapes) is
+            # PLACEMENT LAW at every scope; dropping them stranded the
+            # object in .data/.bss against .init.* references (modpost
+            # DATA_TO_ANY_INIT; the gcc twin keeps the named section).
             self.static_objs.append(ast.VarDecl(vd.file, vd.line, vd.col,
-                                                sym, ty, vd.init, True))
+                                                sym, ty, vd.init, True,
+                                                attrs=vd.attrs,
+                                                asm_bind=vd.asm_bind))
             return
         # §4: a local `T a[]` gets its size FROM ITS INITIALIZER here — slot,
         # locals entry, sizeof and decay all see the sized type downstream
@@ -1975,8 +2047,17 @@ def compile_tu(tu: ast.TranslationUnit) -> str:
 
 _FOLD_UNSAFE = (ast.AsmStmt, ast.Goto, ast.ComputedGoto, ast.Label,
                 ast.LabelDecl,
-                ast.LabelAddr, ast.Switch, ast.Case, ast.CaseRange,
-                ast.Default, ast.StructDecl, ast.EnumDecl, ast.TypedefDecl)
+                ast.LabelAddr, ast.StructDecl, ast.EnumDecl, ast.TypedefDecl)
+# M4 W19 CL-7 (MC 13216): Switch/Case/CaseRange/Default LEAVE the flat
+# guard list — the walk below answers them PRECISELY: a whole `Switch`
+# inside a discarded arm carries its own compare chain and its own
+# `.Lcase_*` definitions out with it (measured: the dead-arm switch
+# `if (efi_enabled(EFI_BOOT)) { switch (efi_mem_type(a)) {…} }` assembles
+# clean and takes the efi_mem_type reference with it — the vmlinux link
+# class), while a CASE MARKER whose enclosing chain lives OUTSIDE the
+# dropped arm still refuses (the sims' class C, `.Lcase_4` dangling,
+# pinned by test_case_marker_under_a_folded_if_keeps_its_chain_label —
+# it went RED the moment the flat entry left and is GREEN on this row).
 #   AsmStmt/Goto/ComputedGoto/Label/LabelDecl/LabelAddr — the §2A
 #     M2-C1 pre-pass minted
 #     the name universe BEFORE any statement is emitted, and the W-R/W-W
@@ -2016,6 +2097,14 @@ def _fold_unsafe(node) -> bool:
             continue
         if not isinstance(cur, ast.Node):
             continue
+        if isinstance(cur, (ast.Case, ast.CaseRange, ast.Default)):
+            # CL-7: a marker reached WITHOUT passing through its own
+            # Switch — its chain was minted outside the drop → refuse.
+            return True
+        if isinstance(cur, ast.Switch):
+            # CL-7: a whole Switch drops with its chain and labels —
+            # self-contained, do not descend.
+            continue
         if isinstance(cur, _FOLD_UNSAFE):
             return True
         for fld in cur.__dataclass_fields__:
@@ -2034,3 +2123,29 @@ def _fold_ok(n, k) -> bool:
     if isinstance(keep, _FOLD_BARE_DECL) or isinstance(drop, _FOLD_BARE_DECL):
         return False
     return not _fold_unsafe(drop)
+
+
+def _tail_reachable(stmts):
+    """CL-6 guard: does a statement tail carry ANY re-entry surface —
+    a `Label:` statement (goto target), a `&&label` address node, or a
+    `case/default:` MARKER (the enclosing switch's compare chain jumps
+    to it by label — dropping the marker dangles the chain's `je`;
+    measured by the g02 W16 pin going RED, the W16 battery's teeth).
+    Dataclass-generic; True = keep the shipped emission UNMOVED."""
+    def walk(n):
+        if isinstance(n, (ast.Label, ast.LabelAddr, ast.LabelDecl,
+                          ast.Case, ast.CaseRange, ast.Default)):
+            return True
+        if dataclasses.is_dataclass(n) and not isinstance(n, type):
+            for f in dataclasses.fields(n):
+                v = getattr(n, f.name)
+                if isinstance(v, (list, tuple)):
+                    for x in v:
+                        if (dataclasses.is_dataclass(x)
+                                and not isinstance(x, type) and walk(x)):
+                            return True
+                elif (dataclasses.is_dataclass(v)
+                        and not isinstance(v, type) and walk(v)):
+                    return True
+        return False
+    return any(walk(s) for s in stmts)

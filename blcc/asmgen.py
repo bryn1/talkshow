@@ -247,7 +247,13 @@ class AsmGenMixin(AsmSubMixin):
             self._unt()
         for r in T:                      # (7) T restore — AFTER write-back
             self._e("movq {}(%rbp), %{}".format(self.fn.asm_t[r], r))
-        self._e(".text")                 # (8) L9 section belt
+        # (8) L9 section belt. M4 W19 CL-2 (MC 13216): restore the
+        # CURRENT FUNCTION'S section — the ALTERNATIVE .pushsection shape
+        # must not strand code ANYWHERE, including in `.text` when the
+        # function itself lives in `.init.text`/.ref.text/… (gcc twin:
+        # the body never leaves its attributed section).
+        _fsec = getattr(self.fn, "section", None)
+        self._e(".section {}".format(_fsec) if _fsec else ".text")
         self._e(".align 16")
 
     # ------------------------------------------------ operand building --
