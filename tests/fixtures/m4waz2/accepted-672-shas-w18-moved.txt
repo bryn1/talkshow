@@ -1,0 +1,1 @@
+MOVED=[] (byte-identical vs LIVE manifest)

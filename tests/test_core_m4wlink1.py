@@ -415,10 +415,15 @@ def test_wlink1_h06_marked_rails_coexist(tmp_path):
 # PIN-GUARD + ONE-HOME witnesses.
 # ---------------------------------------------------------------------------
 
-def test_wlink1_pin01_pin_shape_sigval_param_addr(tmp_path):
-    # THE WALK PIN FACE (kernel/signal.c:1519:5) re-pinned VERBATIM —
-    # the §5 struct-by-value refusal, found 'addr'. The PIN-GUARD battery
-    # witness: this wave must NOT move the pin (GREEN both ends).
+def test_wlink1_pin01_pin_shape_sigval_param_addr_lands(tmp_path):
+    # THE WALK PIN FACE (kernel/signal.c:1519:5) — M4 W18 RETARGET
+    # (MC 12404.2.225, was ..._addr asserting the §5 refusal rc2): the
+    # W18 WALLS-FALL wave opens the INTEGER-class union exclusion at the
+    # two by-value homes; THE PIN SITE itself is the wave's target — this
+    # verbatim shape now COMPILES rc0 (run-pair receipts and the minimal
+    # 32-line reduction: .tmp/evidence/m4-w18-pairs/). RED-first
+    # witnessed at tip bytes (.tmp/evidence/m4-w18/logs/L12-*); the
+    # WALK-ALLCLEAR ceremony rides the W18 LEDGER rows.
     src = ("union wlink1_sigval { int sival_int; void *sival_ptr; };\n"
            "int wlink1_kill_pid_usb_asyncio(int sig, int errno, "
            "union wlink1_sigval addr)\n{\n\treturn sig + addr.sival_int;"
@@ -431,9 +436,7 @@ def test_wlink1_pin01_pin_shape_sigval_param_addr(tmp_path):
                        capture_output=True, text=True, cwd=REPO,
                        env={"PYTHONPATH": REPO, "PATH": "/usr/bin:/bin",
                             "LC_ALL": "C"}, timeout=600)
-    assert r.returncode == 2
-    assert "'struct' passed by value is 'struct assignment' (§5) — pass " \
-        "a pointer, found 'addr'" in r.stderr, r.stderr
+    assert r.returncode == 0, r.stdout + r.stderr
 
 
 def test_wlink1_oh1_one_home_capture():

@@ -232,7 +232,15 @@ def test_wm4_fp_member_param_loud_twin(tmp_path):
           "passed by value")
 
 
-def test_wm4_union_param_keeps_wall(tmp_path):
-    _loud(tmp_path, "wm4u",
-          "union U { long a; char b[11]; };\nlong f(union U u){return u.a;}\n",
-          "passed by value")
+def test_wm4_union_param_lands_pair(tmp_path):
+    # M4 W18 RETARGET (MC 12404.2.225, was test_wm4_union_param_keeps_wall):
+    # this 16-byte INTEGER union is the measured PAIR class (low word first,
+    # adjacent — the bp2 anchor law); the W18 wave retires the union
+    # exclusion for the INTEGER-class closed set, gcc-twin run-pair parity
+    # (receipts tests/test_core_m4w18.py v01..v05, banked
+    # .tmp/evidence/m4-w18-pairs/). RED-first witnessed at tip bytes
+    # (.tmp/evidence/m4-w18/logs/L12-*). The fp-member LOUD twin above and
+    # the >16 KEEP-LOUD rows STAND UNMOVED.
+    _pair(tmp_path, "wm4u",
+          "union U { long a; char b[11]; };\nlong f(union U u){return u.a;}\n"
+          "long main(void){union U x;x.a=41;x.b[10]=0;return f(x)-41;}\n", 0)

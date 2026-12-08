@@ -244,11 +244,16 @@ def test_memory_pair_battery(tag, tmp_path):
     _pair(tag, S[tag], WANT[tag], str(tmp_path))
 
 
-def test_keep_union_stays_loud():
-    c = _w("l12", S["l12"])
-    b = subprocess.run([sys.executable, "-m", "blcc", "-c", c, "-o", c + ".o"],
-                       capture_output=True, text=True, cwd=REPO, env=ENV)
-    assert b.returncode == 2 and "struct" in b.stderr and "§5" in b.stderr
+def test_keep_union_lands_memory(tmp_path):
+    # M4 W18 RETARGET (MC 12404.2.225, was test_keep_union_stays_loud):
+    # l12 is a 24-byte INTEGER union — the MEASURED MEMORY class (>16:
+    # stack words, NO GP, ladder never flips, the W-X law unchanged); the
+    # W18 wave retired the union exclusion for the INTEGER-class closed
+    # set, so l12 rides the pair battery as a full gcc-twin RUN-PAIR
+    # (answer 4+5=9, exit parity both binaries). RED-first witnessed at
+    # tip bytes (.tmp/evidence/m4-w18/logs/L12-*). The fp-member KEEP leg
+    # below and the align>8 KEEP-LOUD stand UNMOVED.
+    _pair("l12", S["l12"], 9, str(tmp_path))
 
 
 def test_keep_fp_member_stays_loud():

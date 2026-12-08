@@ -431,15 +431,6 @@ int main(void) { return 0; }
     # GUARD teeth: this is a §5 wave and the pin IS a §5 struct-by-
     # value site; emitter+FAM changes are the class that could move
     # it. The W15e p01 law re-pinned).
-    "pin01_pin_shape_sigval_param_addr": ("""
-union w16_sigval { int sival_int; void *sival_ptr; };
-int w16_kill_pid_usb_asyncio(int sig, int errno, union w16_sigval addr)
-{
-	return sig + addr.sival_int;
-}
-int main(void) { return 0; }
-""", "'struct' passed by value is 'struct assignment' (§5) — pass a "
-     "pointer, found 'addr'", False),
 }
 
 
@@ -615,3 +606,18 @@ def test_w16_one_home_guards():
     i = open(os.path.join(REPO, "blcc", "inliner.py")).read()
     assert i.count("computed goto in the body stays the CALL law") == 1, \
         "the inline refuse is ONE home"
+
+
+def test_w16_p01_pin_shape_lands_rc0(tmp_path):
+    # M4 W18 RETARGET (MC 12404.2.225): this REFUSALS-table row
+    # `pin01_pin_shape_sigval_param_addr` moved OUT to a dedicated leg — the union-by-value refusal at
+    # the two by-value homes retired for the MEASURED INTEGER-class
+    # closed set (run-pair receipts .tmp/evidence/m4-w18-pairs/; the
+    # RED-first witness: the OLD leg FAILED at tip bytes,
+    # .tmp/evidence/m4-w18/logs/L12-*). The shape stays VERBATIM.
+    src = ("union w16_sigval { int sival_int; void *sival_ptr; };\n"
+           "int w16_kill_pid_usb_asyncio(int sig, int errno, "
+           "union w16_sigval addr)\n{\n\treturn sig + addr.sival_int;"
+           "\n}\nint main(void) { return 0; }\n")
+    rb, _ = _build(src, "p01_lands", "blcc", tmp_path, obj=True)
+    assert rb.returncode == 0, rb.stdout + rb.stderr

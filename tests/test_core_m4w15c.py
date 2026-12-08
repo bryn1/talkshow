@@ -171,15 +171,6 @@ int main(void) { return (int)__builtin_offsetof(struct w15c_o4, k); }
     # riding W20): the by-value union param refusal VERBATIM, found
     # 'addr' BY NAME — RED at BOTH ends of this wave. The gcc side of
     # this LOUD-DIV is rc0 (System V two-GP, measured by the pair set).
-    "p01_pin_shape_union_param_addr": ("""
-union w15c_sigval { int sival_int; void *sival_ptr; };
-int w15c_kill_pid_usb_asyncio(int sig, int errno, union w15c_sigval addr)
-{
-	return sig + addr.sival_int;
-}
-int main(void) { return 0; }
-""", "'struct' passed by value is 'struct assignment' (§5) — pass a "
-     "pointer, found 'addr'", False),
 }
 
 
@@ -304,3 +295,18 @@ def test_w15c_one_home_guard():
         "the union-sizing empty arm is not the ONE shipped fold home"
     assert p.count("if not members:") == 1, \
         "the defined-empty zero law must enter the fold exactly once"
+
+
+def test_w15c_p01_pin_shape_lands_rc0(tmp_path):
+    # M4 W18 RETARGET (MC 12404.2.225): this REFUSALS-table row
+    # `p01_pin_shape_union_param_addr` moved OUT to a dedicated leg — the union-by-value refusal at
+    # the two by-value homes retired for the MEASURED INTEGER-class
+    # closed set (run-pair receipts .tmp/evidence/m4-w18-pairs/; the
+    # RED-first witness: the OLD leg FAILED at tip bytes,
+    # .tmp/evidence/m4-w18/logs/L12-*). The shape stays VERBATIM.
+    src = ("union w15c_sigval { int sival_int; void *sival_ptr; };\n"
+           "int w15c_kill_pid_usb_asyncio(int sig, int errno, "
+           "union w15c_sigval addr)\n{\n\treturn sig + addr.sival_int;"
+           "\n}\nint main(void) { return 0; }\n")
+    rb, _ = _build(src, "p01_lands", "blcc", tmp_path, obj=True)
+    assert rb.returncode == 0, rb.stdout + rb.stderr

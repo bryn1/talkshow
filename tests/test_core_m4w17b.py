@@ -166,15 +166,6 @@ int main(void) { return w17b_f2(w17b_buf, w17b_buf); }
     # ---- pin01: THE WALK PIN FACE (kernel/signal.c:1519:5) re-pinned
     # VERBATIM — the §5 struct-by-value refusal, found 'addr'. The
     # PIN-GUARD battery witness: this wave must NOT move the pin.
-    "pin01_pin_shape_sigval_param_addr": ("""
-union w17b_sigval { int sival_int; void *sival_ptr; };
-int w17b_kill_pid_usb_asyncio(int sig, int errno, union w17b_sigval addr)
-{
-	return sig + addr.sival_int;
-}
-int main(void) { return 0; }
-""", "'struct' passed by value is 'struct assignment' (§5) — pass a "
-     "pointer, found 'addr'", False),
 }
 
 
@@ -303,3 +294,18 @@ def test_w17b_mirror_binary_arm_delegates_the_view():
     assert arm.count("_fn_decay_light") == 2, \
         "the door enters the ptr test ONLY through the ONE view home " \
         "(exactly two uses in the Binary arm — left and right)"
+
+
+def test_w17b_p01_pin_shape_lands_rc0(tmp_path):
+    # M4 W18 RETARGET (MC 12404.2.225): this REFUSALS-table row
+    # `pin01_pin_shape_sigval_param_addr` moved OUT to a dedicated leg — the union-by-value refusal at
+    # the two by-value homes retired for the MEASURED INTEGER-class
+    # closed set (run-pair receipts .tmp/evidence/m4-w18-pairs/; the
+    # RED-first witness: the OLD leg FAILED at tip bytes,
+    # .tmp/evidence/m4-w18/logs/L12-*). The shape stays VERBATIM.
+    src = ("union w17b_sigval { int sival_int; void *sival_ptr; };\n"
+           "int w17b_kill_pid_usb_asyncio(int sig, int errno, "
+           "union w17b_sigval addr)\n{\n\treturn sig + addr.sival_int;"
+           "\n}\nint main(void) { return 0; }\n")
+    rb, _ = _build(src, "p01_lands", "blcc", tmp_path, obj=True)
+    assert rb.returncode == 0, rb.stdout + rb.stderr

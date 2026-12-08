@@ -275,6 +275,20 @@ def test_wm2_i128_return_still_loud():
           "128-bit value returned by value")
 
 
-def test_wm2_union_param_still_loud():
-    _loud("union U { long a; };\nlong f(union U u){return u.a;}\n",
-          "wm2u", "'struct' passed by value")
+def test_wm2_union_param_lands_rc0(tmp_path):
+    # M4 W18 RETARGET (MC 12404.2.225, was test_wm2_union_param_still_loud):
+    # the M2 era pinned the §5 union-by-value refusal as the CEILING; the
+    # W18 WALLS-FALL wave retires the union exclusion at the two by-value
+    # homes for the MEASURED INTEGER-class closed set — this exact 8-byte
+    # shape rides the shipped one-word law (gcc-twin run-pair receipts
+    # tests/test_core_m4w18.py v01..v05). RED-first witnessed at tip bytes
+    # (old leg FAILED: .tmp/evidence/m4-w18/logs/L12-*). The fp-member and
+    # i128 refusals above STAND UNMOVED.
+    s = tmp_path / "wm2u.c"
+    s.write_text("union U { long a; };\nlong f(union U u){return u.a;}\n"
+                 "long main(void){union U x;x.a=1;return f(x)-f(x);}\n")
+    x = tmp_path / "wm2u.blcc"
+    br = blcc([str(s), "-o", str(x)])
+    assert br.returncode == 0, "W18 union-by-value LANDS:\n" + br.stderr
+    r = subprocess.run([str(x)], capture_output=True, timeout=30)
+    assert r.returncode == 0

@@ -200,7 +200,17 @@ W15C_DEAD_TWIN = {          # M4 W15c (card 13137): the block_bio.c.i gain
                             # c-F4 560 -> 563 BY THESE THREE MEASURED items,
                             # K7 410 UNMOVED, twin face +3 BY NAME.
                             # Analyzer face: logs/pop-byname.txt.
-RC_HIST = {0: 670, 2: 31, 3: 5}   # W16-era (card 13176): W15e-era 669 face +
+RC_HIST = {0: 672, 2: 29, 3: 5}   # W18-era (card 13206, MC 12404.2.225):
+# the WALLS-FALL face — the W-LINK-1 670 face UNTOUCHED (lost=[] moved=[]
+# MEASURED at the own tip harvest: the 670 shared objects re-executed
+# BYTE-IDENTICAL) + the TWO NAMED NEW-OBJECT receipts, both corpus members
+# of the two doors this wave opened: kernel_signal.c.i 7e7a66970d0933cf
+# (THE §5 struct-by-value union door — THE WALK PIN site) and
+# arch_x86_lib_delay.c.i 8ec9f43f4eb3a812 (the 'asm' empty-section ')'
+# terminator). net/ethtool/common has ZERO streams in the corpus (measured,
+# membership law) — its flip rides the 903-roll PROBE face, NO receipt.
+# rc=2 class shrinks 31->29 = EXACTLY the two gains. Prior W16-era row:
+# {0:670,2:31,3:5} (card 13176), SUPERSEDED IN-PLACE —
 # the ONE NAMED W16 gain (accepted-670-shas.json):
 # mm_init-mm — the corpus member of the §5-FAM INIT door (supplied
 # trailing flexible array brace-run sizes and fills at the placement
@@ -239,7 +249,18 @@ _HAVE = os.path.isdir(LAB) and os.path.isdir(STREAMS) and len(_STREAMS) == 706
 
 RECEIPTS = json.load(open(os.path.join(FIX, "receipts-144.json")))
 S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-670-shas-wlink1.json")))
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w18.json")))
+# SUPERSEDED (M4 W18, card 13206 / MC 12404.2.225): accepted-670-shas-wlink1.json
+# — the W-LINK-1 sealed face — stays byte-identical beside this row. The
+# WALLS-FALL move: NAMES 670->672 (lost=[] gained=[arch_x86_lib_delay.c.i,
+# kernel_signal.c.i] MEASURED at the own tip harvest 261208t0436), the 670
+# shared shas re-executed BYTE-IDENTICAL (drift=0 — the GATE IS THE WALL in
+# the byte dimension, cross-proven by the 903-roll object parity MOVED=0),
+# RC_HIST {0:672,2:29,3:5}, population 563 GREEN the same run. RED-FIRST:
+# the pre-retarget frozen_670 leg FAILED BY NAME on the census move
+# {0:672}!={0:670} at the tip harvest BEFORE the face moved here
+# (logs/harvest-tip-redfirst.txt; population GREEN the same run) — the
+# W15e/W15c/W15b retarget shape (leg name + SUPERSEDED header + rows).
 # SUPERSEDED (M4 W-LINK-1, card 13198): accepted-670-shas.json — the
 # W16-era sealed face — stays byte-identical beside this row; the face
 # moves SHA-DENSITY ONLY at W-LINK-1: NAMES 670 SET-EQUAL (lost=0 gained=0,
@@ -469,8 +490,10 @@ def _nm_undef_strong(path):
 # kernel tier — the census, executed
 # ---------------------------------------------------------------------------
 
-def test_wbz2_harvest_accepts_frozen_670_and_objects_frozen():
-    """ZERO-ENGINE blast law at gate scale: fresh harvest -> accepts SET-EQUAL
+def test_wbz2_harvest_accepts_frozen_672_and_objects_frozen():
+    """ZERO-ENGINE blast law at gate scale (672 face at M4 W18, card 13206 —
+    leg renamed from frozen_670 BY THE FACE, the W15c/W15b doctrine; SUPERSEDED
+    header rides the SHA_MANIFEST row above): fresh harvest -> accepts SET-EQUAL
     vs the sealed face pinned here, rc-hist EXACT, and EVERY accepted
     object sha byte-IDENTICAL to the manifest (one byte of engine drift
     reddens this row by name). RED-FIRST of this retarget: the same leg at

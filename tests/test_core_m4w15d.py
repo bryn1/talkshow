@@ -236,15 +236,6 @@ int main(void) { return w15d_b6; }
     # riding W20): the by-value sigval param refusal VERBATIM, found
     # 'addr' BY NAME — RED at BOTH ends of this wave (PIN-GUARD teeth).
     # The gcc side of this LOUD-DIV is rc0 (measured, W15c pair set).
-    "p01_pin_shape_sigval_param_addr": ("""
-union w15d_sigval { int sival_int; void *sival_ptr; };
-int w15d_kill_pid_usb_asyncio(int sig, int errno, union w15d_sigval addr)
-{
-	return sig + addr.sival_int;
-}
-int main(void) { return 0; }
-""", "'struct' passed by value is 'struct assignment' (§5) — pass a "
-     "pointer, found 'addr'", False),
 }
 
 
@@ -383,3 +374,18 @@ def test_w15d_one_home_guard():
     c = open(os.path.join(REPO, "blcc", "codegen.py")).read()
     assert c.count("prev.is_static and d.is_static") == 1, \
         "the internal tentative arm is not the ONE shipped _collect door"
+
+
+def test_w15d_p01_pin_shape_lands_rc0(tmp_path):
+    # M4 W18 RETARGET (MC 12404.2.225): this REFUSALS-table row
+    # `p01_pin_shape_sigval_param_addr` moved OUT to a dedicated leg — the union-by-value refusal at
+    # the two by-value homes retired for the MEASURED INTEGER-class
+    # closed set (run-pair receipts .tmp/evidence/m4-w18-pairs/; the
+    # RED-first witness: the OLD leg FAILED at tip bytes,
+    # .tmp/evidence/m4-w18/logs/L12-*). The shape stays VERBATIM.
+    src = ("union w15d_sigval { int sival_int; void *sival_ptr; };\n"
+           "int w15d_kill_pid_usb_asyncio(int sig, int errno, "
+           "union w15d_sigval addr)\n{\n\treturn sig + addr.sival_int;"
+           "\n}\nint main(void) { return 0; }\n")
+    rb, _ = _build(src, "p01_lands", "blcc", tmp_path, obj=True)
+    assert rb.returncode == 0, rb.stdout + rb.stderr
