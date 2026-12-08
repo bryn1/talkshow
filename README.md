@@ -150,18 +150,20 @@ every wave — machine-verified counts live in LEDGER.md.
 
 ## Project scale (measured 2026-12-08T17:04Z)
 
-One timed run of `python3 tools/project_stats.py` at this tree — the tool
+One timed run at this tree of the reproduce command below — the tool
 folds this build host's harness session store for this project directory
 (`assistant/message` rows carry PER-CALL token usage; the tool's docstring
 spells the row semantics):
 
-    SESSIONS=268
-    SUBAGENT-SESSIONS=265
-    MODEL-CALLS=39796
-    TOKENS-READ=5492106658
-    TOKENS-CACHED=5341258624
-    TOKENS-FRESH=150848034
-    TOKENS-WRITTEN=35833656
+```
+SESSIONS=268
+SUBAGENT-SESSIONS=265
+MODEL-CALLS=39796
+TOKENS-READ=5492106658
+TOKENS-CACHED=5341258624
+TOKENS-FRESH=150848034
+TOKENS-WRITTEN=35833656
+```
 
 Reproduce: `python3 tools/project_stats.py` (stdlib Python 3.10; zstd via
 `zstdcat`; exactly these seven rows, exit 0, ~10 s). One honest note: these
@@ -179,5 +181,4 @@ directory only — verifier judge calls and other harnesses are excluded.
 - GA-era exclusions listed in `docs/ARCHITECTURE.md` §4/§5 are superseded by the
   kernel milestones; the retirement is recorded in the LEDGER rows named above,
   not in the §4/§5 contract text; apart from the dated §Project scale snapshot
-  above (reproducible with `python3 tools/project_stats.py`), this README
-  restates no live count.
+  above (reproducible there), this README restates no live count.
