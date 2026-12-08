@@ -175,22 +175,27 @@ def test_wbz3_plain_fixture_rollups():
     hist = {}
     for r in RECEIPTS:
         hist[instr_class(r[4])] = hist.get(instr_class(r[4]), 0) + 1
-    assert hist == {"RECEIPTABLE-DEAD(twin-nm)": 134,
+    # W19 (card 13216): face receipts-86 — 58 twin-nm receipts ELIMINATED
+    # by the dead-reference laws (ALL gcc-twin-absent; per-item legs re-
+    # verified live at tip, LIVE-F4 5->0); TU-outside and provided UNMOVED.
+    assert hist == {"RECEIPTABLE-DEAD(twin-nm)": 76,
                     "RECEIPTABLE-DEAD(TU-outside-vmlinux-link)": 5,
                     "LEDGER-ARTIFACT(link-provided)": 5}, hist
     assert TOTAL_F4 - K7_COUNT - TWIN_RECEIPTS - PROVIDED_ITEMS \
-        - len(W13_DEAD_TWIN) - len(W15C_DEAD_TWIN) == LIVE_F4 == 5, \
-        "the rollup owes EXACTLY the 5 NAMED live items (W8_LIVE_TWIN, card " \
-        "12976) minus nothing else — W13 (card 13088) adds the FOURTH bucket: " \
+        - len(W13_DEAD_TWIN) - len(W15C_DEAD_TWIN) == LIVE_F4 == 0, \
+        "the rollup owes ZERO live residue — W19 (card 13216) ELIMINATED " \
+        "ALL FIVE W8_LIVE_TWIN items (card 12976; twin-law per item, nm-\n" \
+        "        verified gone at tip; SUPERSEDED rollup owed the 5 named " \
+        "live items minus nothing else — W13 (card 13088) adds the FOURTH bucket: " \
         "the ONE measured twin-DEAD item (W13_DEAD_TWIN, receipt owned by the " \
         "wave gate card), never a silent other; W15c (card 13137) adds the " \
         "FIFTH bucket: the THREE measured twin-DEAD items the block_bio gain " \
         "exposes (W15C_DEAD_TWIN, receipts owned by the wave gate card)"
-    assert len({(r[0], r[1]) for r in RECEIPTS}) == 144
+    assert len({(r[0], r[1]) for r in RECEIPTS}) == 86   # W19-era face
     # universe-scope face present PER ITEM (COMMIT-2 dispositions read it):
     assert all(r[0] in S2REL and r[5]["r0"] for r in RECEIPTS)
-    assert sum(1 for r in RECEIPTS if "DEAD-VIA-HOLDER" in r[4]) == 56
-    assert len({r[1] for r in RECEIPTS}) == 119
+    assert sum(1 for r in RECEIPTS if "DEAD-VIA-HOLDER" in r[4]) == 35  # W19
+    assert len({r[1] for r in RECEIPTS}) == 75   # W19-era
     # no twin-dead receipt may name a System.map symbol (raw face): the five
     # provided items are the ONLY map-present rows among the 144.
     assert sum(1 for r in RECEIPTS if r[5]["sysmap_types"]) == 5

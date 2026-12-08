@@ -147,25 +147,34 @@ GCC_REC = ["-std=gnu89", "-Os", "-mno-sse", "-mno-sse2", "-mno-80387",
            "-fno-stack-protector", "-fno-pic"]
 DEF_TYPES = set("TDRBVW")
 WORLD_OFF = ("arch/x86/boot/", "arch/x86/entry/vdso/")
-TOTAL_F4 = 563   # W15c-era (card 13137): 560 + the THREE measured twin-DEAD
+TOTAL_F4 = 497   # W19-era (card 13216): 563 - 66 ELIMINATED dead-reference
+# pairs (58 twin receipts + 5 W8-live + 3 W15c, ALL gcc-twin-absent,
+# MEASURED on the fresh tip harvest; the 5 __init_end link-PROVIDED rows
+# SURVIVE; SUPERSEDED W15c-era: 563).
 # items the block_bio gain exposes (W15C_DEAD_TWIN, receipts owned by the
 # wave's gate card — raw scoreboard law AM55: the face MOVES BY NAME, never
 # silently). SUPERSEDED W13-era (card 13088): 559 + the ONE measured twin-DEAD
 # item the fs_exec gain exposes (W13_DEAD_TWIN). W8-era: 554 + the 5 NAMED
 # W8-live items.
-K7_COUNT = 410
-TWIN_ITEMS = 144
-TWIN_RECEIPTS = 139
-PROVIDED_ITEMS = 5          # the __init_end class: 4 K6 + 1 K1b, sysmap `?`
-LIVE_F4 = 5                 # W8-era: 559 - 410 - 139 receipts - 5 link-provided
+K7_COUNT = 410                # UNMOVED by the W19 laws (measured at tip)
+TWIN_ITEMS = 86               # W19-era face, receipts-86.json
+TWIN_RECEIPTS = 81
+PROVIDED_ITEMS = 5            # UNMOVED: the __init_end class (4 K6 + 1 K1b,
+                              #   sysmap `?`) SURVIVES the W19 laws intact
+LIVE_F4 = 0                   # W19: 497 - 410 - 81 - 5 - 1 - 0 = EXACTLY ZERO —
                             #   = EXACTLY the 5 NAMED W8-live twin items below;
                             #   receipts owned by their own card — not closed here
-W8_LIVE_TWIN = {            # NEW live-F4 items the 7 accepted block units expose
-    ('block_blk-merge.c.i', '__bio_crypt_free_ctx'),
-    ('block_blk-merge.c.i', '__blk_crypto_rq_put_keyslot'),
-    ('block_blk-mq.c.i', '__blk_crypto_free_request'),
-    ('block_blk-mq.c.i', '__blk_crypto_rq_bio_prep'),
-    ('block_blk-mq.c.i', '__blk_crypto_rq_get_keyslot')}
+W8_LIVE_TWIN = set()          # W19 (card 13216): ALL FIVE ELIMINATED at tip —
+                              #   nm-verified ABSENT from the fresh blk-merge.o/
+                              #   blk-mq.o harvest bytes; every one GCC-TWIN-
+                              #   ABSENT (the const-stub-fold + dead-tail laws
+                              #   ate the refs — the engine now MATCHES the
+                              #   twin). SUPERSEDED W8-era named five (dead-
+                              #   reference class, twin-absent): blk-merge
+                              #   __bio_crypt_free_ctx, __blk_crypto_rq_put_
+                              #   keyslot; blk-mq __blk_crypto_free_request,
+                              #   __blk_crypto_rq_bio_prep, __blk_crypto_rq_get_
+                              #   keyslot. The W8 residue CLOSED BY ELIMINATION.
 W13_DEAD_TWIN = {           # M4 W13 (card 13088): the fs_exec.c.i gain EXPOSES
     ('fs_exec.c.i', '__compiletime_assert_309')}
                             # one twin-DEAD item — MEASURED at r2 hands, never
@@ -180,10 +189,14 @@ W13_DEAD_TWIN = {           # M4 W13 (card 13088): the fs_exec.c.i gain EXPOSES
                             # census row below only makes the RAW scoreboard
                             # truthful: raw c-F4 559 -> 560 BY THIS MEASURED
                             # item, K7 410 UNMOVED, twin face +1 BY NAME.
-W15C_DEAD_TWIN = {          # M4 W15c (card 13137): the block_bio.c.i gain
-    ('block_bio.c.i', '__bio_crypt_advance'),      # EXPOSES THREE twin-DEAD
-    ('block_bio.c.i', '__bio_crypt_clone'),         # items — MEASURED at
-    ('block_bio.c.i', '__bio_crypt_free_ctx')}      # own hands, never
+W15C_DEAD_TWIN = set()      # W19 (card 13216): the THREE block_bio items
+                            #   ELIMINATED at tip (nm-verified on the fresh
+                            #   harvest; same K5-FOLDED-BRANCH-CALL twin-
+                            #   absent class) — SUPERSEDED W15c named three:
+                            #   __bio_crypt_advance, __bio_crypt_clone,
+                            #   __bio_crypt_free_ctx. M4 W15c (card 13137):
+                            #   the block_bio.c.i gain EXPOSES THREE twin-DEAD
+                            #   items — MEASURED at own hands, never
                             # assumed: blcc's bio.o carries the three U rows
                             # (the K5-FOLDED-BRANCH-CALL class W13 named, at
                             # scale: crypto/blk-crypt refs under a folded
@@ -247,9 +260,32 @@ except OSError:
     _STREAMS = []
 _HAVE = os.path.isdir(LAB) and os.path.isdir(STREAMS) and len(_STREAMS) == 706
 
-RECEIPTS = json.load(open(os.path.join(FIX, "receipts-144.json")))
+RECEIPTS = json.load(open(os.path.join(FIX, "receipts-86.json")))
+# SUPERSEDED (M4 W19, card 13216 / MC 12404.2.226): receipts-144.json.
+# The dead-reference/section emission laws (COMMIT-1 CL-5..CL-8) ELIMINATED
+# 58/139 twin receipts + ALL 5 W8-live items + ALL 3 W15c items from the
+# corpus face - 66 live pairs GONE, every one GCC-TWIN-ABSENT (fixture roll
+# field GCC-TWIN-ABSENT, disposition RECEIPTABLE-DEAD(twin-nm)): the engine
+# now AGREES WITH THE TWIN on all 66. Raw c-F4 563->497, K7 410 UNMOVED,
+# LIVE-F4 RESIDUE 5->0 (the W8 crown row - every live undefined reference
+# the corpus ever carried is now twin-dead receipted, link-provided, or
+# K7-legal). The 5 __init_end link-PROVIDED rows SURVIVE UNMOVED. 86 rows
+# ride the new face (per-item legs live, leg2 bare-link RED named, holders
+# twin-dead re-checked live).
 S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w18.json")))
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w19.json")))
+# SUPERSEDED (M4 W19, card 13216 / MC 12404.2.226): accepted-672-shas-w18.json
+# — the NAME SET UNCHANGED (672, SET-EQUAL both ends, RC_HIST EXACT
+# {0:672,2:29,3:5} at base AND tip harvests), 337/672 accepted objects
+# RESEALED BY BYTE-MOVE under the W19 dead-reference/section emission laws
+# (base engine byte-IDENTICAL to the w18 face — drift=0, the engine-identity
+# proof; every move NAMED in .tmp/m4-w19-build/logs/w19-named-moves.txt with
+# per-object SECTION receipts w19-moved-receipts.jsonl: dead-call removal +
+# .text->.init.text attribution; newU-objects=0 — the laws NEVER add a
+# reference); accept_guard PASS rc0 on the w19 face, planted under-claim
+# SCREAMS rc6, selftest rc0. RED-FIRST of this retarget: the leg FAILED BY
+# NAME at the tip harvest on the 337-move census BEFORE the face moved
+# (logs/w19-frozen-leg-REDFIRST.txt). W-LINK-1 precedent (moved=43) rides.
 # SUPERSEDED (M4 W18, card 13206 / MC 12404.2.225): accepted-670-shas-wlink1.json
 # — the W-LINK-1 sealed face — stays byte-identical beside this row. The
 # WALLS-FALL move: NAMES 670->672 (lost=[] gained=[arch_x86_lib_delay.c.i,
@@ -638,12 +674,12 @@ def test_wbz2_why_face_holders_and_class_partition_pinned():
     tper, _ = _twin_symbols()
     from collections import Counter
     hist = Counter(r[2] for r in RECEIPTS)
-    assert dict(hist) == {"K1b-DEAD-COPY-UNUSED-STATIC": 45, "K3-ASSERT-DEAD-BRANCH": 38,
-                          "K5-FOLDED-BRANCH-CALL": 33, "K6-LIVE-DATA-NO-DEFINER": 17,
-                          "K1a-DEAD-COPY-ZERO-SITE-INLINE": 10,
-                          "K1c-DEAD-COPY-OTHER-HOLDER": 1}, dict(hist)
+    assert dict(hist) == {"K3-ASSERT-DEAD-BRANCH": 26, "K1b-DEAD-COPY-UNUSED-STATIC": 25,
+                          "K6-LIVE-DATA-NO-DEFINER": 14,
+                          "K5-FOLDED-BRANCH-CALL": 11,
+                          "K1a-DEAD-COPY-ZERO-SITE-INLINE": 10}, dict(hist)  # W19-era 86-row face
     vh = sum(1 for r in RECEIPTS if "DEAD-VIA-HOLDER" in r[4])
-    assert vh == 56, vh
+    assert vh == 35, vh   # W19-era (86-row face)
     bad = []
     for st, item, klass, roll, verdict, ev in RECEIPTS:
         if "DEAD-VIA-HOLDER" not in verdict:
@@ -672,6 +708,7 @@ def test_wbz2_live_f4_zero_final_dispositions():
     provided = [r for r in RECEIPTS if instr_class(r[4]) == prov]
     receipts = [r for r in RECEIPTS if r[4].startswith("RECEIPTABLE-DEAD")]
     assert len(receipts) == TWIN_RECEIPTS and len(provided) == PROVIDED_ITEMS
+    # W19: PROVIDED UNMOVED — all five __init_end rows SURVIVE the wave.
     assert all(r[1] == "__init_end" for r in provided), provided
     assert {r[0] for r in provided} == {
         "arch_x86_mm_init.c.i", "init_main.c.i", "kernel_printk_printk.c.i",
@@ -679,14 +716,14 @@ def test_wbz2_live_f4_zero_final_dispositions():
     assert all(r[5]["sysmap_types"] and all(t in "?A"
                for t in r[5]["sysmap_types"]) for r in provided), provided
     k5 = [r for r in RECEIPTS if r[2].startswith("K5")]
-    assert len(k5) == 33 and all(
+    assert len(k5) == 11 and all(   # W19-era: 22 K5 refs ELIMINATED at tip
         r[4].startswith("RECEIPTABLE-DEAD(twin-nm)")
         and r[5]["r0"] == "VMLINUX-LINKED" for r in k5)
     from collections import Counter
     roll = Counter(instr_class(r[4]) for r in RECEIPTS if r[2].startswith("K6"))
-    assert roll == {"RECEIPTABLE-DEAD(twin-nm)": 9,
+    assert roll == {"RECEIPTABLE-DEAD(twin-nm)": 6,
                     "RECEIPTABLE-DEAD(TU-outside-vmlinux-link)": 4,
-                    "LEDGER-ARTIFACT(link-provided)": 4}, dict(roll)
+                    "LEDGER-ARTIFACT(link-provided)": 4}, dict(roll)  # W19-era
     live = (TOTAL_F4 - K7_COUNT - TWIN_RECEIPTS - PROVIDED_ITEMS
             - len(W13_DEAD_TWIN) - len(W15C_DEAD_TWIN))   # W13 (card 13088):
     # the FOURTH bucket — the ONE
@@ -699,5 +736,5 @@ def test_wbz2_live_f4_zero_final_dispositions():
     # twin-dead + 3 W15c named twin-dead + the 5 W8-live residue; identity
     # NAMED per item, the census leg pins the SETS, this leg pins the
     # ARITHMETIC. No fake-close, no fake-open.
-    assert live == LIVE_F4 == 5, "live-F4 %d — W8-era law owes EXACTLY the 5 " \
-        "or an honest residue NAMED per item (no fake-closes)" % live
+    assert live == LIVE_F4 == 0, "live-F4 %d — W19 law: the W8 residue is " \
+        "ELIMINATED to EXACTLY zero, twin-law per item (no fake-closes)" % live
