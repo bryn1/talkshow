@@ -371,14 +371,23 @@ class AsmParseMixin:
         ins: List[ast.Node] = []
         clo: List[str] = []
         labels: List[str] = []
+        # M4 W18 D2 (MC 12404.2.225, THE delay.o door): a section list
+        # also ENDS at the closing ')' — the empty-final-section posture
+        # `asm(t : outs : )` (arch/x86/lib/delay.c delay_loop VERBATIM,
+        # the base face `asm constraint must be a single string literal`,
+        # found ')'). gcc-11.4 receipts (own hands, -Os -std=gnu89):
+        # `asm("nop" : : );` `asm("nop" : );` `asm("nop" : : : );`
+        # `asm("nop" : "+a"(x) : );` `asm("nop" : "+a"(x) : : );` ALL
+        # rc0 (battery a01/a02). The FOURTH-COLON empty-labels refusal
+        # below is UNMOVED (gcc rc1, MC 12506 face, h06).
         if self.s.accept_punct(":"):
-            if not self.s.at_punct(":"):
+            if not (self.s.at_punct(":") or self.s.at_punct(")")):
                 outs = self._asm_operand_list()
             if self.s.accept_punct(":"):
-                if not self.s.at_punct(":"):
+                if not (self.s.at_punct(":") or self.s.at_punct(")")):
                     ins = self._asm_operand_list()
                 if self.s.accept_punct(":"):
-                    if not self.s.at_punct(":"):
+                    if not (self.s.at_punct(":") or self.s.at_punct(")")):
                         clo = self._asm_clobber_list(t)
                     if self.s.accept_punct(":"):
                         if self.s.at_punct(")"):

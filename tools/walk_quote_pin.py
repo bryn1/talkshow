@@ -38,12 +38,23 @@ that missing instrument:
   LAW          — the two texts must be BYTE-IDENTICAL; a planted WRONG quote
                  goes rc!=0 and NAMES the mismatch (both texts printed).
 
-usage: walk_quote_pin.py check  <ledger.md> <walk-log>
+ALLCLEAR MODE (M4-CLOSE W18, MC 12404.2.225): when a walk holds ZERO RED
+diagnostics the LEDGER's WALK-PIN section carries the CURRENT pin =
+`WALK-ALLCLEAR` — the pin ceremony for a wall-free walk. rc0 iff the section
+marker says WALK-ALLCLEAR AND the walk log holds no RED; a marker naming a
+literal sentence against a clean walk (or ALLCLEAR against a walk that DOES
+speak a RED) is the ceremony Lying — rc6 scream, both halves printed. The
+`check` mode above is UNMOVED: an ALLCLEAR pin never cross-checks via check
+(rc4 vacuous would answer), a literal pin never via allclear.
+
+usage: walk_quote_pin.py check     <ledger.md> <walk-log>
+       walk_quote_pin.py allclear  <ledger.md> <walk-log>
        walk_quote_pin.py selftest
-exit: 0 QUOTE-PIN OK | 2 usage/preflight (unreadable input)
+exit: 0 QUOTE-PIN OK / ALLCLEAR OK | 2 usage/preflight (unreadable input)
      | 3 extraction home missing (no WALK-PIN section, or no CURRENT-pin
        marker inside it) | 4 walk log holds NO RED at all
-       (a vacuous walk is never a witness) | 6 QUOTE MISMATCH (both printed).
+       (a vacuous walk is never a witness) | 6 QUOTE MISMATCH / ALLCLEAR
+       SCREAM (both printed).
 """
 import os
 import re
@@ -134,13 +145,42 @@ def do_check(ledger, walklog):
     return 6
 
 
+ALLCLEAR = "WALK-ALLCLEAR"
+
+
+def do_allclear(ledger, walklog):
+    """W18 WALK-ALLCLEAR ceremony (MC 12404.2.225): rc0 iff the LEDGER pin
+    IS `WALK-ALLCLEAR` AND the walk holds zero REDs; rc3 no extraction home;
+    rc6 SCREAM when either half of the ceremony lies (printed both)."""
+    for p, what in ((ledger, "LEDGER"), (walklog, "walk log")):
+        if not os.path.isfile(p):
+            print("E2: %s not readable: %s" % (what, p))
+            return 2
+    lq = ledger_quote(ledger)
+    if lq is None:
+        print("E3: no extractable CURRENT pin in %s — the ALLCLEAR ceremony "
+              "needs the WALK-PIN section marker" % ledger)
+        return 3
+    wq = walk_quote(walklog)
+    if lq == ALLCLEAR and wq is None:
+        print("ALLCLEAR OK — the walk log holds ZERO REDs and the LEDGER "
+              "carries the CURRENT pin = `%s`" % ALLCLEAR)
+        return 0
+    print("ALLCLEAR SCREAM — the ceremony and the walk disagree:")
+    print("  LEDGER pin: " + lq)
+    print("  WALK first-RED: %s" % (wq if wq is not None else "(none)"))
+    return 6
+
+
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else ""
     if mode == "selftest":
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import walk_quote_pin_selftest  # noqa: E402
         sys.exit(walk_quote_pin_selftest.main())
-    if mode == "check" and len(sys.argv) == 4:
-        sys.exit(do_check(sys.argv[2], sys.argv[3]))
-    print("E2: usage: walk_quote_pin.py check <ledger.md> <walk-log> | selftest")
+    if mode in ("check", "allclear") and len(sys.argv) == 4:
+        sys.exit(do_check(sys.argv[2], sys.argv[3]) if mode == "check"
+                   else do_allclear(sys.argv[2], sys.argv[3]))
+    print("E2: usage: walk_quote_pin.py check|allclear <ledger.md> "
+          "<walk-log> | selftest")
     sys.exit(2)

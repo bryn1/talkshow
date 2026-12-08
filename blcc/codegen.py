@@ -906,7 +906,15 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             wsz = 1
             if isinstance(pty, ast.StructType):
                 psz = self._size(pty, p)
-                if pty.is_union or self._struct_has_fp(pty):
+                # M4 W18 D1 callee twin (MC 12404.2.225): the union
+                # exclusion retires — the INTEGER-class union rides the
+                # SHIPPED incoming-word law (one GP ≤8, the pair 9..16,
+                # the W-X MEMORY stack words >16, the align>8 KEEP-LOUD
+                # riding through) — the spill-to-slot copy is bytes, the
+                # symmetric twin of the caller arm (run-pair receipts
+                # v01..v05). fp unions keep this sentence VERBATIM via
+                # the member-walking `_struct_has_fp`.
+                if self._struct_has_fp(pty):
                     self._err(fd, "'struct' passed by value is 'struct "
                               "assignment' (§5) — pass a pointer",
                               p.name or fd.name, "asm")

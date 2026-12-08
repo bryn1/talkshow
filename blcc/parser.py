@@ -3127,6 +3127,16 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 self.define(name, ("var", ty), pos)
             init = self.parse_initializer() if self.s.accept_punct("=") else None
             if init is not None:
+                # M4 W18 D3 (MC 12404.2.225): the designated-string-row
+                # completion runs on the RAW initializer BEFORE the
+                # shipped normalizer — only here are the top-level Desig
+                # nodes visible (see `_complete_desig_char_rows`). Every
+                # node it does NOT complete rides `_norm_init` EXACTLY as
+                # before; the post-norm `_complete_unsized` home below is
+                # UNMOVED (its folded shapes already sized, its LOUD
+                # posture is the shipped a05-a08 face).
+                ty = self._complete_desig_char_rows(ty, init, pos)
+            if init is not None:
                 # M4 W-T COMMIT-1: the §1 row 11 decl-position unwrap
                 # MOVED into _norm_init (ONE home, now at every depth)
                 # — the byte-identical law is stated ONCE.
@@ -3753,6 +3763,62 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             return ty
         return ast.ArrayType(ty.file, ty.line, ty.col, ty.inner,
                              ast.IntLit(ty.file, ty.line, ty.col, n))
+
+    def _complete_desig_char_rows(self, ty, init, at):
+        """M4 W18 D3 DESIGNATED-ROW completion at the ONE fold home —
+        the reason row superseding the W15e hold for THIS posture: an
+        UNSIZED array whose ELEMENT is a sizeof-1 (char) ROW, written as
+        a brace list of TOP-LEVEL INDEX designators, completes to
+        max-index+1 (C 6.7.9 §22) so the PARSE-time fold (the ARRAY_SIZE
+        law the ethtool common.c:199:1 static assert rides — the VERBATIM
+        base wall) sees a size. EQUALITY, not a second layout law: the
+        completion returns a SIZED node, the SAME home's shipped normalizer
+        run immediately after expands the designators into the padded
+        positional list (§1 row 10 — the padded length IS max+1), and the
+        shipped `_fill_plan` + §14 exact-fit row emitter consume it
+        unchanged — fold and layout answer the SAME count by construction
+        (battery t01 run-pair + t02 .data byte bar). PURELY ADDITIVE:
+        every other node returns UNCHANGED — the NON-designated QUALIFIED
+        row hold (a08, the accepted-layout posture W15e priced) needs NO
+        designator and stays fold-LOUD (h04); STRUCT-element tables never
+        enter the sizeof-1 gate (h05 witnesses the UNMOVED rc0 posture);
+        MIXED positional/designated rows, field/path designators and
+        ranges keep the shipped LOUD/normalizer posture (h07); an
+        un-foldable index returns the node UNCHANGED and the shipped
+        §1 row-10 sentence answers downstream — never a swallowed raise."""
+        from blcc.types import TYPE_SIZE
+        outer, quals = ty, []
+        while isinstance(outer, ast.Qualified):
+            quals.append(outer.qual)
+            outer = outer.inner
+        if not isinstance(outer, ast.ArrayType) or outer.size is not None:
+            return ty
+        row = outer.inner
+        row_inner = row.inner if isinstance(row, ast.ArrayType) else None
+        while isinstance(row_inner, ast.Qualified):
+            row_inner = row_inner.inner
+        if not (isinstance(row, ast.ArrayType)
+                and isinstance(row_inner, ast.BuiltinType)
+                and TYPE_SIZE.get(row_inner.name) == 1):
+            return ty                       # non-char element: UNMOVED
+        if not isinstance(init, ast.InitList) or not init.items or \
+                not any(isinstance(it, ast.Desig) for it in init.items) or \
+                not all(isinstance(it, ast.Desig) for it in init.items):
+            return ty                       # mixed/flat: shipped posture
+        idxs = []
+        for it in init.items:
+            if len(it.desigs) != 1 or it.desigs[0][0] != "i":
+                return ty                   # field/path/range: shipped
+            try:
+                idxs.append(self._desig_idx(it.desigs[0][1], at))
+            except DiagError:
+                return ty                   # un-foldable: shipped LOUD
+        n = max(idxs) + 1
+        sized = ast.ArrayType(ty.file, ty.line, ty.col, row,
+                              ast.IntLit(ty.file, ty.line, ty.col, n))
+        for q in reversed(quals):           # C 6.7.3 §5 shape preserved
+            sized = ast.Qualified(ty.file, ty.line, ty.col, q, sized)
+        return sized
 
     def _norm_init_lit(self, ty, init, at):
         """M4 W15d: the §1 row 11 COMPOUND-LITERAL caller of the ONE

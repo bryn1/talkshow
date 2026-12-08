@@ -950,8 +950,19 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
                 # M4 W-X (MC 12756): MEMORY (>16) ships here too — the
                 # size-class EXTENSION of this same law home (the ≤16
                 # pair arm unchanged, see the MEMORY branch).
-                if not named or aty.is_union or \
-                        self._struct_has_fp(aty):
+                # M4 W18 D1 (MC 12404.2.225, THE PIN SITE): the UNION
+                # exclusion retires for the MEASURED closed set (census:
+                # sigval_t/l1_cache/sctp_cmsg_t one-word, inet_addr/
+                # entry_union pair, devlink_param_value/apic_ir MEMORY —
+                # all INTEGER-class, all shipped size classes; gcc-twin
+                # run-pair receipts v01..v05). A SysV INTEGER-class union
+                # is copied WORD-WISE exactly like the struct twin —
+                # `_struct_has_fp` walks union MEMBERS, so an fp union
+                # (SSE class, outside the set) keeps this sentence
+                # VERBATIM, and NO-named (unprototyped/builtin) keeps it
+                # by the shipped `named` guard. Blanket law NO: this is
+                # the same word-copy home the struct crowd already rides.
+                if not named or self._struct_has_fp(aty):
                     self._err(a, "'struct' passed by value is 'struct "
                               "assignment' (§5) — pass a pointer", "call")
                 if self._size(aty, a) > 16:

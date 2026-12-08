@@ -160,6 +160,26 @@ def main():
         # E2: unreadable inputs.
         leg("unreadable-input", 2, wqp.do_check(led, os.path.join(d, "nope")))
 
+        # ---- W18 ALLCLEAR legs (MC 12404.2.225): the wall-free ceremony.
+        ac_led = _w("LEDGER-allclear.md", LEDGER_TMPL.format(
+            quote="WALK-ALLCLEAR"), d)
+        clean = _w("walk-clean2.txt", "  CC      all done\n", d)
+        # GREEN control: ALLCLEAR marker in the home + zero-RED walk.
+        leg("allclear-green", 0, wqp.do_allclear(ac_led, clean))
+        # SCREAM leg 1 (RED-first, the ceremony lying LEDGER-side): ALLCLEAR
+        # against a walk that DOES speak a RED — rc6, never a silent pass.
+        leg("allclear-scream-ledger-lies", 6, wqp.do_allclear(ac_led, walk))
+        # SCREAM leg 2 (walk lying): a LITERAL pin demanded ALLCLEAR against
+        # a clean walk — rc6.
+        leg("allclear-scream-walk-side", 6, wqp.do_allclear(led, clean))
+        # rc3: no extraction home for the ceremony.
+        leg("allclear-no-section", 3, wqp.do_allclear(nom, clean))
+        # UNMOVED: the check mode refuses an ALLCLEAR pin over a clean walk
+        # exactly as before — rc4 vacuous walk, never rc0 through the back
+        # door (the modes do not substitute).
+        leg("check-mode-allclear-pin-vacuous", 4,
+            wqp.do_check(ac_led, clean))
+
     if fails:
         print("WQP-SELFTEST FAILED legs: %s" % fails)
         return 1
