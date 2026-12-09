@@ -1325,18 +1325,31 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         if isinstance(s, ast.ExprStmt):
             e = s.expr
             if isinstance(e, ast.Assign) and isinstance(e.target, ast.Ident):
-                rec, val = e.target.name, self._asm_const(e.value)
+                # W20b SOUND NARROWING (MC 13255, ty-cast run-pair RED
+                # receipt): the map records ONLY a store of a LITERAL or
+                # a CLOSED-CONSTANT CALL/identity result it can re-derive
+                # — NOT the result of a fold through a CONVERSION: the
+                # shipped cast fold returns the operand UNWRAPPED across
+                # narrowing widths (its WHG-B width law covers Binary;
+                # plain casts are i128-only here, types.py `Cast` arm),
+                # so `char v = 250; x = (unsigned char)v;` must NOT
+                # record `x` at all — the emitted conversion is correct,
+                # the recorded constant would not be. The dax/truncate
+                # homes this map exists for store a CLOSED STUB CALL
+                # (`dax = dax_mapping(mapping)` -> 0), which this shape
+                # still records.
+                rec, val = e.target.name, self._w20_recordable(e.value)
             elif isinstance(e, ast.AssignOp) \
                     and isinstance(e.target, ast.Ident):
                 # the binary node the compound assignment MEANS, folded at
                 # the ONE entry (so `x &= 0` answers through ROOT-2)
                 rec = e.target.name
-                val = self._asm_const(ast.Binary(s.file, s.line, s.col,
-                                                 e.op[:-1], e.target,
-                                                 e.value))
+                val = self._w20_recordable(ast.Binary(
+                    s.file, s.line, s.col, e.op[:-1],
+                    e.target, e.value))
         elif isinstance(s, ast.VarDecl) and s.init is not None \
                 and not s.is_static and not s.is_extern:
-            rec, val = s.name, self._asm_const(s.init)
+            rec, val = s.name, self._w20_recordable(s.init)
         if rec is None or val is None or not isinstance(val, int):
             return
         if rec in getattr(self, "_const_loc_off", frozenset()):
@@ -1349,6 +1362,34 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         except DiagError:
             return                      # unknown width: the shipped route
         m[rec] = self._wrapw(val, w, not is_unsigned(ent[2]))
+
+
+    def _w20_recordable(self, node):
+        """The W20b SOUND-NARROWED record value: the fold's answer, but
+        ONLY for a subtree that never passes through a CONVERSION (the
+        shipped cast fold returns narrowing casts UNWRAPPED — see the
+        `_w20_post` row; a recorded constant must be the value the store
+        WRITES, and through a cast only the EMITTER knows that width).
+        Literals, closed-stub-call results, and pure arithmetic on map
+        values record; casts refuse."""
+        def conv(n):
+            if isinstance(n, ast.Cast):
+                return True
+            if dataclasses.is_dataclass(n) and not isinstance(n, type):
+                for fl in dataclasses.fields(n):
+                    v = getattr(n, fl.name)
+                    if isinstance(v, (list, tuple)):
+                        if any(conv(x) for x in v
+                               if dataclasses.is_dataclass(x)
+                               and not isinstance(x, type)):
+                            return True
+                    elif dataclasses.is_dataclass(v) \
+                            and not isinstance(v, type) and conv(v):
+                        return True
+            return False
+        if conv(node):
+            return None
+        return self._asm_const(node)
 
     def _ends_unconditional(self, s) -> bool:
         """CL-6 predicate (emission-decoupled, so no stale state): does

@@ -1653,3 +1653,27 @@ therefore cannot reach rc0 at this wave's bytes (3 named undefined
 references); the honest gate answer is PARTIAL with the ≤2 NAMED classes
 above and the full 22-name accounting here. tests/test_core_m4w20b.py:
 6 door legs RED at base / GREEN at tip, 4 negative legs GREEN at both.
+
+W20b COMMIT-1b {SOUNDNESS-1b} (same card, faces found by the plain suite,
+2934P/4F -> named): the plain suite at the tip bytes named FOUR moves, all
+measured to the oracle's side — (1) ty-cast run-pair RED: the reopened map
+RECORDED a store through a narrowing conversion, whose fold answers
+UNWRAPPED (the shipped cast fold wraps only across i128; types.py `Cast`
+arm) — the map now records LITERALS, closed-call/identity results and
+conversion-free arithmetic ONLY (`_w20_recordable`; the dax home this map
+exists for stores a closed stub call and still records); (2) signmix
+run-pair RED: with the map live, `ui ? -1 : 1u` folded at the ONE entry
+and the fold returned the ARM value, not the value of the conditional —
+the `?:` answers the taken arm converted to the COMMON TYPE OF BOTH ARMS
+(C11 6.5.15, the emitter's `_ex_cond` law; the fold now re-wraps through
+the same `_common_ty` the Binary width law rides, and answers unwrapped
+only where the type is unnamed — the legacy NAMED law); battery legs
+test_d1b_map_never_records_through_a_conversion +
+test_d1b_folded_cond_lands_the_common_type (run-pairs, GREEN at base's
+no-map face too — they pin the map NEVER LYING, not a door). (3) f12 +
+(4) w2 are FACE RETARGETS measured against the seed-config twin: the dead
+static function and the `probe_rt && 0` arm now die WITH their references,
+blcc == twin == the row's other side (the w2 shape rides the W20 ROOT-2
+NAMED limit: a non-volatile global read is droppable; READ_ONCE remains
+the refused asm-statement-expr). 66 -> 66 objects moved nothing in the
+678-count; the march retakes at these bytes.

@@ -97,7 +97,13 @@ ROWS = {
     "f09-compiletime-assert": (F09, set(), set()),
     "f10-sizeof-cond": (F10, {"live_callee"}, {"live_callee"}),
     "f11-enum-cond": (F11, set(), set()),
-    "f12-static-only-dead-KEEP": (F12, {"q"}, set()),
+    # M4 W20b (MC 13255) FACE RETARGET: the DEAD-STATIC-FUNCTION LAW
+    # (codegen text-reachability) now drops `only_dead` whose only
+    # caller died with the f01-class fold — the reference to `q` goes
+    # WITH the body, exactly the twin’s face (the KEEP row pinned the
+    # pre-W20b over-keep; key name kept stable for the collected-name
+    # law, posture retargeted by measurement, not blind).
+    "f12-static-only-dead-KEEP": (F12, set(), set()),
     "f13-volatile-cond-KEEP": (F13, {"dead_callee"}, {"dead_callee"}),
     "f14-asm-goto-label-KEEP": (F14, set(), set()),
     "f15-dead-extern-addr": (F15, set(), set()),

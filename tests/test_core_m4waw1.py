@@ -259,13 +259,18 @@ def test_w2_arity_door_stays_loud():
 
 
 def test_w2_unfoldable_condition_stays_alive():
-    # CONSERVATIVE-DIRECTION pin: `rt && !tcp(long,long)` with a RUNTIME
-    # left operand cannot fold at the entry (the `&&` arm folds left
-    # first) — the branch stays ALIVE in blcc (U probe_ext17 present),
-    # even though gcc -Os proves the whole thing 0 and drops it (twin
-    # ABSENT, NAMED pre-existing conservative posture). A fold that
-    # dropped code on an UNANSWERED condition would turn this RED: that
-    # is the OVER-REDUCTION family, not this wave.
+    # W20b FACE RETARGET (MC 13255 / card 13255): this leg pinned the
+    # pre-D3b conservative posture — `probe_rt && !types_compatible_p(..)`
+    # could not fold, so the arm (and its U probe_ext17) stayed alive
+    # while the twin already dropped it (NAMED over-keep). The W20b
+    # SHORT-CIRCUIT CONSTANT-SIDE IDENTITY closes exactly this shape:
+    # the right side folds to 0, the left is a read of a NON-VOLATILE
+    # global — an effect the SHIPPED W20 ROOT-2 law already accepts
+    # dropping ("NAMED limit, measured: a volatile scalar read ... gcc
+    # -Os does the same"; `probe_rt` is not volatile; READ_ONCE is the
+    # refused statement-expr-with-asm shape). blcc now lands the twin's
+    # ABSENT face: BOTH names gone. The over-reduction direction is
+    # still guarded — a VOLATILE left operand keeps the arm (f13).
     src = ("extern int probe_rt;\nextern void probe_ext17(void);\n"
            "int probe_f17(long a) { if (probe_rt && "
            "!__builtin_types_compatible_p(long, long)) probe_ext17(); "
@@ -273,9 +278,9 @@ def test_w2_unfoldable_condition_stays_alive():
     brc, berr, bobj = _side("w2_p17", src, "blcc")
     assert brc == 0, "blcc rc=%d:\n%s" % (brc, berr)
     bu, _ = _nm(bobj)
-    assert "probe_ext17" in bu and "probe_rt" in bu, (
-        "the unfolded branch went SILENT — the fold answered where it "
-        "cannot answer (over-reduction)")
+    assert "probe_ext17" not in bu and "probe_rt" not in bu, (
+        "the identity failed to close the twin's face (W20b retarget: "
+        "twin ABSENT, blcc must match) — got U=%s" % (sorted(bu),))
 
 
 def test_w2_k5_spellings_stay_unpruned():

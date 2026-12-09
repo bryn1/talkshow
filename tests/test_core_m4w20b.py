@@ -98,6 +98,21 @@ def nm_has(path, name):
     return False
 
 
+def run_pair(tmp_path, tag, src):
+    """Compile+LINK with both compilers and run both binaries; returns
+    (gcc_rc, blcc_rc, blcc_link_stderr)."""
+    s = tmp_path / (tag + ".c")
+    s.write_text(src)
+    g = tmp_path / (tag + ".g")
+    b = tmp_path / (tag + ".b")
+    gr = gcc([str(s), "-o", str(g)])
+    assert gr.returncode == 0, "oracle link:\n" + gr.stderr
+    br = blcc([str(s), "-o", str(b)])
+    assert br.returncode == 0, "blcc link:\n" + br.stderr
+    return (subprocess.run([str(g)], capture_output=True, timeout=60).returncode,
+            subprocess.run([str(b)], capture_output=True, timeout=60).returncode)
+
+
 def build(tmp_path, tag, src):
     s = tmp_path / (tag + ".c")
     s.write_text(src)
@@ -397,3 +412,54 @@ def test_d3c_section_is_placement_not_liveness(tmp_path):
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))
+
+
+# ------------------------------------------------------- D1b SOUNDNESS -----
+# Two run-pair teeth the map ITSELF must never lie through (both measured
+# RED on the tip bytes mid-wave, MC 13255, then fixed at their homes):
+# (a) a store THROUGH A CONVERSION must not RECORD (the shipped cast fold
+#     answers narrowing casts UNWRAPPED — recording it would bank a wrong
+#     constant the emitter never writes);
+# (b) a folded `?:` answers the taken arm CONVERTED TO THE COMMON TYPE OF
+#     BOTH ARMS (C11 6.5.15) — `(ui ? -1 : 1u)` IS 4294967295, not -1.
+
+D1B_A_C = r"""
+int main(void)
+{
+	int x = 0;
+	char v = 250;
+	x = (int)(unsigned char)v;
+	if (x != 250)
+		return 1;
+	return 0;
+}
+"""
+
+D1B_B_C = r"""
+int main(void)
+{
+	unsigned ui = 1;
+	long L;
+	L = (ui ? -1 : 1u);
+	if (L != 4294967295L)
+		return 1;
+	return 0;
+}
+"""
+
+
+def test_d1b_map_never_records_through_a_conversion(tmp_path):
+    """run-pair: the map answers LITERALS and closed-call results only;
+    `x = (int)(unsigned char)v;` must EMIT the real conversion and stay
+    un-recorded — both compilers run to rc0 (the RED was blcc rc1: the
+    recorded -6 folded the guard wrong)."""
+    g_rc, b_rc = run_pair(tmp_path, "d1ba", D1B_A_C)
+    assert (g_rc, b_rc) == (0, 0), (g_rc, b_rc)
+
+
+def test_d1b_folded_cond_lands_the_common_type(tmp_path):
+    """run-pair: with `ui` map-recordable (a literal 1) the `?:` folds;
+    the fold now re-wraps through `_common_ty` — blcc==gcc==rc0 (the RED
+    was blcc rc1: arm value -1 landed unwrapped)."""
+    g_rc, b_rc = run_pair(tmp_path, "d1bb", D1B_B_C)
+    assert (g_rc, b_rc) == (0, 0), (g_rc, b_rc)

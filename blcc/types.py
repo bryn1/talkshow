@@ -991,7 +991,30 @@ class TypeMap(CompatLawMixin):
             v = self._fold_const(n.test, at)
             if n.gnu:
                 return v if v != 0 else self._fold_const(n.arm2, at)
-            return self._fold_const(n.arm1 if v != 0 else n.arm2, at)
+            val = self._fold_const(n.arm1 if v != 0 else n.arm2, at)
+            # M4 W20b SOUNDNESS (MC 13255, signmix run-pair RED receipt):
+            # the VALUE of `?:` is the taken arm CONVERTED TO THE COMMON
+            # TYPE OF BOTH ARMS (C11 6.5.15) — `(ui ? -1 : 1u)` IS
+            # 4294967295, not -1. The SHIPPED emitter does this in
+            # `_ex_cond`; the fold did not, and at base no accepted
+            # condition could reach the gap. The ROOT-3 map (D1) can —
+            # the fold now re-wraps through the SAME `_common_ty` the
+            # Binary arm rides (the synth node is just its calling
+            # convention; nothing evaluates the `+`). A common type the
+            # fold cannot name answers UNWRAPPED like before (NAMED: the
+            # legacy law, no second guess).
+            fn = getattr(self, "_common_ty", None)
+            if fn is not None:
+                try:
+                    synth = ast.Binary(n.file, n.line, n.col, "+",
+                                       n.arm1, n.arm2)
+                    ct = self._decay(self._untype(fn(synth)))
+                    cw = self._fold_w(ct)
+                    if cw is not None:
+                        val = self._wrapw(val, cw[0], cw[1])
+                except DiagError:
+                    pass
+            return val
         if isinstance(n, ast.Binary) and n.op in ("+", "-", "*", "/", "%"):
             a = self._fold_const(n.left, at)
             b = self._fold_const(n.right, at)
