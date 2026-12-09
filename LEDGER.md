@@ -1523,3 +1523,45 @@ oracle, never less — with the closure proof left in the comments). ROOT-1 and
 ROOT-2 are UNAFFECTED (attributed by re-running the five legs with ONLY the
 ROOT-3 consult disabled: all four pass, so the ternary fold and AND-WITH-ZERO
 stand and they are what moved the march face 35/26 -> 26/22).
+
+M4 W20 COMMIT-2 — GATES AT THE SHIPPED BYTES af0730b (MC 12404.2.230 / card
+13247). MARCH (own hands, kcopy + objtree outside .tmp, seed .config
+172c161741c21d16…): `MARCH rc=2`, RED-GREP=0 (the W18 ALLCLEAR mode law
+UNMOVED), OBJECTS-BUILT=678 (== base, UNMOVED), MODPOST-LINES=2 (== base),
+UNDEF-REFS=26 / UNIQUE=22 against base 35/26 (GONE:
+`arch_sync_kernel_mappings` x4, `__bad_udelay` x2,
+`_debug_pagealloc_enabled_early`, `__invalid_size_argument_for_IOC`; owner
+objects kernel/panic.o, drivers/tty/serial/8250/8250_port.o, mm/vmalloc.o,
+mm/memory.o, arch/x86/mm/init_64.o, fs/ioctl.o), vmlinux ABSENT (the residue
+is classified and priced in the verdict), LAB-NEWER=0 over the WHOLE wave.
+WALK RED-TEETH: the same grep over a planted fault in the kcopy (NOT the lab)
+answers PLANTED-RED-GREP=1 and after restoring the file byte-identically
+(UNPLANTED-rc=0 RED-GREP=0) — receipt .tmp/m4-w20-build/logs/walk-planted-red.txt. SUITES, own hands
+at these bytes: plain tier (KERNEL_510 unset) rc=0 — 2934 passed, 257 skipped, ZERO failures;
+KERNEL_510 batteries rc=0 — 2027 passed, 200 skipped, ZERO failures, 148 files named on one
+command line (W7-W19 + m4w20 + test_cc_wrapper_m4 = the DC-v4 legs), and the
+pins that must NOT move are green inside it: timer.o `4af1c1c82fdabc0e`, the
+K7 410 pin set, the corpus pin `22655bf48c05bd7a` n=706 open+close, the
+672-name accept face, and the accept_guard/plant legs; TOTAL-KIND=3191 against
+the W19 base 3172 (+19 = this wave's battery, nothing else gained or lost).
+The plain tier's P/SK pools read 2934 passed, 257 skipped where the W19 face recorded
+2960P/212SK at the same collect size 3191 = 3172+19: 26 lab-gated legs are in
+the SKIP pool of THIS run (own `unset KERNEL_510`) and the 19 new legs run
+and pass — NAMED, disclosed, zero failures either way. BATTERY RED/GREEN:
+19 legs, 3 FAIL at 245b143 (ROOT-1 ternary, ROOT-2 AND-0, the
+weak/address-taken definition leg) and 19 PASS here
+(.tmp/evidence/m4-w20/battery-m4w20-{base,tip}.txt); the pairs MANIFEST carries
+11 pairs with per-side rc + relocation counts (4 RED rows gcc=0/base>=1/tip=0,
+7 equality rows). WHAT THIS WAVE SHIPPED: ROOT-1 (the conditional EXPRESSION
+rides the WHG-B dead-arm fold, one entry, one guard) and ROOT-2 (AND-WITH-ZERO
+at the one fold entry with the `_fold_pure` effect bar) — the two doors that
+moved the link residue 35->26 refs / 26->22 names. WHAT IT DID NOT SHIP, each
+named and priced with the measurement that killed it: ROOT-3 constprop
+(COMMIT-1d, ICE-context silent-accept, 4 named plain legs) and the asm
+re-entry relaxation (COMMIT-1c, 16 named asm immediate-range REDs; the M3
+`ri` register-fallback is its precondition). The final link stays rc2 with
+22 names, each attributed to an owner object and to the mechanism the oracle
+uses where blcc has no seam (struct-by-value param closed-body folding for the
+THP/dax stub family; ipa-vprop short-circuit context for fpu/signal.o;
+linker-script section bounds for the retpoline/return-site pair; dead static
+DATA for sysctl_vals; runtime-gated externs for dma/ioremap/sys/cacheinfo).
