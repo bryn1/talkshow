@@ -24,8 +24,22 @@ def test_frame_setup_and_16byte_frames():
 
 
 def test_interning_movsx_movzx_32bit_ops_and_store_widths():
-    a = asm_of("int main(void){ char c = 7; short s = 7; int i = 7; long l = 7;"
-               " if (c < i) { l = !l; } return (int)(c + s + i + l); }")
+    # M4 W20 COMMIT-1 BYTE-MOVE (MC 12404.2.230 / card 13247), resealed per
+    # the W19/W18 named-byte-move precedent and witnessed RED first: the OLD
+    # source was
+    #   "int main(void){ char c = 7; short s = 7; int i = 7; long l = 7;"
+    #   " if (c < i) { l = !l; } return (int)(c + s + i + l); }"
+    # and `c < i` IS `7 < 7` IS FALSE — a CONSTANT control whose untaken arm
+    # the wave's own law no longer emits, so `l = !l` and its `movzbq`
+    # vanished. The oracle agrees: `gcc -std=gnu89 -Os` on that same source
+    # emits NO movzbq at all (.tmp/evidence/m4-w20/seal-interning-gcc.txt).
+    # The four interning widths this leg owns are still the SAME law, now
+    # measured on an arm the fold must NOT decide (`l` is runtime, and the
+    # control `c < i + 1` folds TRUE so the arm stays live).
+    a = asm_of("long ext(void);"
+               " int main(void){ char c = 7; short s = 7; int i = 7;"
+               " long l = ext(); if (c < i + 1) { l = !l; }"
+               " return (int)(c + s + i + l); }")
     assert "movsbq" in a                     # char load: sign-extend (movsx)
     assert "movswq" in a                     # short load: sign-extend (movsx)
     assert "movslq" in a                     # int: 32-bit load re-interned
@@ -33,6 +47,22 @@ def test_interning_movsx_movzx_32bit_ops_and_store_widths():
     assert "movzbq" in a                     # boolean materialization (movzx)
     assert "movb %al" in a                   # char store width
     assert "movw %ax" in a                   # short store width
+
+
+def test_constant_control_drops_the_dead_store_entirely():
+    """M4 W20 COMMIT-1 (MC 13247) THE OTHER SIDE OF THE SAME SEAL: with the
+    control constant-false the store is NOT emitted, and the live-arm case
+    still is — the pair is what the resealed leg above can no longer say."""
+    dead = asm_of("int main(void){ char c = 7; short s = 7; int i = 7;"
+                  " long l = 7; if (c < i) { l = !l; }"
+                  " return (int)(c + s + i + l); }")
+    assert "movzbq" not in dead, "the constant-false arm still materialized " \
+        "the boolean — the dead-arm fold did not reach this shape"
+    live = asm_of("int main(void){ char c = 7; short s = 7; int i = 7;"
+                  " long l = 7; if (c < i + 1) { l = !l; }"
+                  " return (int)(c + s + i + l); }")
+    assert "movzbq" in live, "a constant-TRUE arm lost its store too — the " \
+        "fold dropped the WRONG arm"
 
 
 def test_division_is_idq_trunc_toward_zero():

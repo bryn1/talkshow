@@ -284,8 +284,8 @@ class CompatLawMixin:
         if isinstance(a, ast.ArrayType) and isinstance(b, ast.ArrayType):
             if a.size is None or b.size is None:
                 return False
-            return (self._fold_const(a.size, a) ==
-                    self._fold_const(b.size, b) and
+            return (self._fold_ice(a.size, a) ==
+                    self._fold_ice(b.size, b) and
                     self._ty_eq_strict(a.inner, b.inner))
         if isinstance(a, ast.StructType) and isinstance(b, ast.StructType):
             return a.tag == b.tag      # nominal: same-shape, new tag ⇒ 0
@@ -628,6 +628,40 @@ class TypeMap(CompatLawMixin):
                     and not _tail_reachable([s.body]))
         return False
 
+    # ------------------------------------------------------ ICE questions --
+    def _fold_ice(self, n, at) -> int:
+        """M4 W20b D1 (MC 12404.2.231 / card 13255): the fold answers an
+        INTEGER-CONSTANT-EXPRESSION question (S6.7.5.2p4 layout/size,
+        S6.7.9p11 initializers, S6.7.2.1p11 alignment): `X & 0`, `X && 0`
+        and a LOCAL the emitter just wrote are NOT integer constant
+        expressions, so the ROOT-3 last-write map stays out of the whole
+        subtree and the constant-side identities refuse. W20 shipped the
+        map unqualified and measured the cost — test_regress_c3::
+        test_nonconstant_array_size_is_loud_diagnostic and test_regress_c5::
+        test_size_diag_names_construct_not_node_class went rc2 -> rc0: the
+        map answered `int a[n]` with the value the emitter had stored for
+        n and the LOUD VLA wall (§4: "array size must be a compile-time
+        constant expression") never spoke. W20b REOPENS the map behind
+        this flag: the flag is instance-held, so EVERY recursive fold of
+        the question inherits it (sub-expressions of an ICE are ICE);
+        every OTHER fold — dead-branch tests, `?:` arms, the asm operand
+        route, __builtin_constant_p (the bj14 closure proof rides it) —
+        keeps the map live exactly as W20 measured. The kill-list is the
+        CALLER list of this helper: array-size/layout (`_arrlen`,
+        `_sized_array_decl`, the array-compatibility fold), the name-rail
+        attribute fold (`_fold_natural`), the `aligned` attribute folds
+        (`_ty_aligned`, `_mem_raise`), `_Alignas` at the declaration,
+        every DATA-initializer fold (data.py — global AND function-scope
+        static: both answer §6.7.9p11 constant questions) and the
+        `__builtin_object_size` level. Everything not on that list keeps
+        its shipped posture UNMOVED."""
+        saved = getattr(self, "_ice_q", False)
+        self._ice_q = True
+        try:
+            return self._fold_const(n, at)
+        finally:
+            self._ice_q = saved
+
     def _fold_const(self, n, at) -> int:
         """Constant-fold an array-size expression (§4: integer literals, enum
         constants, + - * / % and parentheses; gcc's C rules)."""
@@ -647,6 +681,21 @@ class TypeMap(CompatLawMixin):
             # closure (tuple) is NOT an int fold — the Ident stays on
             # the `_asm_fold` route that answers symbol texts.
             v = self._inl_imm.get(n.name)
+            if isinstance(v, int):
+                return v
+        if (isinstance(n, ast.Ident) and getattr(self, "_const_loc", None)
+                and not getattr(self, "_ice_q", False)):
+            # M4 W20 DCE-1 ROOT-3 (MC 12404.2.230 / card 13247): CONSTPROP
+            # THROUGH AN OPEN BODY — a LOCAL whose value the emitter itself
+            # just wrote answers the same constant the store carried. The
+            # map is owned and ordered by `blcc.codegen._stmt_seq` (its
+            # soundness surface lives there: locals only, never address-
+            # taken, never volatile/static/asm, never a body with a re-entry
+            # surface, every write dropping the name BEFORE the statement
+            # runs); like `_inl_imm` above it is ACTIVE for exactly the
+            # duration of a body emission and inert (None) everywhere else,
+            # so a parse-time or global-initializer fold never sees it.
+            v = self._const_loc.get(n.name)
             if isinstance(v, int):
                 return v
         if isinstance(n, ast.Call) and getattr(n.callee, "name", "") \
@@ -795,6 +844,36 @@ class TypeMap(CompatLawMixin):
             return self._align(self._ty(n.arg), at or n)
         if isinstance(n, ast.Binary):
             if n.op in ("&&", "||"):
+                # M4 W20b D3b (MC 12404.2.231 / card 13255): THE
+                # SHORT-CIRCUIT CONSTANT-SIDE IDENTITY. `X && 0` IS 0 and
+                # `X || 1` IS 1 whatever the RUNTIME value of X is — the
+                # constant side answers, and the shipped short-circuit
+                # arms above already walk the same tree when X folds.
+                # What X still owes is its EFFECTS, and `_fold_pure` is
+                # exactly that question (the SAME bar ROOT-2 ships for
+                # `X & 0`; one effect law, no second one). Under an ICE
+                # question (`_ice_q`) the identity REFUSES — `X && 0` is
+                # not an integer constant expression when X is not one
+                # (S6.7.5.2p4), and the LOUD wall the size question owns
+                # must answer, not a silent 0. Kernel shape measured at
+                # these bytes (mm/memory.c:4732/4764, THP=n):
+                # `pmd_none(*vmf.pmd) && __transparent_hugepage_enabled
+                # (vma)` — the right side IS 0 (the config-disabled closed
+                # stub folds at the shipped CL-5 entry), the left is a
+                # pure read through pure static inlines, and the whole
+                # guard IS 0: the arm that splices `create_huge_pmd` and
+                # carries the `do_huge_pmd_anonymous_page` reference to
+                # the vmlinux link never runs. gcc -Os deletes it the
+                # same way (twin System.map: no row).
+                if not getattr(self, "_ice_q", False):
+                    try:
+                        r = self._fold_const(n.right, at)
+                    except DiagError:
+                        r = None
+                    if isinstance(r, int) and _fold_pure(n.left, self) \
+                            and ((n.op == "&&" and r == 0)
+                                 or (n.op == "||" and r != 0)):
+                        return 0 if n.op == "&&" else 1
                 a = self._fold_const(n.left, at)
                 if n.op == "&&" and a == 0:
                     return 0
@@ -952,7 +1031,7 @@ class TypeMap(CompatLawMixin):
                   self._what(n))
 
     def _arrlen(self, ty: ast.ArrayType, at) -> int:
-        n = self._fold_const(ty.size, at)
+        n = self._fold_ice(ty.size, at)
         if n < 0:
             self._err(at or ty.size, "array size must be positive (§4)", str(n))
         esz = self._size(ty.inner, at)
@@ -1123,7 +1202,7 @@ class TypeMap(CompatLawMixin):
         saved = self._natural_key()
         self._natural_layout = key
         try:
-            return self._fold_const(arg, at or ty)
+            return self._fold_ice(arg, at or ty)
         finally:
             self._natural_layout = saved
 
@@ -1163,7 +1242,7 @@ class TypeMap(CompatLawMixin):
             if nm == "aligned":
                 # M4 W2.5 (MC 12557): bare `aligned` (arg None) = the
                 # max-fundamental alignment 16 (measured gcc rc0).
-                v = 16 if arg is None else self._fold_const(arg, at or ty)
+                v = 16 if arg is None else self._fold_ice(arg, at or ty)
                 if v <= 0:
                     self._err(at or ty, "'aligned' attribute needs a "
                               "positive constant (§1 row 9)", "aligned")
@@ -1199,7 +1278,7 @@ class TypeMap(CompatLawMixin):
         best = None
         for nm, arg in getattr(m, "attrs", ()):
             if nm == "aligned":
-                v = 16 if arg is None else self._fold_const(arg, at)
+                v = 16 if arg is None else self._fold_ice(arg, at)
                 if v <= 0:
                     self._err(at, "'aligned' attribute needs a positive "
                               "constant (§1 row 9)", "aligned")
@@ -2092,9 +2171,26 @@ def _collect_idents(node, out):
 # argument; the 706-stream sweep measures it, LEDGER WHG-B rows).
 
 
-_FOLD_UNSAFE = (ast.AsmStmt, ast.Goto, ast.ComputedGoto, ast.Label,
+_FOLD_UNSAFE = (ast.AsmStmt, ast.ComputedGoto, ast.Label,
                 ast.LabelDecl,
                 ast.LabelAddr, ast.StructDecl, ast.EnumDecl, ast.TypedefDecl)
+# M4 W20b D3a (MC 12404.2.231 / card 13255): `ast.Goto` LEFT this list. The
+# refusal it carried guarded TWO directions at once, and only one of them is
+# real: a DEAD `goto L` dropped with its arm removes a JUMP, and a removed
+# jump can dangle nothing — the label `next:` it pointed at lives in the
+# LIVE region and survives emission untouched (an unreferenced label is
+# valid asm). The dangerous direction — a LIVE `goto` whose TARGET
+# DEFINITION sits inside the drop — is owned by `ast.Label`/`ast.LabelDecl`,
+# which REMAIN: a drop subtree that DEFINES a label still refuses. The CL-8
+# `_tail_reachable` walk already ships exactly this asymmetry (it refuses
+# Label/LabelAddr/Case markers, never Goto). Kernel shape this law answers:
+# mm/memory.c zap_pmd_range / zap_pud_range and mm/mprotect.c
+# change_pmd_range — the THP-off guard `is_swap_pmd(*pmd) ||
+# pmd_trans_huge(*pmd) || pmd_devmap(*pmd)` folds 0 at the shipped CL-5
+# stub fold (measured: all three stubs pass every CL-5 guard at base), and
+# ONLY the arm-internal `goto next;` held `_fold_ok` to the shipped
+# emission, which carried `zap_huge_pmd`/`zap_huge_pud`/`change_huge_pmd`
+# — externs of the never-built mm/huge_memory.o — to the vmlinux link.
 # M4 W19 CL-7 (MC 13216): Switch/Case/CaseRange/Default LEAVE the flat
 # guard list — the walk below answers them PRECISELY: a whole `Switch`
 # inside a discarded arm carries its own compare chain and its own
@@ -2182,11 +2278,25 @@ _FOLD_IMPURE = (ast.Call, ast.Assign, ast.AssignOp, ast.IncDec, ast.AsmStmt,
                 ast.CompoundLit)
 
 
-def _fold_pure(node) -> bool:
+def _fold_pure(node, tm=None, _seen=None) -> bool:
     """May this subtree be dropped without dropping an effect? Dataclass-
     generic like `_fold_unsafe`, and deliberately a SEPARATE question: the
     dead-arm guard protects label/layout facts a LIVE region still reads,
-    this one protects EFFECTS a discarded operand owed."""
+    this one protects EFFECTS a discarded operand owed.
+
+    M4 W20b D3b (MC 12404.2.231 / card 13255): a CALL joins the droppable
+    shapes ONLY through the closed static body itself — `tm` given (the
+    fold engine answering), the callee a TU-STATIC function with a body,
+    no `weak`/asm-name binding on it, and its whole body pure under THIS
+    same walk (recursion, cycle-REFUSED by `_seen`): a body the walk
+    carries no Assign/AssignOp/IncDec/asm/StmtExpr through simply CANNOT
+    write — reads, local temporaries and calls to pure statics inlines
+    are all it can hold. An extern answers False like before (an extern
+    may write the world); a cycle answers False; a `weak`/asm-bound name
+    answers False (the bytes the call reaches may not be this body).
+    The callee's ARGUMENTS ride the walk themselves (their dataclass
+    fields descend like any other subtree), so an effectful argument
+    refuses the whole operand exactly as the shipped bar does."""
     stack = [node]
     while stack:
         cur = stack.pop()
@@ -2196,12 +2306,46 @@ def _fold_pure(node) -> bool:
         if not isinstance(cur, ast.Node):
             continue
         if isinstance(cur, _FOLD_IMPURE):
-            return False
+            if not (isinstance(cur, ast.Call) and tm is not None
+                    and _static_body_pure(cur, tm, _seen)):
+                return False
         for fld in cur.__dataclass_fields__:
             v = getattr(cur, fld, None)
             if v is not None and v is not cur:
                 stack.append(v)
     return True
+
+
+def _static_body_pure(call, tm, _seen) -> bool:
+    """The pure-through-the-closed-body law behind `_fold_pure`'s Call
+    arm (M4 W20b D3b). NAME-gated, static-only, cycle-refused, weak-
+    refused, asm-name-refused; the body answers through the SAME walk —
+    one purity law, one home."""
+    import dataclasses as _dc
+    callee = getattr(call, "callee", None)
+    if not isinstance(callee, ast.Ident):
+        return False
+    name = callee.name
+    funcs = getattr(tm, "funcs", None)
+    if not funcs:
+        return False
+    fd = funcs.get(name)
+    if fd is None or not getattr(fd, "is_static", False) \
+            or getattr(fd, "body", None) is None:
+        return False
+    if getattr(fd, "asm_bind", None):
+        return False
+    if any(k == "weak" for k, _a in getattr(fd, "attrs", ())):
+        return False
+    seen = _seen or frozenset()
+    if name in seen:
+        return False                      # cycle: the shipped refusal
+    if not isinstance(getattr(fd, "params", ()), (list, tuple)):
+        return False
+    for p in fd.params:                   # a param pack that is not a
+        if not _dc.is_dataclass(p):       # plain decl list: refuse blind
+            return False
+    return _fold_pure(fd.body, tm, frozenset(seen | {name}))
 
 
 def _and_zero_side(n, tm) -> bool:
@@ -2215,5 +2359,5 @@ def _and_zero_side(n, tm) -> bool:
         except DiagError:
             continue
         if v == 0:
-            return _fold_pure(other)
+            return _fold_pure(other, tm)
     return False

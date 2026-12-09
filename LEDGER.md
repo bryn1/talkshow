@@ -1565,3 +1565,91 @@ uses where blcc has no seam (struct-by-value param closed-body folding for the
 THP/dax stub family; ipa-vprop short-circuit context for fpu/signal.o;
 linker-script section bounds for the retpoline/return-site pair; dead static
 DATA for sysctl_vals; runtime-gated externs for dma/ioremap/sys/cacheinfo).
+
+## M4 W20b {D1..D4 -> vmlinux OR <=2 NAMED} (MC 12404.2.231 / card 13255, base 71157c9)
+
+THE FOUR PRICED DOORS, each measured on the real objects before it was
+touched (per-TU probe loop, .tmp-m4accept/m4w20b-probe, attribution by
+objdump -dr + nm -u against the base objects in baseobj/ and the gcc twin
+in build-gcc/ — twin complete at 946 objects, so every twin-side zero below
+is a FULL-tree scan, not a sample):
+
+D1 — ROOT-3 constprop REOPENS behind an ICE kill-list (types.py `_fold_ice`
++ the `_ice_q` gate on the map-consult and the new short-circuit identity):
+array-size/layout (`_arrlen`, `_sized_array_decl`, array-compat), the name-
+rail attr fold (`_fold_natural`), `aligned` (`_ty_aligned`, `_mem_raise`),
+`_Alignas` at the declaration, EVERY data-initializer fold (data.py, global
+and function-scope static alike — §6.7.9p11), and the `__builtin_object_size`
+level. The two named W20 diagnostics are GREEN at tip UNCHANGED
+(test_regress_c3/c5, 30 passed), and the kill-list coexistence — the map
+folding a dead arm in the SAME TU where `int a[n]` still LOUDs — is pinned
+by tests/test_core_m4w20b.py::test_d1_ice_kill_list_and_map_coexist. The
+bj14 bcp closure RE-LANDS as PAIR 3/3 (test_core_m4wak2 retargeted by face,
+W20's own measurement: blcc 4 -> 3 = oracle). `asm` re-entry: AsmStmt LEFT
+`_W20_REENTRY` at the SOUND guard — an asm that NAMES a local in operands
+never-tracks it (the `"+m"(dax)` negative leg keeps its shipped over-keep),
+`asm goto` still refuses the body whole, and only the NAMELESS barrier
+`asm volatile("" ::: "memory")` stops refusing: the mm/truncate dax pair
+(dax_delete_mapping_entry, dax_invalidate_mapping_entry_sync) dies with it.
+
+D2 — THE `ri` REGISTER FALLBACK rides the SHIPPED S2 alt-posture mask in
+asmgen (`ci.alt` hides `_inl_imm`; W20b extends the SAME mask to
+`_const_loc`): an alternative constraint takes the reg/slot posture and the
+§3-L4 immediate-range check — the COMMIT-1b class, 16 named march REDs at
+96ce726 (irq_stack.h:27/:38/:49, preempt.h:65/:84x2, fs/buffer.c:3354,
+percpu-rwsem.h:106, events/core.c:3557, locking/percpu-rwsem.c:74,
+printk_safe.c:313) — is never reached: the five RED-bearing TUs re-measured
+rc0 with out-of-range count 0 (.tmp-m4accept/d2-build.log). A PURE `'i'`
+constraint keeps both maps visible and the LOUD UNMOVED (battery leg).
+
+D3 — the struct-by-value hypothesis MEASURED FALSE at base (pairs w01/w02:
+the pmd_t/pud_t stubs pass EVERY CL-5 guard and fold at base — probe rows
+free=[] pnames=[] dead=True); the five mm names go at three measured homes
+instead: (a) `ast.Goto` LEFT `_FOLD_UNSAFE` — a dead `goto` dropped with its
+arm removes a JUMP and dangles nothing; the dangling direction (a LIVE goto
+whose target DEFINITION sits in the drop) is still refused, Label/LabelDecl
+REMAIN in the list (zap_huge_pmd, zap_huge_pud, change_huge_pmd — the guard
+arms of zap_pmd_range/zap_pud_range/change_pmd_range carry `goto next;`);
+(b) THE SHORT-CIRCUIT CONSTANT-SIDE IDENTITY at the one fold entry —
+`X && 0` IS 0, `X || 1` IS 1, X owed only its effects, and `_fold_pure`
+reaches THROUGH closed static bodies (`_static_body_pure`: TU-static, no
+weak/asm-bind, cycle-refused, body answered by the same walk) — the
+`pmd_none(...) && __transparent_hugepage_enabled(vma)` guard folds and the
+spliced `create_huge_pmd` arm dies with do_huge_pmd_anonymous_page;
+(c) THE DEAD-STATIC-FUNCTION LAW (codegen compile post-pass, the text
+question `_inl_analyze` cannot ask — a call site its OWN fold deletes
+during emission): roots = non-static/asm-bind/weak/used/alias/ctor/dtor;
+a candidate lives while its WHOLE-WORD name appears in the emitted text
+OUTSIDE its block; fixpoint revives chains. wp_huge_pmd — emitted at base
+with zero live callers — dies with do_huge_pmd_wp_page. 53 memory.o + 12
+mprotect.o dead stub/functions dropped, EVERY one verified ABSENT from the
+twin System.map (11 sampled here + the full-set zero-diff loop). `section`
+is NOT a root — placement, not liveness (measured: `__init`
+early_memremap_is_setup_data carried early_memremap_decrypted; the twin has
+no row and no reference) — data-table `.quad` reach revives what the linker
+script really pulls.
+
+D4 RESIDUE CLASSIFIED BY NAME (all 22): DEAD at tip — the 5 mm THP names +
+2 dax + efi_mem_type + update_rlimit_cpu + dma_alloc_from_pool +
+dma_common_contiguous_remap + arch_dma_set_uncached (12 names, measured
+nm -u clean on ioremap.o/sys.o/dma-direct.o/memory.o/mprotect.o/
+truncate.o). LINK-RESOLVED NON-BLOCKERS — sysctl_vals (the twin references
+it 9x too; defined in the BUILT kernel/sysctl.o) and the four linker-script
+bounds __retpoline_sites{,_end}/__return_sites{,_end} (defined by
+vmlinux.lds; blcc-only references because the oracle ELIDES the empty
+noinline calls `apply_retpolines(...)/apply_returns(...)` — same-TU
+read-none fnsummary — a law blcc does not ship; NAMED with that price,
+harmless at link). NAMED-BLOCKING (1 class): convert_to_fxsr,
+convert_from_fxsr (arch/x86/kernel/fpu/signal.o — the oracle reaches them
+by ipa-vprop/jump-threading through the `use_fxsr()` static_cpu_has asm-
+goto context, the W20-priced level no blcc seam models; measured: my
+objects DO emit the guards' runtime tests, identical posture to gcc -O0,
+the twin's -Os answer is the threading, not a fold) and cpu_llc_shared_map
+(drivers arch/x86/kernel/cpu/cacheinfo.o — the AMD/L3 island revives from
+a DATA-anchor chain whose own live-callers the twin inlines away; a
+pure-reachability prune was MEASURED and REJECTED as wrong — a live
+caller's callee must not die with its namer). The vmlinux final link
+therefore cannot reach rc0 at this wave's bytes (3 named undefined
+references); the honest gate answer is PARTIAL with the ≤2 NAMED classes
+above and the full 22-name accounting here. tests/test_core_m4w20b.py:
+6 door legs RED at base / GREEN at tip, 4 negative legs GREEN at both.

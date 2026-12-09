@@ -204,7 +204,7 @@ class DataEmitter:
                   # initializers (`inat_primary_table[0x00] = (1 << 12)`,
                   # VM-flag ORs, idt sizes) — the SAME folder as array sizes.
             from blcc.lexer import DiagError as _DE
-            v = self._fold_const(n, None)
+            v = self._fold_ice(n, None)
             if isinstance(v, int):
                 return v
         except _DE:
@@ -350,7 +350,7 @@ class DataEmitter:
                 n = n.base
             else:
                 try:
-                    idx = self._fold_const(n.index, None)
+                    idx = self._fold_ice(n.index, None)
                 except _DE:
                     return None
                 if not isinstance(idx, int):
@@ -473,7 +473,7 @@ class DataEmitter:
                 hops.append(("a" if n.arrow else "d", n.field))
             else:
                 try:
-                    idx = self._fold_const(n.index, None)
+                    idx = self._fold_ice(n.index, None)
                 except _DE:
                     return None
                 if not isinstance(idx, int):
@@ -657,7 +657,7 @@ class DataEmitter:
         """A designator index folded at the DATA home: the shipped
         constant-fold law owns a non-constant (its own sentence stands);
         the two shape guards mirror the parser's §1 row 10 posture."""
-        v = self._fold_const(node, at)
+        v = self._fold_ice(node, at)
         if not isinstance(v, int):
             self._err(at, "array designator requires a constant index "
                       "(§1 row 10)", self._what(node))
@@ -1161,7 +1161,7 @@ class DataEmitter:
             # .align 16; the .data word rows sit 16-aligned)
         for _nm, _a in getattr(vd, "attrs", ()):
             if _nm == "aligned":
-                v = 16 if _a is None else self._fold_const(_a, vd)
+                v = 16 if _a is None else self._fold_ice(_a, vd)
                 al = max(al, v)
         # M4 W8 (card 12976): the NAME rail raises PLACEMENT — a
         # csd_t global carries `.align 32` (m14 measured gcc: `.align

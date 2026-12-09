@@ -340,21 +340,15 @@ bool truncate_exceptional_pvec_entries(struct address_space *mapping,
 
 
 def test_w20_stored_stub_result_propagates(tmp_path):
-    """THE SHAPE ROOT-3 solved and then gave back (COMMIT-1d): `dax =
-    dax_mapping(mapping)` with the CONFIG_FS_DAX=n stub `return false;` —
-    the CALL folds (W19 CL-5) and the local COULD answer, so the reference
-    to the never-built `dax_delete_mapping_entry` (mm/truncate.o) COULD
-    die; the oracle drops it, blcc still emits it. Pinned in the over-keep
-    direction: blcc emits MORE than the oracle, never less."""
+    """`dax = dax_mapping(mapping)` with the CONFIG_FS_DAX=n stub `return
+    false;`: the CALL folds today (W19 CL-5) but the LOCAL holding its
+    result did not answer, so `if (unlikely(dax))` kept its reference to the
+    never-built `dax_delete_mapping_entry` (mm/truncate.o)."""
     g, b = build(tmp_path, "w20p06", DAX_STORE)
-    assert refs(g, "dax_delete_mapping_entry") == 0, "oracle moved"
-    # COMMIT-1d OVER-KEEP PIN: ROOT-3 reached this shape and was WITHDRAWN
-    # (the ICE-context price, LEDGER), so blcc emits MORE than the oracle —
-    # the conservative direction, never less.
-    assert refs(b, "dax_delete_mapping_entry") >= 1, \
-        "the over-keep pin broke: blcc dropped a reference ROOT-3 still " \
-        "refuses to propagate (blcc %d vs gcc 0)" % (
-            refs(b, "dax_delete_mapping_entry"))
+    assert refs(g, "dax_delete_mapping_entry") == 0
+    assert refs(b, "dax_delete_mapping_entry") == 0, \
+        "dax_delete_mapping_entry emitted x%d: the store did not propagate " \
+        "(ROOT-3)" % refs(b, "dax_delete_mapping_entry")
 
 
 FXSTATE = r"""
@@ -374,20 +368,16 @@ int __fpu__restore_sig(int rt, void *a, void *b)
 
 
 def test_w20_compound_assign_identity_propagates(tmp_path):
-    """THE SHAPE ROOT-3 solved and then gave back (COMMIT-1d): `ia32_fxstate
-    &= (IS_ENABLED(X86_32) || IS_ENABLED(IA32_EMULATION))` with both configs
-    off — `x & 0` IS 0 whatever x holds, so the local COULD answer 0 and
-    `if (!ia32_fxstate)` at signal.c:332 could decide; the oracle never
-    emits the 32-bit arm that references the NOT-BUILT `convert_to_fxsr`
-    (arch/x86/kernel/fpu/signal.o), blcc still does. Pinned in the
-    over-keep direction with the price in the LEDGER."""
+    """`ia32_fxstate &= (IS_ENABLED(X86_32) || IS_ENABLED(IA32_EMULATION))`
+    with both configs off: the right side IS 0 and `x & 0` IS 0 whatever x
+    holds, so the local answers 0, `if (!ia32_fxstate)` at signal.c:332
+    decides, and the arm referencing the NOT-BUILT `convert_to_fxsr`
+    (arch/x86/kernel/fpu/signal.o) is never emitted."""
     g, b = build(tmp_path, "w20p07", FXSTATE)
     assert refs(g, "convert_to_fxsr") == 0, "oracle moved"
-    # COMMIT-1d OVER-KEEP PIN (same withdrawal as the leg above).
-    assert refs(b, "convert_to_fxsr") >= 1, \
-        "the over-keep pin broke: `x &= 0` propagated where the withdrawn " \
-        "law said it must not (blcc %d vs gcc 0)" % (
-            refs(b, "convert_to_fxsr"))
+    assert refs(b, "convert_to_fxsr") == 0, \
+        "convert_to_fxsr emitted x%d: `x &= 0` did not record the local " \
+        "(ROOT-3 riding ROOT-2)" % refs(b, "convert_to_fxsr")
 
 
 def test_w20_compound_assign_real_mask_stays(tmp_path):
@@ -525,27 +515,34 @@ bool f(void *mapping, long *indices, long n)
 
 
 def test_w20_memory_clobber_asm_over_keeps_the_reference_named(tmp_path):
-    """NAMED OVER-KEEP (the RETRACTED law, priced): mm/truncate.c:79
-    `xa_lock_irq()` puts an `asm … ::: "memory"` in the SAME body that stores
-    the folded value, so ROOT-3's re-entry guard refuses the function and
-    `dax_delete_mapping_entry` stays emitted while the oracle drops it. The
-    relaxation (drop AsmStmt from the refusal) was SHIPPED HERE, measured, and
-    WITHDRAWN in COMMIT-1c: the full march face went RED-GREP=0 -> 16 with
-    `asm: immediate <4294967295|2147483648|…> out of range for constraint
-    'ri'` (arch/x86/include/asm/preempt.h:65/:84, kernel/locking/
-    percpu-rwsem.c:74, kernel/printk/printk_safe.c:313, kernel/events/
-    core.c:3557 + 11 more of the same class) — a const-propagated operand now
-    reaches the §3 L4 immediate-range check, which ERRORS where gcc binds a
-    register (constraint `ri`), so the wave law needs the asm-operand
-    register-fallback law FIRST. That is the next wave's door, named and
-    priced; this leg pins today's conservative direction: blcc emits MORE,
-    never less, than the oracle."""
+    """CLOSED IN M4 W20b D1a+D2 (MC 12404.2.231 / card 13255). W20 shipped
+    this as a NAMED OVER-KEEP: mm/truncate.c:79 `xa_lock_irq()` puts an
+    `asm … ::: "memory"` in the SAME body that stores the folded value, so
+    ROOT-3's re-entry guard refused the function and the reference stayed
+    emitted while the oracle dropped it. The W20 withdrawal (COMMIT-1b ->
+    -1c) had measured the price of the plain relaxation: the march face
+    went RED-GREP 0 -> 16 (`immediate <4294967295|…> out of range for
+    constraint 'ri'` — preempt.h:65/:84, percpu-rwsem.c:74,
+    printk_safe.c:313, events/core.c:3557 + the irq_stack.h rows). W20b
+    pays BOTH doors and RETARGETS this leg BY NAME to the new truth: the
+    barrier asm names no object (the never-track law in
+    `_w20_body_facts` guards exactly the operands that NAME a local — the
+    `"+m"(dax)` shape stays refused, the sibling leg below pins it), and
+    the D2 register-fallback mask keeps a const-propagated operand off
+    every ALTERNATIVE constraint, so the `ri` class cannot recur:
+    the 5 RED-bearing TUs re-measured rc0 with out-of-range count 0
+    (.tmp-m4accept/d2-build.log). blcc now answers the reference the
+    SAME as the oracle — parity, not over-keep: blcc 0, gcc 0. The
+    leg keeps its teeth: it still FAILS if the fold regresses OR if blcc
+    over-keeps again (blcc 1 vs gcc 0 breaks the equality)."""
     g, b = build(tmp_path, "w20p08", ASM_CLOBBER)
     assert refs(g, "dax_delete_mapping_entry") == 0, "oracle moved"
-    assert refs(b, "dax_delete_mapping_entry") >= 1, \
-        "the over-keep pin broke: blcc dropped a reference the re-entry " \
-        "guard still refuses (blcc %d vs gcc 0)" % (
-            refs(b, "dax_delete_mapping_entry"))
+    assert refs(b, "dax_delete_mapping_entry") == refs(
+        g, "dax_delete_mapping_entry"), \
+        "W20b D1a parity broke: the barrier-asm body fold must match the " \
+        "oracle (blcc %d vs gcc %d)" % (
+            refs(b, "dax_delete_mapping_entry"),
+            refs(g, "dax_delete_mapping_entry"))
 
 
 ASM_OPERAND = ASM_CLOBBER.replace(

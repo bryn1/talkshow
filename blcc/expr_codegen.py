@@ -650,7 +650,7 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
             self._err(n, "'{}' takes exactly 1 argument (§1 row 19)"
                       .format(name), name)
         try:
-            lvl = self._fold_const(n.args[0], n)
+            lvl = self._fold_ice(n.args[0], n)
         except Exception:
             lvl = None
         if lvl != 0:

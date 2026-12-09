@@ -151,22 +151,19 @@ static int answer_of(void)
     int k = 4;
     return __builtin_constant_p(k * 2 + 1) ? (v = 1, v) : 0;
 }""", ("DIVERGE", 1, 0)),
-    # bcp(choose-typed x) LOCAL, cast shape — the substitution rides the
-    # comparison sides only (corpus shape); the bare cast answered the
-    # honest 0 (gcc's 3 = its through-value reach). NAMED (sims bj14).
-    # M4 W20 MEASURED, THEN LEFT PINNED: with ROOT-3 in the tree this row
-    # CLOSED (blcc 4 -> 3, gcc's through-value; RED witness at 245b143 with
-    # the PAIR row in .tmp/evidence/m4-w20/repin-wak-base-RED.txt), and ROOT-3
-    # was WITHDRAWN in COMMIT-1d for the ICE-context price below — so the
-    # NAMED divergence stands again and this row keeps its DIVERGE(3,4) pin.
-    # The closure is PROVED reachable, not wished: whoever ships the
-    # integer-constant-expression discipline gets this row for free.
+    # bcp(choose-typed x) LOCAL, cast shape — M4 W20b CLOSES this row:
+    # the ROOT-3 last-write map (reopened by the D1 kill-list, MC
+    # 12404.2.231) answers the bcp question through the local's stored
+    # value, landing blcc on the oracle's own 3 (W20 measured this
+    # closure at 96ce726 — "the wak bcp row CLOSED, blcc 4 -> 3 =
+    # oracle" — and W20b SHIPS that face). PAIR at 3/3; the pre-W20b
+    # honest-0 DIVERGE(3,4) posture retired with the withdrawal.
     "bj14_bcp_then_use": (PRE + "", """int answer(void)
 {
     long x = 2;
     return __builtin_constant_p((typeof(__builtin_choose_expr(
         sizeof(x) > 4, 1LL, 1L)))x) ? 3 : 4;
-}""", ("DIVERGE", 3, 4)),
+}""", ("PAIR",)),
     # two defers SUMMED — the deferred node composes inside larger const
     # exprs (sims bj15): globals, honest 0 + 0 = 0, PAIR.
     "bj15_bcp_two_deferred": (PRE + """long p1 = 1, p2 = 2;

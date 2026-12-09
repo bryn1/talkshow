@@ -340,12 +340,35 @@ class AsmGenMixin(AsmSubMixin):
             # SAME mask, exactly as its posture was before this wave.
             saved = self._inl_imm
             saved_df = getattr(self, "_inl_defer_fd", None)
+            # M4 W20b D2 (MC 12404.2.231 / card 13255): THE `ri` REGISTER
+            # FALLBACK rides THIS mask. W20 COMMIT-1b measured the price
+            # of a constprop map answering an ALTERNATIVE constraint: 16
+            # named march REDs — `asm: immediate 4294967295 / 2147483648 /
+            # 4026531840 / 4293853184 out of range for constraint 'ri'`
+            # (irq_stack.h:27/38/49, preempt.h:65/84 x2, fs/buffer.c:3354,
+            # percpu-rwsem.h:106, events/core.c:3557, locking/
+            # percpu-rwsem.c:74, printk_safe.c:313 — banked at .tmp/
+            # evidence/m4-w20/march-tip3-reds.txt). The propagated value
+            # (a -1 folded through unsigned width, 4294967295) reaches the
+            # M3 §3-L4 immediate-range check, which ERRORS where gcc
+            # BINDS A REGISTER for `ri`. The shipped mask already answers
+            # this exact case for `_inl_imm`: hide the map, the fold
+            # raises to None, `val is None and ci.alt` re-parses the alt
+            # and the S2 posture takes the POOL REG — the fallback IS the
+            # existing house law, so W20b extends the SAME mask to the
+            # ROOT-3 last-write map instead of building a second one.
+            # A PURE immediate constraint (no alt letter: bare 'i'/'I'/
+            # 'N'/'n') keeps BOTH maps visible and the §3-L4 raise
+            # UNMOVED — S3 never goes silent.
+            saved_cl = getattr(self, "_const_loc", None)
             if ci.alt:
                 self._inl_imm = {}
                 self._inl_defer_fd = None        # M4 W-AI: an alt ('iq')
-            val = self._asm_fold(o.expr, node)   #   keeps the S2 posture
+                self._const_loc = None           #   keeps the S2 posture
+            val = self._asm_fold(o.expr, node)
             self._inl_imm = saved
             self._inl_defer_fd = saved_df
+            self._const_loc = saved_cl
             if val is _AI_DEFERRED and ci.readwrite:
                 self._err(node, "constraint '{}' operand is not a "
                           "compile-time constant (S5/L4: the closure is "
