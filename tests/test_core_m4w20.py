@@ -486,5 +486,94 @@ int main(void) {
         "value (width/sign)" % b
 
 
+
+# ------------------------------------------------- ROOT-3 asm law (W20b) --
+
+ASM_CLOBBER = r"""
+#define unlikely(x) __builtin_expect(!!(x), 0)
+typedef _Bool bool;
+enum { false = 0, true = 1 };
+static inline bool dax_mapping(void *m) { return false; }
+extern void dax_delete_mapping_entry(void *m, long i);
+bool f(void *mapping, long *indices, long n)
+{
+	bool dax, lock;
+	long j;
+	dax = dax_mapping(mapping);
+	lock = !dax && indices[0] < n;
+	for (j = 0; j < n; j++) {
+		if (lock)
+			__asm__ __volatile__("" ::: "memory");
+		if (unlikely(dax)) {
+			dax_delete_mapping_entry(mapping, indices[j]);
+			continue;
+		}
+	}
+	return lock;
+}
+"""
+
+
+def test_w20_memory_clobber_asm_does_not_reach_an_unaddressed_local(tmp_path):
+    """ROOT-3, the law that makes it REACH THE KERNEL: `xa_lock_irq()` in
+    mm/truncate.c:79 — and a `barrier()` almost everywhere — puts an
+    `asm … ::: "memory"` inside the function that stores the folded value.
+    A local whose address is never taken has no identity outside this
+    function for the C abstract machine (the same model that lets the oracle
+    hold it in a register across the clobber), so the clobber bars nothing
+    and the dead arm dies. At base the whole function refused tracking."""
+    g, b = build(tmp_path, "w20p08", ASM_CLOBBER)
+    assert refs(g, "dax_delete_mapping_entry") == 0, "oracle moved"
+    assert refs(b, "dax_delete_mapping_entry") == 0, \
+        "a bare memory clobber still refused tracking (blcc %d vs gcc 0)" % (
+            refs(b, "dax_delete_mapping_entry"))
+
+
+ASM_OPERAND = ASM_CLOBBER.replace(
+    '\t\t\t__asm__ __volatile__("" ::: "memory");',
+    '\t\t\t__asm__ __volatile__("lock addl $0, %0" : "+m"(dax) : : "memory");')
+
+
+def test_w20_asm_memory_operand_owns_the_local(tmp_path):
+    """NEGATIVE LEG (the teeth of the law above): `"+m"(dax)` hands the slot
+    to the template — the asm writes the object, so `dax` is no more a
+    known 0 than `&dax` would allow. The reference STAYS, exactly as the
+    oracle keeps it."""
+    g, b = build(tmp_path, "w20n12", ASM_OPERAND)
+    assert refs(g, "dax_delete_mapping_entry") >= 1, "oracle keeps it"
+    assert refs(b, "dax_delete_mapping_entry") == refs(g, "dax_delete_mapping_entry"), \
+        "a memory-constraint asm operand folded a local the template writes " \
+        "(blcc %d vs gcc %d)" % (refs(b, "dax_delete_mapping_entry"),
+                                 refs(g, "dax_delete_mapping_entry"))
+
+
+ASM_GOTO = r"""
+extern void gone(void); extern void live(void);
+int f(int rt)
+{
+	int x = 0;
+	if (!rt)
+		__asm__ __volatile__ goto ("jmp %l0" : : : : drop);
+	x = 5;
+drop:
+	if (!x)
+		gone();
+	live();
+	return 0;
+}
+"""
+
+
+def test_w20_asm_goto_is_control_reentry(tmp_path):
+    """NEGATIVE LEG: `asm goto` jumps to a C label from INSIDE a template —
+    control re-enters on a path the linear walk never sees, so the body
+    refuses tracking and `gone()` stays emitted, as the oracle keeps it."""
+    g, b = build(tmp_path, "w20n13", ASM_GOTO)
+    assert refs(g, "gone") >= 1, "oracle keeps it"
+    assert refs(b, "gone") == refs(g, "gone"), \
+        "an asm-goto body folded a value its jump never wrote (blcc %d vs " \
+        "gcc %d)" % (refs(b, "gone"), refs(g, "gone"))
+
+
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))
