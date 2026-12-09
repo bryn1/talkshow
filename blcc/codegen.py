@@ -1126,23 +1126,10 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
     #   · a `volatile`-qualified or `register asm(...)` declaration, a
     #     function-scope `static` and an `extern` re-declaration are NEVER
     #     tracked (the value can change outside the emitter's view);
-    #   · a function whose body carries ANY CONTROL re-entry surface (goto,
-    #     computed goto, label, `&&label`) is NEVER tracked — the emitter
-    #     does not walk every path a label can re-enter;
-    #   · inline asm is NOT a re-entry surface and does NOT clear the map,
-    #     NAMED and reasoned: an `AsmStmt` transfers no control in blcc's
-    #     model (it is text emitted at its statement, with no label operand),
-    #     and a local whose address is NEVER taken in the function is
-    #     unreachable to anything the asm can name — the C abstract machine
-    #     gives the object no identity outside this function's own accesses,
-    #     which is the same model that lets the oracle keep such a value in a
-    #     register across a `asm … ::: "memory"`. An asm that DOES hand the
-    #     slot out — a MEMORY-constraint operand naming the local (`+m`(x),
-    #     `=m`(x), `m`(x): the shape of `lock cmpxchg` on a local,
-    #     `__ua_get_free_state`), an `&x` operand, or a `register asm("…")`
-    #     binding — puts that name on the never-track list by name, and
-    #     `asm goto` / a labels-section label is treated as the control
-    #     re-entry it is;
+    #   · a function whose body carries ANY re-entry surface (goto,
+    #     computed goto, label, `&&label`, inline asm) is NEVER tracked —
+    #     the emitter does not walk every path a label can re-enter, and an
+    #     asm statement writes memory the emitter cannot see;
     #   · ONLY locals (`fn.locals`), never a global or a static: their
     #     identity is the frame slot the emitter itself owns;
     #   · EVERY write in a statement drops that name's recorded value —
@@ -1161,12 +1148,11 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
     # `_fold_const` (the WHG-B dead-branch fold's own entry).
 
     _W20_REENTRY = (ast.Goto, ast.ComputedGoto, ast.Label, ast.LabelDecl,
-                    ast.LabelAddr)
+                    ast.LabelAddr, ast.AsmStmt)
 
     def _w20_body_facts(self, body):
-        """(refuses_tracking, never_track_names) for a body: the CONTROL
-        re-entry surface and the address-taken/qualified/declared-static
-        names (inline asm is neither — the law is in the block above)."""
+        """(refuses_tracking, never_track_names) for a body: the re-entry
+        surface and the address-taken/qualified/declared-static names."""
         off = set()
         refusal = {"no": False}
 
@@ -1180,22 +1166,6 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             if isinstance(n, self._W20_REENTRY):
                 refusal["no"] = True
                 return
-            if isinstance(n, ast.AsmStmt):
-                # `asm goto` and a labels-section label ARE control re-entry
-                # (§3: the template jumps to a C label the linear walk does
-                # not model); a MEMORY-constraint operand naming a local
-                # (`+m`(x), `=m`(x), `m`(x) — the shape of `lock cmpxchg` on
-                # a local, `__ua_get_free_state`) hands the slot out exactly
-                # like `&x` does, so it joins the never-track list; a bare
-                # `::: "memory"` clobber names nothing and bars nothing.
-                if n.goto_ or n.labels:
-                    refusal["no"] = True
-                    return
-                for op in tuple(n.outs) + tuple(n.ins):
-                    c = getattr(op, "constraint", "") or ""
-                    ex = getattr(op, "expr", None)
-                    if "m" in c and isinstance(ex, ast.Ident):
-                        off.add(ex.name)
             if isinstance(n, ast.Unary) and n.op == "&" \
                     and isinstance(n.operand, ast.Ident):
                 off.add(n.operand.name)

@@ -514,18 +514,27 @@ bool f(void *mapping, long *indices, long n)
 """
 
 
-def test_w20_memory_clobber_asm_does_not_reach_an_unaddressed_local(tmp_path):
-    """ROOT-3, the law that makes it REACH THE KERNEL: `xa_lock_irq()` in
-    mm/truncate.c:79 — and a `barrier()` almost everywhere — puts an
-    `asm … ::: "memory"` inside the function that stores the folded value.
-    A local whose address is never taken has no identity outside this
-    function for the C abstract machine (the same model that lets the oracle
-    hold it in a register across the clobber), so the clobber bars nothing
-    and the dead arm dies. At base the whole function refused tracking."""
+def test_w20_memory_clobber_asm_over_keeps_the_reference_named(tmp_path):
+    """NAMED OVER-KEEP (the RETRACTED law, priced): mm/truncate.c:79
+    `xa_lock_irq()` puts an `asm … ::: "memory"` in the SAME body that stores
+    the folded value, so ROOT-3's re-entry guard refuses the function and
+    `dax_delete_mapping_entry` stays emitted while the oracle drops it. The
+    relaxation (drop AsmStmt from the refusal) was SHIPPED HERE, measured, and
+    WITHDRAWN in COMMIT-1c: the full march face went RED-GREP=0 -> 16 with
+    `asm: immediate <4294967295|2147483648|…> out of range for constraint
+    'ri'` (arch/x86/include/asm/preempt.h:65/:84, kernel/locking/
+    percpu-rwsem.c:74, kernel/printk/printk_safe.c:313, kernel/events/
+    core.c:3557 + 11 more of the same class) — a const-propagated operand now
+    reaches the §3 L4 immediate-range check, which ERRORS where gcc binds a
+    register (constraint `ri`), so the wave law needs the asm-operand
+    register-fallback law FIRST. That is the next wave's door, named and
+    priced; this leg pins today's conservative direction: blcc emits MORE,
+    never less, than the oracle."""
     g, b = build(tmp_path, "w20p08", ASM_CLOBBER)
     assert refs(g, "dax_delete_mapping_entry") == 0, "oracle moved"
-    assert refs(b, "dax_delete_mapping_entry") == 0, \
-        "a bare memory clobber still refused tracking (blcc %d vs gcc 0)" % (
+    assert refs(b, "dax_delete_mapping_entry") >= 1, \
+        "the over-keep pin broke: blcc dropped a reference the re-entry " \
+        "guard still refuses (blcc %d vs gcc 0)" % (
             refs(b, "dax_delete_mapping_entry"))
 
 

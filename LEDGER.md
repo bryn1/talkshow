@@ -1471,34 +1471,27 @@ dead arms, never a definition); the stored value is the stored WIDTH (run
 pair, both compilers). MINIMAL PAIRS with per-side rc + relocation receipts:
 `.tmp/evidence/m4-w20-pairs/` MANIFEST (11 pairs, <=40 lines each; 4 RED rows
 gcc=0/base>=1/tip=0, 7 equality rows gcc==base==tip).
-M4 W20 COMMIT-1b {DCE-1, ROOT-3 SOUNDNESS SURFACE} — INLINE ASM IS NOT
-CONTROL RE-ENTRY (MC 12404.2.230 / card 13247). The law as shipped in
-COMMIT-1 refused tracking for a whole function carrying ANY `AsmStmt`, and
-the own-hands march face `logs/march-tip2-face.txt` priced that over-keep
-exactly: UNDEF-REFS 35->26, UNIQUE 26->22 (GONE vs base:
-`arch_sync_kernel_mappings` x4, `__bad_udelay` x2, `_debug_pagealloc_enabled_early`,
-`__invalid_size_argument_for_IOC` — the ROOT-1/ROOT-2 doors), while
-`mm/truncate.o` kept `dax_delete_mapping_entry` because `xa_lock_irq()` at
-mm/truncate.c:79 puts an `asm … ::: "memory"` in the same body that stores
-the folded value (own-hands probe p12: base=1, COMMIT-1=1, gcc=0). REFINED
-LAW, one line of the re-entry tuple plus its scan: an `AsmStmt` transfers no
-control in blcc's model, so a bare `::: "memory"` clobber bars NOTHING — a
-local whose address is never taken has no identity outside this function for
-the abstract machine, the same model that lets the oracle hold it in a
-register across the clobber; WHAT AN ASM MAY STILL DO IS NAMED AND SCANNED:
-a MEMORY-constraint operand naming a local (`+m`(x)/`=m`(x)/`m`(x) — the
-`lock cmpxchg`-on-a-local and `__ua_get_free_state` shapes) and a
-`register asm` binding put that name on the never-track list BY NAME, and
-`asm goto`/a labels-section label is refused as the control re-entry it is.
-BATTERY: 3 legs added (19 total) — `test_w20_memory_clobber_asm_does_not_
-reach_an_unaddressed_local` RED at base, GREEN here; the two teeth legs
-`test_w20_asm_memory_operand_owns_the_local` (+m(dax): the oracle KEEPS the
-reference, blcc keeps it) and `test_w20_asm_goto_is_control_reentry` (the
-oracle KEEPS `gone()`, blcc keeps it) GREEN at BOTH ends. Seal: `tests/
-test_codegen.py::test_interning_movsx_movzx_32bit_ops_and_store_widths`
-resealed per the W19/W18 named-byte-move precedent — its `if (c < i)` was
-`7 < 7`, a constant-false control whose untaken arm this wave no longer
-emits (gcc -Os on the same source emits no `movzbq` at all: `.tmp/evidence/
-m4-w20/seal-interning-gcc.txt`), the four interning widths now measured on a
-live arm, plus the new pair leg `test_constant_control_drops_the_dead_store_
-entirely` (dead arm gone, live arm kept — the direction the fold must go).
+M4 W20 COMMIT-1b RETRACTED (COMMIT-1c) — THE ASM DOOR IS NOT OPEN, PRICED
+(MC 12404.2.230 / card 13247). COMMIT-1b dropped `AsmStmt` from ROOT-3's
+control-re-entry refusal (a bare `asm … ::: "memory"` names no object, and an
+unaddressed local has no identity outside the function) and the own-hands
+march face at 96ce726 measured the COMPILE FACE going from the W18 mode law
+ALLCLEAR to RED-GREP=16, OBJECTS-BUILT 678->662: `asm: immediate
+4294967295 / 2147483648 / 4026531840 / 4293853184 out of range for constraint
+'ri'` at arch/x86/include/asm/preempt.h:65:338, arch/x86/include/asm/
+pgtable.h-class sites in preempt.h:84:841, kernel/locking/percpu-rwsem.c:74:
+3479, kernel/printk/printk_safe.c:313:3613, kernel/events/core.c:3557:3631 and
+11 more of the SAME class (face `.tmp/m4-w20-build/logs/march-tip3-face.txt`,
+RED lines `.tmp/evidence/m4-w20/march-tip3-reds.txt`). WHY: a value the const
+map now answers reaches the §3 L4 immediate-range check inside `ri`, which
+ERRORS where gcc BINDS A REGISTER — so the asm-operand register-fallback law
+is a PRECONDITION of this door, not an afterthought; the door is NAMED and
+PRICED for the next wave, and the compile face is restored by this revert
+(engine bytes re-measured EQUAL to 87f6e97, `git diff 87f6e97 -- blcc/`
+empty). Battery: the leg that claimed the relaxation now pins the CONSERVATIVE
+direction it actually leaves behind —
+`test_w20_memory_clobber_asm_over_keeps_the_reference_named` (oracle drops the
+reference, blcc KEEPS it: blcc emits MORE, never less) — and the two limit
+legs stay: `test_w20_asm_memory_operand_owns_the_local` (`+m`(dax) bars the
+value; oracle keeps, blcc keeps) and `test_w20_asm_goto_is_control_reentry`
+(oracle keeps `gone()`, blcc keeps). 19/19 GREEN here, 6 RED at 245b143.
