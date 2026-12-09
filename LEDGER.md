@@ -1677,3 +1677,71 @@ blcc == twin == the row's other side (the w2 shape rides the W20 ROOT-2
 NAMED limit: a non-volatile global read is droppable; READ_ONCE remains
 the refused asm-statement-expr). 66 -> 66 objects moved nothing in the
 678-count; the march retakes at these bytes.
+
+M4 W20c (MC 12404.2.232, card 13272) — {4-NAME CLOSE -> VMLINUX} ships
+THREE laws and MEASURES the names that remain. D-A1 repairs the W20 fold
+map where the kernel faces proved it lied: (1) `_w20c_nullconst` lets the
+map RECORD a NULL POINTER CONSTANT — a cast to a (void) pointer whose
+operand is the literal `0` (the `((void *)0)` spelling, `__force` chains);
+the matcher is STRICTLY STRUCTURAL after the march taught it:
+`_untype`/`_ty` on a cast TARGET resolves `typeof(EXPR)` idents OUT OF
+SCOPE at map-record time, and a `typeof(_i)` in an array_index_nospec
+statement expression SCREAMED 12 TUs red (`.inner`-peel only, no sema,
+ever); (2) `_w20_deadarm_view` makes the back-edge forget read the
+statement AS THE FOLD WILL RUN IT — a write buried in the arm a folding
+`if` deletes (`envp = &env` under the runtime access_ok else of
+arch/x86/kernel/fpu/signal.c) no longer erases the value the surviving
+path carries. D-A2 DISCARDED-EVALUATION ELIMINATION: a call whose value
+is dead BY POSITION (the shipped W-V discard context — statement tail,
+comma LHS, void cast, discarded arm; call-arg/assign-RHS UNMOVED) to a
+TU-static effect-free body does not run; the effect-free walk `_w20c_ef`
+refuses asm/labels/computed-gotos/escaping stmt-exprs, non-local writes,
+volatiles, indirect/weak calls, cycles and depth>7, walks the per_cpu_ptr
+`({ … })` spine, REFUSES every VOID-TYPED call (re-measured at waq1 t06:
+a void call is a STATEMENT whose legality the §2.4c use-home owns — the
+door may never delete the path to that use-home) and every BY-VALUE
+AGGREGATE parameter (re-measured at wba1 b16: the pass-by-value COPY is
+a materialization the oracle keeps as a real call at -Os). The door
+closes `register_sysctl_table(tty_root_table);`
+(drivers/tty/tty_ldisc.c:886) and the `(void)cpu_llc_shared_mask(cpu)`
+for-step, and retires the `dmi_check_system()` CONFIG stub WITH its DMI
+table and callback on the real arch/x86/kernel/io_delay.c — gcc-twin
+face verified (twin nm: zero dmi symbols). The door answers for a
+TU-DEFINED body, not only a TU-STATIC one — a STRONG global definition
+is the same promise (the linker resolves every caller of the symbol to
+THIS body; a second definition aborts the link), so the
+`apply_retpolines/apply_returns` CONFIG_RETPOLINE=n stubs
+(arch/x86/kernel/alternative.c:1296) die at the door WITH their four
+`__retpoline_sites/__return_sites` references — twin-equal, and the
+SYMBOLS stay emitted (external linkage; the fixpoint non-static root
+agrees with the gcc nm). What the door may NOT swallow, all measured: a
+VOID call met by the value-side walk (t06: the §2.4c use-home must
+survive), a by-value AGGREGATE parameter (b16), and every write THROUGH
+a pointer — the wj4 mini-kernel measured `d[1] = …` on a POINTER
+parameter is caller memory, never “local because the name is a
+parameter”; the local-write law now requires a frame-own ARRAY root.
+D-B ONE joint fixpoint
+`_live_blocks` over FUNCTION and DATA blocks: roots are
+non-static/asm-bound/weak/used/alias, SECTION IS PLACEMENT NOT LIVENESS
+(measured twin), revival is whole-word naming in surviving text,
+assembly order rodata→.data→data→clit_anons→cust→.bss; and a
+custom-section FLAGS directive rides the first EMITTED block —
+assembly-time state, not compile-time `_sec_seen`: the fixpoint dropping
+a function that had MARKED a section left io_delay.o `.init.text`
+non-allocatable and the vmlinux link answered "bad value" (measured;
+twin: ALLOC|LOAD|CODE). tty_ldisc.s face: tty_table→tty_dir_table→
+tty_root_table→sysctl_vals gone as ONE chain, 2 refs → 0, twin-equal;
+sysctl_vals CLOSED at link. THE NAMED CLASS, measured and PRICED NOT
+BUILT (the W20b "oracle IPA-context depth" ruling, re-measured per
+name): `convert_to_fxsr`, `convert_from_fxsr`, `cpu_llc_shared_map` —
+twin ships `sanitize_restored_user_xstate.constprop.0`, a
+context-specialized clone with ZERO convert references that kills
+`if (ia32_env)`, and drops cpu_llc_shared_map through an
+`index`-specialized clone of `__cache_amd_cpumap_setup` (blcc keeps that
+function LIVE through `__cache_cpumap_setup` with a live cpumask_next
+arg); no shipped blcc law reaches a context clone and no shipped root
+cause beyond it appeared (the STOP rule never fired).
+tests/test_core_m4w20c.py: 13 legs — 6 RED @1dac1d8 / 13 GREEN @tip; the
+negatives pin live-data keep (address-escape form), live fn-store keep,
+the ty-cast width law, body-writes, volatile reads, void-value §2.4c,
+asm-bodies and b16 aggregate-pass — all twin-checked faces.

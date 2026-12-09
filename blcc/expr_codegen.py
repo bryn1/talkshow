@@ -665,6 +665,13 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
             self._ex_call_ind(n)
             return
         name = n.callee.name
+        if self._discarded_parent and self._w20c_discard_call(name, n):
+            # M4 W20c D-A2 (MC 12404.2.232 / card 13272): the value is
+            # DROPPED here (the shipped W-V context is the ONLY door) and
+            # the body touches nothing — the oracle's own discarded
+            # evaluation, emitted by no -Os compiler. See
+            # `codegen._w20c_discard_call` for the law and its homes.
+            return
         fd_inl = self._inl_map.get(name)
         if fd_inl is not None:
             # M4 W-R (MC 12714): THE VALUE SEAM of the same inline pass —

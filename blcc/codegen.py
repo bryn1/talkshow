@@ -736,16 +736,17 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             out.append("{}:".format(lab))
             out.append("    .byte {}".format(
                 ",".join(str(b) for b in raw) + ",0"))
-        data: List[str] = []
-        rodata: List[str] = []
-        bss: List[str] = []
+        data: List = []                # (name, lines) per object
+        rodata: List = []
+        bss: List = []
         # M4 W2.5 (MC 12557): objects carrying `section("name")` ride
         # their OWN blocks in declaration order; the directive is emitted
         # per object (measured gcc form: flags at FIRST mention, plain
         # mentions after). Names/letters/flags follow §6; the intra-block
         # ORDER law stays blcc's own (declaration order — the gcc reverse
         # block is the NAMED shape-divergence row, test-pinned).
-        cust: List = []               # (sec, flags, lines) per object
+        cust: List = []               # (name, sec, flags, lines) per obj
+        datablocks: List = []         # (name, vd, lines) — the law's view
         for name in self.globals:
             vd = self.globals[name]
             if vd.is_extern and vd.init is None:
@@ -762,11 +763,12 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
                     lines = ["    .weak {}".format(name)] + lines
                 else:
                     lines = ["    .globl {}".format(name)] + lines
+            datablocks.append((name, vd, lines))
             if isinstance(section, tuple) and section[0] == "sec":
-                cust.append((section[1], section[2], lines))
+                cust.append((name, section[1], section[2], lines))
                 continue
             (bss if section == "bss" else
-             data if section == "data" else rodata).extend(lines)
+             data if section == "data" else rodata).append((name, lines))
         for vd in self.static_objs:
             # §1c (MC 12486): function-scope `static` locals bind to
             # TU-level storage with file-scope's .rodata/.bss/.data law
@@ -794,108 +796,162 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
                 self._fold_static = None
                 self._fold_siblings = None
                 self._fold_labels = None
+            datablocks.append((vd.name, vd, lines))
             if isinstance(section, tuple) and section[0] == "sec":
-                cust.append((section[1], section[2], lines))
+                cust.append((vd.name, section[1], section[2], lines))
                 continue
             (bss if section == "bss" else
-             data if section == "data" else rodata).extend(lines)
-        out.extend(rodata)
+             data if section == "data" else rodata).append((vd.name, lines))
+        # M4 W20c D-B (MC 12404.2.232 / card 13272): the dead-static law
+        # runs ONE fixpoint over FUNCTION blocks AND DATA blocks — the
+        # tty_ldisc table chain dies only when the last text that NAMES
+        # it dies, and a live table revives the statics it points at (the
+        # same text proof, one question: "who still NAMES you").
+        fnsurv, datalive = self._live_blocks(fnblocks, datablocks,
+                                             "\n".join(out))
+        keep = {n for (n, _vd, _l) in datalive}
+        # M4 W20c FIX (the io_delay.o march face): a custom-section FLAGS
+        # directive must ride the first EMITTED block of that section.
+        # `_sec_seen` is COMPILE-time state — a function that is compiled
+        # and then DROPPED by the fixpoint still marked its section
+        # “seen”, so the first SURVIVING block emitted the bare directive
+        # and gas gave the never-flagged section NO SHF_ALLOC (measured:
+        # io_delay.o `.init.text` non-allocatable, vmlinux link “bad
+        # value”). The assembly-time set below answers that question
+        # instead: a surviving block’s bare `.section X` is upgraded to
+        # the flagged form iff X has not been emitted yet.
+        body: List[str] = []
+        _asm_done: set = set()
+        for blk in fnsurv:
+            if blk and blk[0].lstrip().startswith(".section "):
+                _d = blk[0].lstrip()[len(".section "):].strip()
+                if "," in _d:
+                    _asm_done.add(_d.split(",")[0])
+                elif _d not in _asm_done:
+                    blk = ['    .section {},"ax",@progbits'.format(_d)
+                           ] + list(blk[1:])
+                    _asm_done.add(_d)
+            body.extend(blk)
+        for (n, l) in rodata:
+            if n in keep:
+                out.extend(l)
         out.append("    .data")
-        out.extend(data)
+        for (n, l) in data:
+            if n in keep:
+                out.extend(l)
         for lab, lit in getattr(self, "_clit_anons", []):
             # §1 row 11: file-scope compound literals are unnamed STATIC
             # objects; their address constants rode the ('lab', …) walks.
             out.extend(self._emit_anon(lab, lit))
-        for sname, flags, slines in cust:
-            if sname in self._sec_seen:
-                out.append("    .section {}".format(sname))
+        for (n, sec_, flags, slines) in cust:
+            if n not in keep:
+                continue
+            if sec_ in _asm_done:
+                out.append("    .section {}".format(sec_))
             else:
-                out.append('    .section {},"{}"'.format(sname, flags))
-                self._sec_seen.add(sname)
+                out.append('    .section {},"{}"'.format(sec_, flags))
+                _asm_done.add(sec_)
             out.extend(slines)
         out.append("    .bss")
-        out.extend(bss)
-        # M4 W20b D3c (MC 12404.2.231 / card 13255): the whole text is
-        # assembled — run the DEAD-STATIC-FUNCTION LAW and put the
-        # SURVIVORS back in declaration order at their shipped place.
-        body: List[str] = []
-        for blk in self._live_fn_blocks(fnblocks, "\n".join(out)):
-            body.extend(blk)
+        for (n, l) in bss:
+            if n in keep:
+                out.extend(l)
         out[1:1] = body
         return "\n".join(out) + "\n"
 
-    def _live_fn_blocks(self, fnblocks, tailtext):
+    def _live_blocks(self, fnblocks, datablocks, tailtext):
         """M4 W20b D3c DEAD-STATIC-FUNCTION LAW (MC 12404.2.231 / card
-        13255): a TU-STATIC function whose NAME nothing else in the
-        emitted TU text ever says is NOT EMITTED. gcc -Os ships exactly
-        this posture for the kernel family here — the mm/memory.c row
-        measured at W20: `wp_huge_pmd` kept its (already call-free) body
-        because blcc emits EVERY declared definition, and the body
-        carried `do_huge_pmd_wp_page` — an extern of the never-built
-        mm/huge_memory.o — to the vmlinux link, while the gcc twin
-        System.map carries no row. WHY A POST-PASS AND NOT A PARALLEL
-        ANALYSIS: `inliner._inl_analyze` (W-K/W-P) already answers
-        "does this static function get CALLED" — but it answers it on
-        the SOURCE AST, BEFORE emission, so a call site its own shipped
-        folds delete during emission (the W20b D3b guard fold above
-        deletes the `wp_huge_pmd(...)` arm at exactly these bytes) is
-        invisible to it, and re-running it post-emission would be a
-        SECOND call graph beside the first — the owner-law says one
-        mechanism per question. This pass asks the question the SOURCE
-        walk CANNOT: after everything is out, who still NAMES you —
-        over the TEXT every caller's emitted bytes, every `.quad` data
-        reference, every alias `.set`, every file-scope `#APP` block
-        actually produced, so no second reachability model exists.
-          · ROOTS (always kept): non-static symbols (external/weak
-            linkage owes the linker); statics with a liveness-bearing
+        13255), EXTENDED at M4 W20c D-B (MC 12404.2.232 / card 13272)
+        over DATA BLOCKS: a TU-STATIC definition whose NAME nothing else
+        in the emitted TU text ever says is NOT EMITTED — function
+        blocks and data blocks through ONE fixpoint, never a second
+        model. gcc -Os ships exactly this posture: the mm/memory.c row
+        measured at W20 (`wp_huge_pmd`'s body carried
+        `do_huge_pmd_wp_page` to the link while the twin System.map
+        carries no row) and the tty_ldisc row measured now —
+        `tty_table -> tty_dir_table -> tty_root_table` and the
+        `SYSCTL_ZERO/SYSCTL_ONE` pointers into the never-defined
+        `sysctl_vals` die as ONE chain the moment the last text naming
+        the root (a spliced empty-body call) stops saying it, exactly as
+        the gcc -Os twin drops them; an unreferenced `legacy_devtmp`
+        dies standalone. WHY A POST-PASS: `inliner._inl_analyze` answers
+        "is this static CALLED" on the SOURCE AST, before emission;
+        sites the shipped folds and the W20c discard door delete during
+        emission are invisible to it, and re-running it post-emission
+        would be a SECOND call graph beside the first. This pass asks
+        the question the SOURCE walk CANNOT: after everything is out,
+        who still NAMES you — over the TEXT every caller's emitted
+        bytes, every `.quad` data reference, every alias `.set`, every
+        file-scope `#APP` block actually produced.
+          · ROOTS (always kept, both kinds): non-static symbols (the
+            linker owes them); definitions with a liveness-bearing
             attribute surface — `weak` (may be overridden, may
             override), `used` (the attribute IS a reference), `alias`,
-            `constructor`/`destructor`; and asm-bound definitions.
-            `section` is NOT a root: the oracle's posture (measured —
-            ioremap.o `early_memremap_is_setup_data` under `__init`) is
-            that a SECTION IS PLACEMENT, NOT LIVENESS: a section'd
-            static the text never names is dead for gcc -Os too, and
-            what the LINKER SCRIPT pulls by name (initcalls, .refcards)
-            rides a DATA table whose emitted `.quad name` bytes revive
-            it through the scan below — the text proof, not the
-            attribute, carries the linker's reach.
+            `constructor`/`destructor` (functions); and asm-bound
+            definitions. `section` is NOT a root for EITHER kind: the
+            oracle's posture (measured — W20b's ioremap.o function row
+            and the W20c `section(".mys")` data row) is that a SECTION
+            IS PLACEMENT, NOT LIVENESS; what the LINKER SCRIPT pulls by
+            name (initcalls, .refcards) rides a DATA table whose
+            emitted `.quad name` bytes revive it through the scan — the
+            text proof, not the attribute, carries the linker's reach.
           · A candidate survives when its WHOLE-WORD name appears in
             the live text (word-boundary match: `pmd_none` never
             matches inside `pmd_none_or_trans_huge_or_clear_dirty`,
             and `_` is a word character so minted `.Lep_<fn>.N` stems
             cannot answer for a name either), then the pass RE-SCANS
-            with it live (a live fn calling a dead fn revives it —
-            fixpoint, so 2-deep chains go too).
+            with it live (a live block naming a dead one revives it —
+            fixpoint, so 2-deep chains go too; a candidate's OWN text
+            never answers for it, and a pair of candidates that only
+            name EACH OTHER die together, exactly dead).
           · STATIC-LOCAL DATA of a dropped function KEEPS its emission
             (§1c file-scope storage law untouched) — over-keep, never
             under-keep: this pass may only DELETE bytes its own text
             proof says nothing reads; every doubt keeps the block.
         """
         import re as _re
-        roots, cands = [], []
+        froots, fcands, droots, dcands = [], [], [], []
         for it in fnblocks:
             name, fd = it[0], it[1]
             attrs = {k for k, _v in getattr(fd, "attrs", ())}
             if (not getattr(fd, "is_static", False)
                     or getattr(fd, "asm_bind", None)
                     or attrs & {"weak", "used", "alias",
-                                "constructor", "destructor"}):
-                roots.append(it)
+                               "constructor", "destructor"}):
+                froots.append(it)
             else:
-                cands.append(it)
-        live = {it[0] for it in roots}
-        texts = [tailtext] + ["\n".join(it[2]) for it in roots]
+                fcands.append(it)
+        for it in datablocks:
+            name, vd = it[0], it[1]
+            attrs = {k for k, _v in getattr(vd, "attrs", ())
+                     if vd is not None}
+            if (vd is None or not getattr(vd, "is_static", False)
+                    or getattr(vd, "asm_bind", None)
+                    or attrs & {"weak", "used", "alias"}):
+                droots.append(it)
+            else:
+                dcands.append(it)
+        live = {it[0] for it in froots} | {it[0] for it in droots}
+        texts = [tailtext] + ["\n".join(it[2])
+                              for it in froots] + ["\n".join(it[2])
+                                                   for it in droots]
+        cands = [(it, "f") for it in fcands] + [(it, "d")
+                                                for it in dcands]
         while cands:
-            revived = [it for it in cands
-                       if any(_re.compile(r"\b" + _re.escape(it[0]) + r"\b")
-                              .search(t) for t in texts)]
+            revived = []
+            for it, kind in cands:
+                rx = _re.compile(r"\b" + _re.escape(it[0]) + r"\b")
+                if any(rx.search(t) for t in texts):
+                    revived.append((it, kind))
             if not revived:
                 break
-            for it in revived:
+            for it, kind in revived:
                 live.add(it[0])
                 texts.append("\n".join(it[2]))
-            cands = [it for it in cands if it[0] not in live]
-        return [blk for name, fd, blk in fnblocks if name in live]
+            cands = [(it, kind) for (it, kind) in cands
+                     if it[0] not in live]
+        return ([blk for name, fd, blk in fnblocks if name in live],
+                [it for it in datablocks if it[0] in live])
 
     # -- global data (§4: 0 -> .bss, non-zero -> .data) ----------------------------------
 
@@ -1312,8 +1368,345 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         m = getattr(self, "_const_loc", None)
         if m is None:
             return
-        for nm in _w20_written(s):
+        for nm in _w20_written(self._w20_deadarm_view(s)):
             m.pop(nm, None)
+
+    def _w20_deadarm_view(self, s):
+        """M4 W20c D-A1 (MC 12404.2.232 / card 13272): THE FORGET READS
+        THE STATEMENT AS THE FOLD WILL RUN IT. An `if` whose condition
+        folds at the ONE dead-branch entry (`_asm_const` + `_fold_ok` —
+        the SAME gate the emitter's dead-arm drop runs, no second oracle)
+        executes only its SURVIVING arm, so a write buried in the arm the
+        fold deletes (`envp = &env` in the dead else of
+        arch/x86/kernel/fpu/signal.c:394) must NOT erase the recorded
+        value the surviving path carries. A fold that REFUSES returns the
+        WHOLE statement — the shipped forget rides UNMOVED (and the
+        `do { } while (0)`/loop shapes never enter this door)."""
+        if isinstance(s, ast.If):
+            k = self._asm_const(s.cond)
+            if k is not None and _fold_ok(s, k):
+                keep = s.then if k != 0 else s.orelse
+                return keep if keep is not None else s.cond
+        return s
+
+    def _w20c_nullconst(self, n) -> bool:
+        """M4 W20c D-A1 (MC 12404.2.232): the NULL POINTER CONSTANT is
+        the literal 0 — a CAST TO A (void) POINTER whose operand is `0`
+        (or a chain of such casts: the `((void *)0)` NULL spelling and
+        the `__force` wrappers) writes the value 0 at EVERY width, so
+        the map may record it. Every other cast keeps the W20b
+        sound-narrowing refusal: its answer depends on a width only the
+        EMITTER owns. STRICTLY STRUCTURAL by law (measured at the march:
+        a `_untype`/`_ty` look at `n.type` resolves `typeof(EXPR)` cast
+        targets, and a `typeof(_i)` inside an array_index_nospec
+        statement expression is exactly the shape whose IDENT the map
+        walk must NEVER ask about): type nodes are peeled through
+        `.inner` wrappers only, no resolution, no sema. A typedef'd or
+        typeof'd cast target simply misses this matcher and keeps the
+        shipped refusal — over-keep, never under."""
+        if not isinstance(n, ast.Cast) or n.type is None:
+            return False
+        ty = n.type
+        hops = 0
+        while not isinstance(ty, ast.PtrType) and hops < 8:
+            inner = getattr(ty, "inner", None)
+            if inner is None or inner is ty:
+                return False
+            ty = inner
+            hops += 1
+        if not isinstance(ty, ast.PtrType):
+            return False
+        pt = ty.inner
+        hops = 0
+        while not isinstance(pt, ast.BuiltinType) and hops < 8:
+            inner = getattr(pt, "inner", None)
+            if inner is None or inner is pt:
+                return False
+            pt = inner
+            hops += 1
+        if not (isinstance(pt, ast.BuiltinType) and pt.name == "void"):
+            return False
+        o = n.operand
+        while isinstance(o, ast.Cast):
+            if not self._w20c_nullconst(o):
+                return False
+            o = o.operand
+        return isinstance(o, ast.IntLit) and o.value == 0
+
+    def _w20c_frame(self, fd, caller=False):
+        """Name→declared-type frame for the effect-free walk: a callee's
+        own params and nested declarations; for CALLER-side arguments the
+        live frame slots of the function being emitted (types known from
+        the emitter's own locals)."""
+        frame = {}
+        if caller:
+            for k, ent in getattr(self.fn, "locals", {}).items():
+                if len(ent) > 2:
+                    frame[k] = ent[2]
+            return frame
+        for p in getattr(fd, "params", ()) or ():
+            if getattr(p, "name", None):
+                frame[p.name] = getattr(p, "type", None)
+        def collect(n):
+            if isinstance(n, (list, tuple)):
+                for x in n:
+                    collect(x)
+                return
+            if dataclasses.is_dataclass(n) and not isinstance(n, type):
+                if isinstance(n, ast.VarDecl) and n.name:
+                    frame[n.name] = getattr(n, "type", None)
+                for f in dataclasses.fields(n):
+                    collect(getattr(n, f.name, None))
+        collect(fd.body)
+        return frame
+
+    def _w20c_ef(self, node, frame, seen, depth, se=0):
+        """THE EFFECT-FREE walk (M4 W20c D-A2; the question this answers —
+        "does evaluating this touch anything the world can observe?" — is
+        NOT `_fold_pure`'s "is this a constant?", so it is its own walk,
+        one home). Effect: any asm or label address; any write that is
+        not to a bare (or indexed) local of THIS frame; a call that is
+        not into a TU-static body this same walk clears (cycles and
+        depth > 7 refuse, as the shipped purity laws do); a
+        volatile-qualified object named or typed anywhere in the
+        subtree; a `return`/`goto` that ESCAPES a statement expression
+        (the `se` depth — per_cpu_ptr's `({ (void)(cpu); (ptr); })`
+        spine is walked AS its own statements, and the callee's OWN
+        returns/gotos are the skipped call simply not happening).
+        Everything else — pure reads, address arithmetic, closed-form
+        `?:`, self-contained `goto` — reads the world and writes
+        nothing back."""
+        if depth > 7:
+            return False
+        if isinstance(node, (list, tuple)):
+            return all(self._w20c_ef(x, frame, seen, depth + 1, se)
+                       for x in node)
+        if not dataclasses.is_dataclass(node) or isinstance(node, type):
+            return True
+        tname = type(node).__name__
+        if tname in ("AsmStmt", "LabelAddr", "ComputedGoto"):
+            return False
+        if tname in ("Return", "Goto"):
+            # A `return`/`goto` INSIDE a statement expression jumps out
+            # of the enclosing evaluation — dropping it is not invisible.
+            # At function level (se == 0) the callee's own returns and
+            # self-contained gotos ride: the skipped call simply does
+            # not happen. Arguments are walked with se >= 1 (a caller
+            # expression that returns is control flow of the CALLER).
+            if se:
+                return False
+            if tname == "Return":
+                return self._w20c_ef(node.value, frame, seen, depth + 1, se)
+            return True
+        if tname == "StmtExpr":
+            # the per_cpu_ptr/`(void)(cpu)` spine: a statement expression
+            # is effect-free when its OWN statements are, and as long as
+            # none of them ESCAPES the enclosing evaluation.
+            def escapes(x):
+                if isinstance(x, (list, tuple)):
+                    return any(escapes(y) for y in x)
+                if not dataclasses.is_dataclass(x) or isinstance(x, type):
+                    return False
+                if type(x).__name__ in ("Return", "Goto", "ComputedGoto"):
+                    return True
+                return any(escapes(getattr(x, f.name, None))
+                           for f in dataclasses.fields(x))
+            if escapes(node):
+                return False
+            return all(self._w20c_ef(getattr(node, f.name, None), frame,
+                                     seen, depth + 1, se + 1)
+                       for f in dataclasses.fields(node))
+        if tname == "Ident":
+            ty = frame.get(node.name,
+                           getattr(self.globals.get(node.name), "type",
+                                   None))
+            return not _w20_qualified(ty, "volatile")
+        if tname in ("Assign", "AssignOp"):
+            tgt, val = node.target, node.value
+            if not self._w20c_local_write(tgt, frame):
+                return False
+            return self._w20c_ef(val, frame, seen, depth + 1, se)
+        if tname == "IncDec":
+            if not self._w20c_local_write(node.operand, frame):
+                return False
+            return True
+        if tname == "Call":
+            callee = node.callee
+            if not isinstance(callee, ast.Ident):
+                return False                       # indirect: unknown
+            fd = self.funcs.get(callee.name)
+            if fd is None or fd.body is None or not fd.is_static \
+                    or getattr(fd, "asm_bind", None):
+                return False
+            if any(k in ("weak", "used")
+                   for k, _v in getattr(fd, "attrs", ())):
+                return False
+            # M4 W20c (the t06 NEGATIVE, MC 12404.2.163 §2.4c law): a
+            # VOID-TYPED call reached anywhere inside a walkable subtree
+            # is a shape whose legality the §2.4c USE-HOME owns — the
+            # door may never delete the path TO that use-home, or blcc
+            # would silently accept a program the oracle REFUSES. Any
+            # void call met by this VALUE-side walk (the door's own
+            # statement call never passes through here) closes the door
+            # and the shipped LOUD answers, exactly as at base.
+            ft = self.sigs.get(callee.name)
+            ret = ft[1] if isinstance(ft, tuple) and len(ft) > 1 \
+                else getattr(ft, "ret", None)
+            params = (ft[0] if isinstance(ft, tuple) and ft
+                      else getattr(ft, "params", ()) or ())
+            rt = ret
+            hops = 0
+            while isinstance(rt, ast.Qualified) and hops < 4:
+                rt = rt.inner
+                hops += 1
+            if isinstance(rt, ast.BuiltinType) and rt.name == "void":
+                return False
+            # M4 W20c (the b16 NEGATIVE of W-BA1, MC 12811): a BY-VALUE
+            # AGGREGATE parameter (struct/union/array) is a pass whose
+            # COPY is a materialization the oracle may keep as a real
+            # call at -Os (measured twin: b16 keeps `v16` PRESENT). The
+            # door answers for scalar and pointer args ONLY; anything it
+            # cannot name as one closes the door (over-keep, never
+            # under).
+            for p in params:
+                p = getattr(p, "type", p)
+                seen_ty = set()
+                while p is not None and id(p) not in seen_ty:
+                    seen_ty.add(id(p))
+                    if isinstance(p, (ast.StructType, ast.ArrayType)):
+                        return False
+                    if isinstance(p, (ast.BuiltinType, ast.PtrType)):
+                        break
+                    p = getattr(p, "inner", None)
+                else:
+                    return False                   # unknown arg shape
+            if callee.name in seen:
+                return False
+            if not all(self._w20c_ef(a, frame, seen, depth + 1, se + 1)
+                       for a in (node.args or ())):
+                return False
+            return self._w20c_ef(fd.body, self._w20c_frame(fd),
+                                 seen | {callee.name}, depth + 1, 0)
+        ty = getattr(node, "type", None)
+        if ty is not None and _w20_qualified(ty, "volatile"):
+            return False
+        for f in dataclasses.fields(node):
+            v = getattr(node, f.name, None)
+            if isinstance(v, (list, tuple)):
+                if not all(self._w20c_ef(x, frame, seen, depth + 1, se)
+                           for x in v if dataclasses.is_dataclass(x)
+                           and not isinstance(x, type)):
+                    return False
+            elif dataclasses.is_dataclass(v) and not isinstance(v, type):
+                if not self._w20c_ef(v, frame, seen, depth + 1, se):
+                    return False
+        return True
+
+    def _w20c_local_write(self, tgt, frame):
+        """A write is invisible to the world ONLY when it lands in this
+        frame's own slot: `x`, `x[i]` over a LOCAL ARRAY. `p->f`, `*p`,
+        `p[i]` and anything rooted outside the frame are writes the
+        caller can observe — measured at the wj4 mini-kernel: `d[1] = …`
+        where `d` is a POINTER parameter is exactly such a write, and
+        reading it as “local because the name is a parameter” ate the
+        corpus sigor() call (measured). A row access past the first row
+        (`d[i][j]`) escapes too."""
+        root = tgt
+        indexed = False
+        while isinstance(root, ast.Index):
+            if not self._w20c_ef(root.index, frame, frozenset(), 6):
+                return False
+            if indexed and not isinstance(root.base, ast.Ident):
+                return False                   # past the row: caller mem
+            indexed = True
+            root = root.base
+        if isinstance(root, ast.Select) or (isinstance(root, ast.Unary)
+                                            and root.op == "*"):
+            return False
+        if not (isinstance(root, ast.Ident) and root.name in frame):
+            return False
+        if indexed:
+            ty = frame.get(root.name)
+            hops = 0
+            while ty is not None and not isinstance(
+                    ty, (ast.ArrayType, ast.PtrType, ast.BuiltinType)) \
+                    and hops < 4:
+                inner = getattr(ty, "inner", None)
+                if inner is None or inner is ty:
+                    break
+                ty = inner
+                hops += 1
+            return isinstance(ty, ast.ArrayType)   # pointer ESCAPES
+        return True
+
+    def _w20c_discard_call(self, name, call) -> bool:
+        """M4 W20c D-A2 (MC 12404.2.232 / card 13272): DISCARDED
+        EVALUATION THAT TOUCHES NOTHING DOES NOT RUN. The oracle -Os
+        never materializes `for_each_cpu`'s step clause
+        `(cpu)++, (void)cpu_llc_shared_mask(cpu)` — the discarded
+        per-cpu read of arch/x86/kernel/cpu/cacheinfo.c:889 is C's own
+        invisible evaluation, and the same door retires an empty-body
+        static call used as a statement (drivers/tty/tty_ldisc.c:886's
+        `register_sysctl_table(tty_root_table);`). The door opens ONLY
+        where the shipped W-V discard context says the value is DROPPED
+        (`_discarded_parent`: statement tail, comma left, void cast,
+        discarded conditional arm — NEVER a call argument, assign RHS or
+        binary operand, W-V risk seam 3 UNMOVED), ONLY for a call to a
+        TU-STATIC body the effect-free walk clears, and ONLY over
+        arguments that are themselves effect-free. Doubt of any kind
+        answers False: the shipped emission rides (over-keep)."""
+        fd = self.funcs.get(name)
+        if fd is None or fd.body is None \
+                or getattr(fd, "asm_bind", None):
+            return False
+        if any(k in ("weak", "used")
+               for k, _v in getattr(fd, "attrs", ())):
+            return False
+        # M4 W20c (the march face, MC 12404.2.232): the door answers for
+        # a TU-DEFINED body, NOT only a TU-STATIC one — a STRONG global
+        # definition is the same promise: the linker resolves EVERY
+        # caller of this symbol to THIS body (a second definition aborts
+        # the link), so deleting one value-dead call cannot misroute
+        # anyone, and the symbol itself still rides the fixpoint's
+        # non-static root (nm agrees with the twin, which deletes the
+        # `apply_retpolines/apply_returns` stub CALLS at
+        # arch/x86/kernel/alternative.c:1296 and still EMITS the
+        # symbols). weak/used/alias/asm-bound definitions refuse: their
+        # symbol, not their text, may be the contract.
+        # M4 W20c NEGATIVE pin (b16 W-BA1, re-measured): a BY-VALUE
+        # AGGREGATE parameter's copy is a materialization the oracle may
+        # keep as a real call (b16: twin keeps `v16` PRESENT). The door
+        # answers for scalar and pointer args only. VOID-RETURNING top
+        # calls ARE answerable — the march face measured the oracle
+        # deleting the void stub calls `apply_retpolines/apply_returns`
+        # (arch/x86/kernel/alternative.c:1296, CONFIG_RETPOLINE=n) whose
+        # SYMBOL it still EMITS (external linkage; the fixpoint roots
+        # non-static definitions, so nm agrees) — but the §2.4c use-home
+        # law still binds EVERYWHERE INSIDE: a void-typed call met by
+        # the VALUE-side walk (`_w20c_ef`, the t06 shape) closes the
+        # door, because deleting the path to such a use-home would make
+        # blcc silently accept a program the oracle REFUSES.
+        ft = self.sigs.get(name)
+        params = (ft[0] if isinstance(ft, tuple) and ft
+                  else getattr(ft, "params", ()) or ())
+        for p in params:
+            p = getattr(p, "type", p)
+            seen_ty = set()
+            while p is not None and id(p) not in seen_ty:
+                seen_ty.add(id(p))
+                if isinstance(p, (ast.StructType, ast.ArrayType)):
+                    return False
+                if isinstance(p, (ast.BuiltinType, ast.PtrType)):
+                    break
+                p = getattr(p, "inner", None)
+            else:
+                return False                       # unknown arg shape
+        frame = self._w20c_frame(None, caller=True)
+        if not all(self._w20c_ef(a, frame, frozenset(), 0, 1)
+                   for a in (call.args or ())):
+            return False
+        return self._w20c_ef(fd.body, self._w20c_frame(fd),
+                             frozenset({name}), 0, 0)
 
     def _w20_post(self, s) -> None:
         """After a statement runs: record the value it just stored, when the
@@ -1374,6 +1767,15 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         values record; casts refuse."""
         def conv(n):
             if isinstance(n, ast.Cast):
+                # M4 W20c D-A1 (MC 12404.2.232 / card 13272): THE NULL
+                # POINTER CONSTANT IS THE LITERAL 0 — `envp = NULL`
+                # (`((void *)0)`, arch/x86/kernel/fpu/signal.c:282) writes
+                # 0 at EVERY width, so the recorded constant cannot lie
+                # the way a NARROWING cast does (the run above: the
+                # ty-cast pair stays refused — casts whose operand is not
+                # a conv-free zero keep the W20b refusal UNMOVED).
+                if self._w20c_nullconst(n):
+                    return False
                 return True
             if dataclasses.is_dataclass(n) and not isinstance(n, type):
                 for fl in dataclasses.fields(n):
@@ -1430,7 +1832,15 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
                     and n.expr.callee.name in self._inl_map):
                 # M4 W-P (MC 12705): the covered call site — body spliced
                 # here by the SAME emitter; `_stage_call`+call is REPLACED.
-                self._splice_call(n.expr)
+                # M4 W20c D-A2 (MC 12404.2.232 / card 13272): a call in
+                # STATEMENT position has its value discarded BY POSITION,
+                # so the W20c door answers HERE too — this is the home of
+                # `register_sysctl_table(tty_root_table);`, whose copy-in
+                # `leaq tty_root_table(%rip)` was the ONLY text naming the
+                # tty table chain (the twin's tty_ldisc.s carries no
+                # sysctl/`tty_table` reference at all).
+                if not self._w20c_discard_call(n.expr.callee.name, n.expr):
+                    self._splice_call(n.expr)
                 return
             if isinstance(n.expr, ast.StmtExpr) and n.expr.value is None:
                 # §2.4(c): a void `({…;})` is legal in STATEMENT position.
