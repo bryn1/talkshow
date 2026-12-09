@@ -1409,3 +1409,65 @@ compile-time RED diagnostics, the link-stage blockers are NAMED in the
 COMMIT-2 row above, ONE class). Mode: ALLCLEAR (zero REDs — the W18
 mode law UNMOVED, face .tmp/m4-w19-build/logs/walk1/walk.txt). The
 CURRENT pin = `WALK-ALLCLEAR`.
+
+## M4 W20 {DCE-1 -> VMLINUX BINARY} (MC 12404.2.230 / card 13247, base 245b143)
+
+M4 W20 COMMIT-1 {DCE-1} — THREE DOORS OF ONE WAVE LAW: STOP EMITTING
+REFERENCES THE ORACLE NEVER MATERIALIZES (final vmlinux link). The base
+repro (own hands, `.tmp/m4-w20-build/logs/march-base-face.txt`: `MARCH rc=2`,
+RED-GREP=0, OBJECTS-BUILT=678, MODPOST-LINES=2, UNDEF-REFS=35/UNIQUE=26,
+VMLINUX ABSENT) reproduces the W19 tip face EXACTLY; the gcc TWIN at the SAME
+seed .config (own hands: `MARCH-gcc rc=0`, vmlinux 12,668,416 B, System.map
+18,571 rows, UNDEF-REFS=0) references NONE of the 26 — every one is
+dead-emission residue, and the retpoline/return-site pair W19 priced as
+"lds/objtool" is IN that set (twin nm rows: `.tmp/m4-w20-build/logs/
+twin-u-attribution.txt`, 26/26 TWIN-U EMPTY) so it is NOT a separate class.
+ROOT-1 `expr_codegen._ex_cond`: the conditional EXPRESSION never rode the
+WHG-B dead-arm fold the statement `if` ships on, so a `?:` whose control
+already folded still emitted its test AND both arms — the reference the dead
+arm carried reached the link (`mdelay(20)` -> `__bad_udelay` in
+kernel/panic.o + 8250/8250_port.o; the IS_ENABLED/spelling family). Fix: the
+SAME entry (`_asm_const` = `_fold_const`) + the SAME guard (`_fold_unsafe`,
+MOVED VERBATIM to types.py so expr_codegen can reach it without importing
+codegen — its own header law — and so there is ONE guard, not a second
+oracle); GNU `a ?: b`, a struct arm, an fp arm and the i128 wall keep the
+shipped emission, NAMED. ROOT-2 `types._fold_const`: AND-WITH-ZERO at the one
+fold entry — `X & 0` IS 0 in every width and signedness, so the other operand
+is never evaluated and only its EFFECTS bar the fold (`_fold_pure`: no call,
+write, asm, statement-expression, `&&label`, compound literal; a call/write
+operand REFUSES and the shipped two-sided raise rides). This is
+`mask & ARCH_PAGE_TABLE_SYNC_MASK`, whose own header states the contract
+("It is relied upon the compiler to optimize calls out if
+ARCH_PAGE_TABLE_SYNC_MASK is 0") — `arch_sync_kernel_mappings` x4, plus the
+`||`/`?:` chains of the config-stubbed THP tests. ROOT-3 constprop THROUGH AN
+OPEN BODY: the emission walks statements IN ORDER, so a per-function last-
+write map consulted at the SAME Ident seam W-R row i16 rides for a spliced
+param answers a local the emitter itself just wrote — `dax =
+dax_mapping(mapping)` (the CONFIG_FS_DAX=n stub `return false;` folds at the
+call today, the STORE did not answer) -> `dax_delete_mapping_entry`/
+`dax_invalidate_mapping_entry_sync`, and `ia32_fxstate &= (IS_ENABLED(..)||
+IS_ENABLED(..))` records through the SAME entry as `x & 0` -> the
+32-bit-only arm of `__fpu__restore_sig`. Soundness surface, ALL conservative
+— locals only (never a global/static), never address-taken (`&x`, which is
+also how `va_start` reaches a param), never `volatile`/`register asm`, no
+tracking at all in a body carrying a goto/label/`&&label`/asm re-entry
+surface, EVERY write dropping the name BEFORE the statement runs (the loop
+BACK-EDGE trap: a body write must not fold with the pre-loop value) and after
+it, the recorded value re-interned through the local's declared width and
+signedness (`_wrapw`, the store's own law), map LIVE only while a body is
+emitting and inert (None) everywhere else; the splice merges the callee's own
+facts and switches OFF on a re-entry body. BATTERY `tests/test_core_m4w20.py`
+(16 legs): RED-first at 245b143 own hands — 5 legs FAIL at base
+(`BLCC_REPO=wt-base`: p01 ternary, p02 AND-0, p06 stored stub, p07 compound,
+p04 weak/dead-ref; faces `.tmp/evidence/m4-w20/battery-m4w20-base.txt` EXIT=1)
+and 16/16 PASS at tip (`battery-m4w20-tip.txt` EXIT=0). NEGATIVE LEGS PINNED,
+each GREEN AT BOTH ENDS and each an over-eager-propagation catcher: a runtime
+control keeps both arms; the loop back-edge keeps `g`; an address-taken local
+keeps its load; a `volatile` read stays; a goto/label body keeps `gone()`; the
+fold guard refuses a label-carrying arm (NAMED divergence from gcc, the
+CONSERVATIVE direction, WHG-B class C); an address-taken static and a WEAK
+definition stay DEFINED (WHG-B 49/49 — this wave removes references inside
+dead arms, never a definition); the stored value is the stored WIDTH (run
+pair, both compilers). MINIMAL PAIRS with per-side rc + relocation receipts:
+`.tmp/evidence/m4-w20-pairs/` MANIFEST (11 pairs, <=40 lines each; 4 RED rows
+gcc=0/base>=1/tip=0, 7 equality rows gcc==base==tip).

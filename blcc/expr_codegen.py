@@ -21,6 +21,10 @@ from blcc.i128 import I128Mixin
 from blcc.memfold import MemFoldMixin
 from blcc.runtime import BUILTINS
 from blcc.types import TYPE_SIZE, is_i128, is_unsigned
+from blcc.types import _fold_unsafe   # M4 W20 DCE-1: the shared dead-arm
+#   guard (types.py, the module this file MAY import — its own header law
+#   keeps blcc.codegen out of reach). ONE guard for the statement `if` fold
+#   AND the conditional-expression fold; no second copy.
 
 # §6 call ABI: the first six args; beyond them codegen raises (§6 pin).
 REG_ARGS = ("%rdi", "%rsi", "%rdx", "%rcx", "%r8", "%r9")
@@ -2078,6 +2082,36 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
         if is_i128(ty):
             self._err(n, "a 128-bit conditional arm is not in the subset "
                       "(§5 — mirrors the struct-arm wall)", "?:")
+        # M4 W20 DCE-1 ROOT-1 (MC 12404.2.230 / card 13247): THE CONDITIONAL
+        # EXPRESSION RIDES THE DEAD-BRANCH FOLD — the SAME entry the statement
+        # `if` ships on since WHG-B (WHG-B COMMIT-1 law row f01-f04: a control
+        # that folds at the ONE fold entry keeps the arm it selects and
+        # DISCARDS the other ENTIRELY: no test, no arm, no symbol reference)
+        # and the SAME guard (`_fold_unsafe`, now shared in types.py). Until
+        # this row the fold answered the STATEMENT form only, so a folded
+        # control spelled as `?:` still emitted a runtime test and BOTH arms —
+        # the reference the dead arm carried survived to the link. Measured
+        # pair (.tmp/evidence/m4-w20-pairs/p01-udelay-mdelay): `mdelay(20)`
+        # expands to `__builtin_constant_p(20) && 20<=5 ? udelay(20*1000) :
+        # ({ … udelay(1000); })`; the control folds to 0, gcc emits the loop
+        # arm ONLY, blcc emitted both and carried `__bad_udelay` into
+        # kernel/panic.o and drivers/tty/serial/8250/8250_port.o (vmlinux link
+        # class). NAMED limits, all of them the shipped posture riding: GNU
+        # `a ?: b` (its value is TEST, which the fold never evaluated), a
+        # STRUCT arm (the W-AB temp + `_copy_block` law), an fp arm (the row-14
+        # `_fp_guard` posture) and an i128 arm (already LOUD above). The
+        # dropped arm answering `_fold_unsafe` (label/case/goto/asm surface)
+        # refuses exactly as the statement fold does.
+        if (not n.gnu and not isinstance(ty, ast.StructType)
+                and not _fp(ty) and not is_i128(ty)):
+            k = self._asm_const(n.test)
+            if k is not None and not _fold_unsafe(n.arm2 if k != 0 else n.arm1):
+                arm = n.arm1 if k != 0 else n.arm2
+                d_keep = self._discarded_parent   # W-V e19: caller's context
+                self._discarding = d_keep
+                self._emit_expr(arm)
+                self._arm_convert(ty, self._decay(self._ty(arm)), n)
+                return
         if isinstance(ty, ast.StructType):
             # M4 W-AB COMMIT-1 (MC 12783) — the conditional's STRUCT arm
             # is armed: ONE frame temp of the result size materialized by

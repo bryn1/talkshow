@@ -649,6 +649,20 @@ class TypeMap(CompatLawMixin):
             v = self._inl_imm.get(n.name)
             if isinstance(v, int):
                 return v
+        if isinstance(n, ast.Ident) and getattr(self, "_const_loc", None):
+            # M4 W20 DCE-1 ROOT-3 (MC 12404.2.230 / card 13247): CONSTPROP
+            # THROUGH AN OPEN BODY — a LOCAL whose value the emitter itself
+            # just wrote answers the same constant the store carried. The
+            # map is owned and ordered by `blcc.codegen._stmt_seq` (its
+            # soundness surface lives there: locals only, never address-
+            # taken, never volatile/static/asm, never a body with a re-entry
+            # surface, every write dropping the name BEFORE the statement
+            # runs); like `_inl_imm` above it is ACTIVE for exactly the
+            # duration of a body emission and inert (None) everywhere else,
+            # so a parse-time or global-initializer fold never sees it.
+            v = self._const_loc.get(n.name)
+            if isinstance(v, int):
+                return v
         if isinstance(n, ast.Call) and getattr(n.callee, "name", "") \
                 in ("__builtin_bswap16", "__builtin_bswap32",
                     "__builtin_bswap64") \
@@ -821,6 +835,30 @@ class TypeMap(CompatLawMixin):
                     ">": lambda: a > b, ">=": lambda: a >= b,
                     "==": lambda: a == b, "!=": lambda: a != b}[n.op]() and 1 or 0
             if n.op in ("&", "|", "^"):
+                if n.op == "&" and _and_zero_side(n, self):
+                    # M4 W20 DCE-1 ROOT-2 (MC 12404.2.230 / card 13247):
+                    # THE AND-WITH-ZERO IDENTITY AT THE ONE FOLD ENTRY.
+                    # `mask & ARCH_PAGE_TABLE_SYNC_MASK` is how the kernel
+                    # spells a config-disabled arch hook, and the header
+                    # says the compiler is the one that must act on it
+                    # (include/linux/vmalloc.h: "There is no default
+                    # implementation for arch_sync_kernel_mappings(). It is
+                    # relied upon the compiler to optimize calls out if
+                    # ARCH_PAGE_TABLE_SYNC_MASK is 0.") — with the mask
+                    # folded to 0 by the shipped table, `X & 0` is 0 in
+                    # EVERY width and signedness, so the OTHER operand is
+                    # never evaluated and never asked whether it is
+                    # constant: only `_fold_pure` (no call, no inc/dec, no
+                    # assignment, no asm, no statement-expression, no
+                    # address-of) has to hold, exactly the side-effect
+                    # question gcc asks before it deletes the read. This is
+                    # the vmlinux link's arch_sync_kernel_mappings family
+                    # (mm/vmalloc, mm/memory, mm/ioremap) and, through a
+                    # folded stub, the THP/devmap tests that hide
+                    # zap_huge_pmd/do_huge_pmd_* behind `||` chains.
+                    # NAMED limit: `| 0`/`* 0`/`+ 0` identities are NOT
+                    # shipped — no measured blocker in this wave names them.
+                    return 0
                 a = self._fold_const(n.left, at)
                 b = self._fold_const(n.right, at)
                 car = self._fold_carry(n)          # M4 WHG-B COMMIT-2
@@ -2047,3 +2085,149 @@ def _collect_idents(node, out):
                         _collect_idents(x, out)
             elif dataclasses.is_dataclass(v) and not isinstance(v, type):
                 _collect_idents(v, out)
+
+
+# ---------------------------------------------------------------- fold law --
+# M4 W20 DCE-1 (MC 12404.2.230 / card 13247): THE dead-arm guards MOVE HERE
+# from blcc/codegen.py VERBATIM (zero behavior change) so the conditional
+# EXPRESSION emitter in blcc/expr_codegen.py consults the SAME law the
+# statement `if` fold ships on — expr_codegen never imports blcc.codegen
+# (its own header law), and a second copy of the guard list would be a
+# second oracle. types.py is the module BOTH sides already import, and it
+# already owns the fold entry (`_fold_const`) and the dead-statement law
+# (`_stmt_folds_dead`).
+
+
+# M4 WHG-B (MC 12765): THE DEAD-BRANCH-FOLD GUARD — the ONE question the
+# fold asks before it drops an arm, modelled on the W-O `_SwitchFallback`.
+# A refusal is NOT a failure: it is the shipped posture, which is what the
+# corpus accepted at, so a STRICTER guard can only refuse MORE folds than
+# the sims' retained stub — never fewer (the acceptance-neutral law's whole
+# argument; the 706-stream sweep measures it, LEDGER WHG-B rows).
+
+
+_FOLD_UNSAFE = (ast.AsmStmt, ast.Goto, ast.ComputedGoto, ast.Label,
+                ast.LabelDecl,
+                ast.LabelAddr, ast.StructDecl, ast.EnumDecl, ast.TypedefDecl)
+# M4 W19 CL-7 (MC 13216): Switch/Case/CaseRange/Default LEAVE the flat
+# guard list — the walk below answers them PRECISELY: a whole `Switch`
+# inside a discarded arm carries its own compare chain and its own
+# `.Lcase_*` definitions out with it (measured: the dead-arm switch
+# `if (efi_enabled(EFI_BOOT)) { switch (efi_mem_type(a)) {…} }` assembles
+# clean and takes the efi_mem_type reference with it — the vmlinux link
+# class), while a CASE MARKER whose enclosing chain lives OUTSIDE the
+# dropped arm still refuses (the sims' class C, `.Lcase_4` dangling,
+# pinned by test_case_marker_under_a_folded_if_keeps_its_chain_label —
+# it went RED the moment the flat entry left and is GREEN on this row).
+#   AsmStmt/Goto/ComputedGoto/Label/LabelDecl/LabelAddr — the §2A
+#     M2-C1 pre-pass minted
+#     the name universe BEFORE any statement is emitted, and the W-R/W-W
+#     splice law owns asm-goto label clones per site: a live `goto`/`&&label`
+#     may target a definition that sits inside the arm, and a dead arm that
+#     EXECUTES asm is the sims' corruption class B.
+#   Switch/Case/CaseRange/Default — the enclosing switch's `_collect_cases`
+#     pre-pass minted the `.Lcase_*`/`.Ldeflt_*` labels and wired them into
+#     the compare chain BEFORE emission; dropping a marker's arm dangles the
+#     chain's `je` (measured on the sims' stub, probe p02: `nm` answers
+#     UNDEF `.Lcase_4` — class C, the relocation the sims' list missed).
+#   StructDecl/EnumDecl/TypedefDecl — the W-T OWNERSHIP STACK interplay:
+#     the emitter registers a layout/enum fact when it MEETS the
+#     declaration, so a name a LIVE statement reads after the folded arm
+#     would answer LOUD ("undefined").
+
+_FOLD_BARE_DECL = (ast.VarDecl, ast.StructDecl, ast.EnumDecl, ast.TypedefDecl)
+#   the W-O bare-decl family, generalized: an UNBRACED declaration arm keeps
+#   its names in the enclosing scope for the LIVE region, so the fold may not
+#   decide which of its two arms — kept or dropped — owns the declaration.
+
+
+def _fold_unsafe(node) -> bool:
+    """True when a subtree the fold would DISCARD carries a shape the fold
+    refuses to drop. The walk is a stack over the dataclass fields (the
+    sims' retained-stub reach: it must see the asm operand and `({...})`
+    positions the statement walkers `stmt_children`/`stmtexprs_in_expr` own
+    for OTHER questions, and it must not re-own either one's scope law) over
+    the NAMED guard list above."""
+    if node is None:
+        return False
+    stack = [node]
+    while stack:
+        cur = stack.pop()
+        if isinstance(cur, (list, tuple)):
+            stack.extend(cur)
+            continue
+        if not isinstance(cur, ast.Node):
+            continue
+        if isinstance(cur, (ast.Case, ast.CaseRange, ast.Default)):
+            # CL-7: a marker reached WITHOUT passing through its own
+            # Switch — its chain was minted outside the drop → refuse.
+            return True
+        if isinstance(cur, ast.Switch):
+            # CL-7: a whole Switch drops with its chain and labels —
+            # self-contained, do not descend.
+            continue
+        if isinstance(cur, _FOLD_UNSAFE):
+            return True
+        for fld in cur.__dataclass_fields__:
+            v = getattr(cur, fld, None)
+            if v is not None and v is not cur:
+                stack.append(v)
+    return False
+
+
+# M4 W20 DCE-1 ROOT-2 (MC 12404.2.230 / card 13247): the side-effect question
+# the AND-WITH-ZERO identity asks. `_fold_const` answers 0 for `X & 0` in
+# EVERY width and signedness WITHOUT evaluating X — so the only thing that
+# may not be true is that dropping X drops an effect. The list is the
+# effect-carrying node family, expression-scoped: a CALL (an extern, or a
+# static whose body the fold did NOT close — a closed stub folds on its own
+# and never reaches here), an assignment or increment/decrement (a WRITE), an
+# `asm` (its own effect contract, §2A), a statement-expression (it carries
+# statements: writes, loops, asm), `&&label`/computed-goto (a re-entry
+# surface the label pre-pass owns) and a compound literal (a materialized
+# object). Every one REFUSES: the shipped two-sided raise rides, which is the
+# conservative direction (`& 0` then reaches the emitter as today's AND).
+# NAMED limit, measured: a `volatile` scalar read inside the dropped operand
+# is folded away too — gcc -Os does the same at this shape; no accepted
+# corpus stream and no kernel unit in this wave depends on the read surviving
+# (`READ_ONCE` is a statement-expression with asm, refused above).
+_FOLD_IMPURE = (ast.Call, ast.Assign, ast.AssignOp, ast.IncDec, ast.AsmStmt,
+                ast.StmtExpr, ast.LabelAddr, ast.ComputedGoto,
+                ast.CompoundLit)
+
+
+def _fold_pure(node) -> bool:
+    """May this subtree be dropped without dropping an effect? Dataclass-
+    generic like `_fold_unsafe`, and deliberately a SEPARATE question: the
+    dead-arm guard protects label/layout facts a LIVE region still reads,
+    this one protects EFFECTS a discarded operand owed."""
+    stack = [node]
+    while stack:
+        cur = stack.pop()
+        if isinstance(cur, (list, tuple)):
+            stack.extend(cur)
+            continue
+        if not isinstance(cur, ast.Node):
+            continue
+        if isinstance(cur, _FOLD_IMPURE):
+            return False
+        for fld in cur.__dataclass_fields__:
+            v = getattr(cur, fld, None)
+            if v is not None and v is not cur:
+                stack.append(v)
+    return True
+
+
+def _and_zero_side(n, tm) -> bool:
+    """Is `ast.Binary(_, '&', _)` an AND with a folded-zero side whose OTHER
+    operand may be dropped (so the whole node IS the constant 0)? A side that
+    raises is simply not a constant — the caller then runs the shipped
+    two-sided path and the LOUD law it carries (never a swallowed raise)."""
+    for side, other in ((n.left, n.right), (n.right, n.left)):
+        try:
+            v = tm._fold_const(side, n)
+        except DiagError:
+            continue
+        if v == 0:
+            return _fold_pure(other)
+    return False
