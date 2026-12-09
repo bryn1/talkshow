@@ -447,29 +447,7 @@ class InlinerMixin:
                     self._inl_imm_off.get(fd.name, ()):
                 imm[alpha.get(p.name, p.name)] = v
         self._inl_imm = imm
-        # M4 W20 DCE-1 ROOT-3 (MC 12404.2.230 / card 13247): the constprop
-        # map RIDES A SPLICE. Line 445 above already folds the CALLER's
-        # argument expression at the ONE entry — with the map live, an
-        # argument that is a local whose value the caller just wrote answers
-        # it, which is how `sanitize_restored_user_xstate(&fpu->state, envp,
-        # …)` binds `ia32_env` to the caller's `envp = NULL` and the spliced
-        # body's `if (ia32_env)` at arch/x86/kernel/fpu/signal.c:245 decides
-        # WITHOUT emitting `convert_to_fxsr` (a NOT-BUILT extern). Inside the
-        # spliced body the map keeps working on the callee's OWN locals; the
-        # callee's soundness facts are MERGED for the duration (its address-
-        # taken / volatile / asm / static names join the never-track set, and
-        # a body carrying any re-entry surface switches tracking OFF for the
-        # splice — `_inl_imm` above is a separate map and keeps working). The
-        # caller's snapshot is RESTORED after: the callee's writes are under
-        # alpha-renamed names, never the caller's objects.
-        _cw = getattr(self, "_const_loc", None)
-        _co = getattr(self, "_const_loc_off", frozenset())
-        if _cw is not None:
-            _ref, _off = self._w20_body_facts(getattr(fd, "body", None))
-            self._const_loc = None if _ref else dict(_cw)
-            self._const_loc_off = frozenset(_off) | _co
         self._stmt(self._inl_site_body(fd, alpha))  # ONE stmt emitter
-        self._const_loc, self._const_loc_off = _cw, _co
         self.fn.lines.append("{}:".format(self.fn.epilogue))
         (self.fn.locals, self._fn_ret, self._sret, self.fn.epilogue,
          self.loops, self._inl_imm) = saved

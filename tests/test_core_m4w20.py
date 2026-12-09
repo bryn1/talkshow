@@ -340,15 +340,21 @@ bool truncate_exceptional_pvec_entries(struct address_space *mapping,
 
 
 def test_w20_stored_stub_result_propagates(tmp_path):
-    """`dax = dax_mapping(mapping)` with the CONFIG_FS_DAX=n stub `return
-    false;`: the CALL folds today (W19 CL-5) but the LOCAL holding its
-    result did not answer, so `if (unlikely(dax))` kept its reference to the
-    never-built `dax_delete_mapping_entry` (mm/truncate.o)."""
+    """THE SHAPE ROOT-3 solved and then gave back (COMMIT-1d): `dax =
+    dax_mapping(mapping)` with the CONFIG_FS_DAX=n stub `return false;` —
+    the CALL folds (W19 CL-5) and the local COULD answer, so the reference
+    to the never-built `dax_delete_mapping_entry` (mm/truncate.o) COULD
+    die; the oracle drops it, blcc still emits it. Pinned in the over-keep
+    direction: blcc emits MORE than the oracle, never less."""
     g, b = build(tmp_path, "w20p06", DAX_STORE)
-    assert refs(g, "dax_delete_mapping_entry") == 0
-    assert refs(b, "dax_delete_mapping_entry") == 0, \
-        "dax_delete_mapping_entry emitted x%d: the store did not propagate " \
-        "(ROOT-3)" % refs(b, "dax_delete_mapping_entry")
+    assert refs(g, "dax_delete_mapping_entry") == 0, "oracle moved"
+    # COMMIT-1d OVER-KEEP PIN: ROOT-3 reached this shape and was WITHDRAWN
+    # (the ICE-context price, LEDGER), so blcc emits MORE than the oracle —
+    # the conservative direction, never less.
+    assert refs(b, "dax_delete_mapping_entry") >= 1, \
+        "the over-keep pin broke: blcc dropped a reference ROOT-3 still " \
+        "refuses to propagate (blcc %d vs gcc 0)" % (
+            refs(b, "dax_delete_mapping_entry"))
 
 
 FXSTATE = r"""
@@ -368,16 +374,20 @@ int __fpu__restore_sig(int rt, void *a, void *b)
 
 
 def test_w20_compound_assign_identity_propagates(tmp_path):
-    """`ia32_fxstate &= (IS_ENABLED(X86_32) || IS_ENABLED(IA32_EMULATION))`
-    with both configs off: the right side IS 0 and `x & 0` IS 0 whatever x
-    holds, so the local answers 0, `if (!ia32_fxstate)` at signal.c:332
-    decides, and the arm referencing the NOT-BUILT `convert_to_fxsr`
-    (arch/x86/kernel/fpu/signal.o) is never emitted."""
+    """THE SHAPE ROOT-3 solved and then gave back (COMMIT-1d): `ia32_fxstate
+    &= (IS_ENABLED(X86_32) || IS_ENABLED(IA32_EMULATION))` with both configs
+    off — `x & 0` IS 0 whatever x holds, so the local COULD answer 0 and
+    `if (!ia32_fxstate)` at signal.c:332 could decide; the oracle never
+    emits the 32-bit arm that references the NOT-BUILT `convert_to_fxsr`
+    (arch/x86/kernel/fpu/signal.o), blcc still does. Pinned in the
+    over-keep direction with the price in the LEDGER."""
     g, b = build(tmp_path, "w20p07", FXSTATE)
     assert refs(g, "convert_to_fxsr") == 0, "oracle moved"
-    assert refs(b, "convert_to_fxsr") == 0, \
-        "convert_to_fxsr emitted x%d: `x &= 0` did not record the local " \
-        "(ROOT-3 riding ROOT-2)" % refs(b, "convert_to_fxsr")
+    # COMMIT-1d OVER-KEEP PIN (same withdrawal as the leg above).
+    assert refs(b, "convert_to_fxsr") >= 1, \
+        "the over-keep pin broke: `x &= 0` propagated where the withdrawn " \
+        "law said it must not (blcc %d vs gcc 0)" % (
+            refs(b, "convert_to_fxsr"))
 
 
 def test_w20_compound_assign_real_mask_stays(tmp_path):

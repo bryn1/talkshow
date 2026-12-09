@@ -649,20 +649,6 @@ class TypeMap(CompatLawMixin):
             v = self._inl_imm.get(n.name)
             if isinstance(v, int):
                 return v
-        if isinstance(n, ast.Ident) and getattr(self, "_const_loc", None):
-            # M4 W20 DCE-1 ROOT-3 (MC 12404.2.230 / card 13247): CONSTPROP
-            # THROUGH AN OPEN BODY — a LOCAL whose value the emitter itself
-            # just wrote answers the same constant the store carried. The
-            # map is owned and ordered by `blcc.codegen._stmt_seq` (its
-            # soundness surface lives there: locals only, never address-
-            # taken, never volatile/static/asm, never a body with a re-entry
-            # surface, every write dropping the name BEFORE the statement
-            # runs); like `_inl_imm` above it is ACTIVE for exactly the
-            # duration of a body emission and inert (None) everywhere else,
-            # so a parse-time or global-initializer fold never sees it.
-            v = self._const_loc.get(n.name)
-            if isinstance(v, int):
-                return v
         if isinstance(n, ast.Call) and getattr(n.callee, "name", "") \
                 in ("__builtin_bswap16", "__builtin_bswap32",
                     "__builtin_bswap64") \

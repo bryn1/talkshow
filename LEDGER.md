@@ -1495,3 +1495,31 @@ reference, blcc KEEPS it: blcc emits MORE, never less) — and the two limit
 legs stay: `test_w20_asm_memory_operand_owns_the_local` (`+m`(dax) bars the
 value; oracle keeps, blcc keeps) and `test_w20_asm_goto_is_control_reentry`
 (oracle keeps `gone()`, blcc keeps). 19/19 GREEN here, 6 RED at 245b143.
+M4 W20 COMMIT-1d {DCE-1, ROOT-3 WITHDRAWN} — THE CONSTPROP MAP ANSWERS IN
+THE WRONG CONTEXTS, PRICED (MC 12404.2.230 / card 13247). ROOT-3 (a local's
+last written value answering `_fold_const` at the Ident seam) REACHED its
+shapes — the two pairs went gcc=0/base=1/tip=0, `bj14_bcp_then_use` CLOSED
+(blcc 4 -> 3 = the oracle's through-value, face
+`.tmp/evidence/m4-w20/repin-wak-base-RED.txt`) — and the own-hands plain tier
+at those bytes answered 2930P/257SK/**5F** against the pinned 2960P/212SK/0F:
+`tests/test_regress_c3.py::test_nonconstant_array_size_is_loud_diagnostic`
+and `tests/test_regress_c5.py::test_size_diag_names_construct_not_node_class`
+went rc2 -> rc0, i.e. blcc SILENTLY ACCEPTED a shape its loud-VLA refusal law
+owns, because a local's value is not an integer constant expression
+(§6.7.5.2/4) and the map was live in an ICE context; plus
+`tests/test_core_m2_gnu.py::test_typeof_cast_run_pair` and
+`tests/test_core_m2_tern.py::test_tern_signed_unsigned_runtime` moved runtime
+answers, and `tests/test_codegen.py::test_interning_movsx_movzx_...` had to be
+resealed for the `7 < 7` dead arm. THE PRECONDITION, NAMED: the map must be
+inert at every question the language asks as an INTEGER-CONSTANT-EXPRESSION
+(array size, bitfield width, case label, `__builtin_choose_expr`, static
+initializer) while it stays live for control/deadness — a per-context kill
+list, not a wider guard; without it the wave trades a link FAIL for a
+silent-accept, which the WHG-B 49/49 law refuses. WITHDRAWN accordingly
+(engine re-measured: the four failing legs GREEN again, 26/26 in
+tests/test_core_m4w20.py + tests/test_codegen.py, and the pairs/tests that
+claimed ROOT-3's gain are now OVER-KEEP pins — blcc emits MORE than the
+oracle, never less — with the closure proof left in the comments). ROOT-1 and
+ROOT-2 are UNAFFECTED (attributed by re-running the five legs with ONLY the
+ROOT-3 consult disabled: all four pass, so the ternary fold and AND-WITH-ZERO
+stand and they are what moved the march face 35/26 -> 26/22).

@@ -152,8 +152,15 @@ static int answer_of(void)
     return __builtin_constant_p(k * 2 + 1) ? (v = 1, v) : 0;
 }""", ("DIVERGE", 1, 0)),
     # bcp(choose-typed x) LOCAL, cast shape — the substitution rides the
-    # comparison sides only (corpus shape); the bare cast answers the
+    # comparison sides only (corpus shape); the bare cast answered the
     # honest 0 (gcc's 3 = its through-value reach). NAMED (sims bj14).
+    # M4 W20 MEASURED, THEN LEFT PINNED: with ROOT-3 in the tree this row
+    # CLOSED (blcc 4 -> 3, gcc's through-value; RED witness at 245b143 with
+    # the PAIR row in .tmp/evidence/m4-w20/repin-wak-base-RED.txt), and ROOT-3
+    # was WITHDRAWN in COMMIT-1d for the ICE-context price below — so the
+    # NAMED divergence stands again and this row keeps its DIVERGE(3,4) pin.
+    # The closure is PROVED reachable, not wished: whoever ships the
+    # integer-constant-expression discipline gets this row for free.
     "bj14_bcp_then_use": (PRE + "", """int answer(void)
 {
     long x = 2;
