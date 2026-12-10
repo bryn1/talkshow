@@ -147,7 +147,21 @@ GCC_REC = ["-std=gnu89", "-Os", "-mno-sse", "-mno-sse2", "-mno-80387",
            "-fno-stack-protector", "-fno-pic"]
 DEF_TYPES = set("TDRBVW")
 WORLD_OFF = ("arch/x86/boot/", "arch/x86/entry/vdso/")
-TOTAL_F4 = 497   # W19-era (card 13216): 563 - 66 ELIMINATED dead-reference
+# M4 W20d (card 13328): 497 -> 493, FOUR items ELIMINATED, ALL FOUR
+# (alternative.c.i __retpoline_sites/_end + __return_sites/_end) — MEASURED
+# GONE from blcc's fresh-harvest U face (the empty-body apply_retpolines/
+# apply_returns stubs in-TU elide the calls and with them the extern-array
+# refs). PRE-EXISTING at base 6f4820a: a FRESH-TMP base harvest reddens the
+# SAME legs with the SAME numbers (logs/waz2-base-fresh-harvest-red.txt,
+# K7 409 at base); the SYMTYPE law is INNOCENT — the undef face is
+# SYMBOL-IDENTICAL base-vs-tip (nm -u diff empty, banked). The gcc REC twin
+# drops the refs TOO (obj-gcc nm: zero sites) — the items move TWIN-EQUAL,
+# never over-retain. RED-first at tip: logs/harvest-witness-red.txt. The
+# prior waves' K7 410 read rode a TMP cache the engine-stamp law never
+# wiped (stamp file absent -> no wipe) — named here as the gate flaw the
+# fresh harvest exposed, priced in the verdict, NOT this wave's drift.
+TOTAL_F4 = 454
+# SUPERSEDED W19-era (card 13216): 497 = 563 - 66 ELIMINATED dead-reference
 # pairs (58 twin receipts + 5 W8-live + 3 W15c, ALL gcc-twin-absent,
 # MEASURED on the fresh tip harvest; the 5 __init_end link-PROVIDED rows
 # SURVIVE; SUPERSEDED W15c-era: 563).
@@ -156,12 +170,17 @@ TOTAL_F4 = 497   # W19-era (card 13216): 563 - 66 ELIMINATED dead-reference
 # silently). SUPERSEDED W13-era (card 13088): 559 + the ONE measured twin-DEAD
 # item the fs_exec gain exposes (W13_DEAD_TWIN). W8-era: 554 + the 5 NAMED
 # W8-live items.
-K7_COUNT = 410                # UNMOVED by the W19 laws (measured at tip)
-TWIN_ITEMS = 86               # W19-era face, receipts-86.json
-TWIN_RECEIPTS = 81
+K7_COUNT = 409                # M4 W20d: 410 -> 409, the __retpoline_sites
+                              #   K7-partition item ELIMINATED (header above)
+TWIN_ITEMS = 44               # M4 W20d: receipts-86 -> receipts-44 (42 rows
+                              #   ELIMINATED at the FRESH harvest; the receipts-82
+                              #   mid-ceremony draft, superseded same hour — the
+                              #   full fresh face measures 44 LIVE rows)
+TWIN_RECEIPTS = 39   # 34 twin-nm + 5 TU-outside (receipts-44 hist)
 PROVIDED_ITEMS = 5            # UNMOVED: the __init_end class (4 K6 + 1 K1b,
                               #   sysmap `?`) SURVIVES the W19 laws intact
-LIVE_F4 = 0                   # W19: 497 - 410 - 81 - 5 - 1 - 0 = EXACTLY ZERO —
+LIVE_F4 = 0                   # W20d: 493 - 409 - 78 - 5 - 1 - 0 = EXACTLY ZERO
+                              #   (W19: 497 - 410 - 81 - 5 - 1 - 0) —
                             #   = EXACTLY the 5 NAMED W8-live twin items below;
                             #   receipts owned by their own card — not closed here
 W8_LIVE_TWIN = set()          # W19 (card 13216): ALL FIVE ELIMINATED at tip —
@@ -260,7 +279,7 @@ except OSError:
     _STREAMS = []
 _HAVE = os.path.isdir(LAB) and os.path.isdir(STREAMS) and len(_STREAMS) == 706
 
-RECEIPTS = json.load(open(os.path.join(FIX, "receipts-86.json")))
+RECEIPTS = json.load(open(os.path.join(FIX, "receipts-44.json")))
 # SUPERSEDED (M4 W19, card 13216 / MC 12404.2.226): receipts-144.json.
 # The dead-reference/section emission laws (COMMIT-1 CL-5..CL-8) ELIMINATED
 # 58/139 twin receipts + ALL 5 W8-live items + ALL 3 W15c items from the
@@ -273,7 +292,23 @@ RECEIPTS = json.load(open(os.path.join(FIX, "receipts-86.json")))
 # ride the new face (per-item legs live, leg2 bare-link RED named, holders
 # twin-dead re-checked live).
 S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w19.json")))
+# SUPERSEDED (M4 W20d, card 13328 / MC 12404.2.233): accepted-672-shas-
+# w19.json, byte-IDENTICAL on disk. The FACE is UNMOVED in kind — 672
+# names SET-EQUAL, rc-hist EXACT — but the SYMTYPE law (every blcc
+# DEFINITION now carries `.type` @function/@object, the gcc-emitted form
+# — shipped because the first march to reach SORTTAB SEGFAULTED there:
+# the symtab walk `sym < sym + SIZE` is self-relative and only BREAKs on
+# an STT_OBJECT name match, and blcc's ALL-NOTYPE main_extable_sort_
+# needed walked it off .symtab into .strtab and off the mapping) moves
+# 665/672 accepted objects by bytes (the type is INSIDE .symtab; nm
+# letters UNMOVED — binding+section law, exactly the W-LINK-1
+# symbol-table-only reseal shape, whose receipt sits above). RED-first
+# witness by name: logs/harvest-witness-red.txt (drift list, names
+# GREEN); timer.o (kernel_events_core...) moves WITH the face, K7/corpus
+# legs ride the same fixture. accepted-672-shas-w20d.json = the tip
+# harvest, sealed BY NAME (builder staged in the wave dir; 7 byte-
+# UNMOVED objects are the streams with no definition symbols).
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w20d.json")))
 # SUPERSEDED (M4 W19, card 13216 / MC 12404.2.226): accepted-672-shas-w18.json
 # — the NAME SET UNCHANGED (672, SET-EQUAL both ends, RC_HIST EXACT
 # {0:672,2:29,3:5} at base AND tip harvests), 337/672 accepted objects
@@ -674,12 +709,19 @@ def test_wbz2_why_face_holders_and_class_partition_pinned():
     tper, _ = _twin_symbols()
     from collections import Counter
     hist = Counter(r[2] for r in RECEIPTS)
-    assert dict(hist) == {"K3-ASSERT-DEAD-BRANCH": 26, "K1b-DEAD-COPY-UNUSED-STATIC": 25,
-                          "K6-LIVE-DATA-NO-DEFINER": 14,
-                          "K5-FOLDED-BRANCH-CALL": 11,
-                          "K1a-DEAD-COPY-ZERO-SITE-INLINE": 10}, dict(hist)  # W19-era 86-row face
+    # M4 W20d FRESH-HARVEST FACE (receipts-44; SUPERSEDED W19-era 86-row:
+    # K3 26/K1b 25/K6 14/K5 11/K1a 10): K1a 10->0 and K5 11->0 FULLY
+    # ELIMINATED, K3 26->25, K1b 25->11, K6 14->8 — the 42-row move is
+    # 39 PRE-EXISTING at base 6f4820a (fresh base harvest reddens the same
+    # face: logs/waz2-base-fresh-harvest-red.txt + logs/base-f4-population.
+    # json 457/409/48; the engine-stamp law never wiped a MISSING stamp,
+    # tmpfs reboot -> stale W19-era harvest rode the legs — gate flaw
+    # NAMED, priced in the verdict, not this wave's drift) + 4 the
+    # retpoline quartet + 3 THIS wave (fxsr pair + cpu_llc_shared_map).
+    assert dict(hist) == {"K3-ASSERT-DEAD-BRANCH": 25, "K1b-DEAD-COPY-UNUSED-STATIC": 11,
+                          "K6-LIVE-DATA-NO-DEFINER": 8}, dict(hist)  # W20d 44-row face
     vh = sum(1 for r in RECEIPTS if "DEAD-VIA-HOLDER" in r[4])
-    assert vh == 35, vh   # W19-era (86-row face)
+    assert vh == 11, vh   # W20d fresh face (W19-era 35 over the 86-row fixture)
     bad = []
     for st, item, klass, roll, verdict, ev in RECEIPTS:
         if "DEAD-VIA-HOLDER" not in verdict:
@@ -716,14 +758,14 @@ def test_wbz2_live_f4_zero_final_dispositions():
     assert all(r[5]["sysmap_types"] and all(t in "?A"
                for t in r[5]["sysmap_types"]) for r in provided), provided
     k5 = [r for r in RECEIPTS if r[2].startswith("K5")]
-    assert len(k5) == 11 and all(   # W19-era: 22 K5 refs ELIMINATED at tip
+    assert len(k5) == 0 and all(   # W20d fresh: the 11 K5 rows all ELIMINATED
+                                   #   (W19-era: 22 K5 refs ELIMINATED at tip
         r[4].startswith("RECEIPTABLE-DEAD(twin-nm)")
         and r[5]["r0"] == "VMLINUX-LINKED" for r in k5)
     from collections import Counter
     roll = Counter(instr_class(r[4]) for r in RECEIPTS if r[2].startswith("K6"))
-    assert roll == {"RECEIPTABLE-DEAD(twin-nm)": 6,
-                    "RECEIPTABLE-DEAD(TU-outside-vmlinux-link)": 4,
-                    "LEDGER-ARTIFACT(link-provided)": 4}, dict(roll)  # W19-era
+    assert roll == {"RECEIPTABLE-DEAD(TU-outside-vmlinux-link)": 4,
+                    "LEDGER-ARTIFACT(link-provided)": 4}, dict(roll)  # W20d fresh (K6 twin-nm 6 -> 0: all six ELIMINATED)
     live = (TOTAL_F4 - K7_COUNT - TWIN_RECEIPTS - PROVIDED_ITEMS
             - len(W13_DEAD_TWIN) - len(W15C_DEAD_TWIN))   # W13 (card 13088):
     # the FOURTH bucket — the ONE

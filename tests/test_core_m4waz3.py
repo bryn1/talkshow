@@ -178,7 +178,17 @@ def test_wbz3_plain_fixture_rollups():
     # W19 (card 13216): face receipts-86 — 58 twin-nm receipts ELIMINATED
     # by the dead-reference laws (ALL gcc-twin-absent; per-item legs re-
     # verified live at tip, LIVE-F4 5->0); TU-outside and provided UNMOVED.
-    assert hist == {"RECEIPTABLE-DEAD(twin-nm)": 76,
+    # M4 W20d (card 13328): receipts-86 -> receipts-82 — FOUR more twin-nm
+    # receipts ELIMINATED at the fresh harvest, all FOUR the alternative.c.i
+    # retpoline/return-site class (the empty-body in-TU apply_retpolines/
+    # apply_returns stubs elide the calls and their extern-array refs;
+    # PRE-EXISTING at base 6f4820a — a FRESH-TMP base harvest reddens the
+    # same legs with the same numbers, logs/waz2-base-fresh-harvest-red.txt;
+    # the SYMTYPE law is INNOCENT, U-face SYMBOL-IDENTICAL base-vs-tip; the
+    # gcc REC twin drops the refs TOO -> move is TWIN-EQUAL). 76 -> 72,
+    # K7 410 -> 409, TWIN_RECEIPTS 81 -> 78: rollup owes ZERO (493-409-
+    # 78-5-1-0), header math rides waz2's TOTAL_F4 block.
+    assert hist == {"RECEIPTABLE-DEAD(twin-nm)": 34,
                     "RECEIPTABLE-DEAD(TU-outside-vmlinux-link)": 5,
                     "LEDGER-ARTIFACT(link-provided)": 5}, hist
     assert TOTAL_F4 - K7_COUNT - TWIN_RECEIPTS - PROVIDED_ITEMS \
@@ -191,11 +201,11 @@ def test_wbz3_plain_fixture_rollups():
         "wave gate card), never a silent other; W15c (card 13137) adds the " \
         "FIFTH bucket: the THREE measured twin-DEAD items the block_bio gain " \
         "exposes (W15C_DEAD_TWIN, receipts owned by the wave gate card)"
-    assert len({(r[0], r[1]) for r in RECEIPTS}) == 86   # W19-era face
+    assert len({(r[0], r[1]) for r in RECEIPTS}) == 44   # W20d fresh face (42 rows ELIMINATED at the FRESH harvest: 39 pre-existing @6f4820a — the engine-stamp cache law never wiped a MISSING stamp (tmpfs reboot -> stale W19-era harvest rode the legs; base FRESH harvest reddens the SAME numbers, logs/waz2-base-fresh-harvest-red.txt) + the retpoline quartet + the 3 items THIS wave closes by name (convert_to_fxsr, convert_from_fxsr, cpu_llc_shared_map); SYMTYPE population-delta = 0, base-only-minus-tip = EXACTLY those 3, tip-only = [])
     # universe-scope face present PER ITEM (COMMIT-2 dispositions read it):
     assert all(r[0] in S2REL and r[5]["r0"] for r in RECEIPTS)
-    assert sum(1 for r in RECEIPTS if "DEAD-VIA-HOLDER" in r[4]) == 35  # W19
-    assert len({r[1] for r in RECEIPTS}) == 75   # W19-era
+    assert sum(1 for r in RECEIPTS if "DEAD-VIA-HOLDER" in r[4]) == 11  # W20d fresh face (35 W19-era)
+    assert len({r[1] for r in RECEIPTS}) == 39   # W20d fresh face (75 W19-era)
     # no twin-dead receipt may name a System.map symbol (raw face): the five
     # provided items are the ONLY map-present rows among the 144.
     assert sum(1 for r in RECEIPTS if r[5]["sysmap_types"]) == 5

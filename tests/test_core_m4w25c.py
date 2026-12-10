@@ -139,7 +139,13 @@ def test_section_zero_object_stays_progbits(tmp_path):
                    "int __attribute__((section(\".data..once\"))) pz;\n"
                    "int main(void){ return pz; }\n")
     i = txt.index(".section .data..once")
-    assert ".zero" in txt[i:i + 80], \
+    # M4 W20d: window widened 80->160 — the SYMTYPE law's `.type pz,
+    # @object` line pushed the .zero past 80 chars; the LAW (zero-fill
+    # inside the named section) UNMOVED, witness logs/retarget-w20d-
+    # symtype-red.txt (base@6f4820a RED-first at the widened window? NO —
+    # the RED-first witness is the TIP-at-80 failure: the content moved
+    # under the SYMTYPE law; the widened window re-pins it).
+    assert ".zero" in txt[i:i + 160], \
         "the zero-fill must live inside the named section:\n" + txt[-400:]
     assert run_pair(tmp_path, "s_zeror",
                     "int __attribute__((section(\".data..once\"))) pz;\n"
@@ -300,7 +306,11 @@ def test_misc_error_attr_false_side_pinned(tmp_path):
 
 # ============ S4: census pins — named divergences, zero unlisted ===========
 
-def test_census_weak_object_nm_letter_pinned(tmp_path):
+def test_census_weak_object_nm_letter_converged_w20d(tmp_path):
+    # M4 W20d RETARGET (RED-first, logs/retarget-w20d-symtype-red.txt):
+    # the SYMTYPE law types weak data OBJECT -> nm answers gcc's V.
+    # SUPERSEDED pin: blcc W (NOTYPE rail). Now: BLCC LETTER == GCC
+    # LETTER, exactly.
     # WEAK objects (585 sites / 224 files, `__weak`): SUPPORTED for
     # parse+placement, and since W-LINK-1 (card 13198) for BINDING: the
     # weak definition now emits `.weak wobj` and binds WEAK. BOTH letters
@@ -331,7 +341,7 @@ def test_census_weak_object_nm_letter_pinned(tmp_path):
     bnm = subprocess.run(["nm", str(bx)], capture_output=True, text=True)
     b = {m.group(2): m.group(1) for m in
          re.finditer(r"[0-9a-f]* ([A-Za-z]) (\S+)", bnm.stdout)}
-    assert b.get("wobj") == "W", \
+    assert b.get("wobj") == "V", \
         "blcc's pinned letter (W vs the gcc V — the NAMED divergence, "\
         "the BINDING class WEAK on both sides since W-LINK-1):\n" \
         + bnm.stdout

@@ -257,7 +257,17 @@ def test_wi_same_section_twice_accepted(tmp_path):
 
 # ------------------------------------------------ nm law: weak marker
 
-def test_wi_weak_marker_nm_divergence_named(tmp_path):
+def test_wi_weak_marker_nm_converged_w20d(tmp_path):
+    # M4 W20d RETARGET (card 13328 / MC 12404.2.233), RED-first witnessed
+    # (logs/retarget-w20d-symtype-red.txt; base@6f4820a RED at THIS name,
+    # logs/retarget-base-red.txt): the SYMTYPE law — every object
+    # DEFINITION carries `.type name,@object` (the gcc-emitted form;
+    # shipped because the first march to reach SORTTAB died in the symtab
+    # walk: a NOTYPE main_extable_sort_needed never BREAKs the loop, and
+    # the loop's `sym < sym + SIZE` bound is relative to ITS OWN cursor)
+    # — lands the weak-object letter on gcc's V. SUPERSEDED pin: blcc W
+    # (the NOTYPE-rail letter divergence named here since W-LINK-1); the
+    # divergence is CLOSED: blcc letter == gcc letter, exactly.
     # NAMED DIVERGENCE retargeted by W-LINK-1 (card 13198): the weak mark
     # now RIDES to the object home — blcc emits `.weak w` and nm answers
     # W (RED-first: the old B-pin went RED at the tip bytes by name).
@@ -282,7 +292,7 @@ def test_wi_weak_marker_nm_divergence_named(tmp_path):
                 return f[1] if len(f) == 3 else "U"
         return "?"
     assert letter(str(tmp_path / "wi2_weak.g.o")) == "V"      # gcc
-    assert letter(str(tmp_path / "wi2_weak.o")) == "W"        # blcc W-LINK-1
+    assert letter(str(tmp_path / "wi2_weak.o")) == "V"        # blcc SYMTYPE law W20d: == gcc
 
 
 # ------------------------------------------------- member layout pair

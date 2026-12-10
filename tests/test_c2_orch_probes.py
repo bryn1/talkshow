@@ -146,7 +146,7 @@ def test_data_labels_bind_at_their_own_bytes():
     # now bind GLOBAL ('g'); the probe's concern is byte-binding, not
     # symbol scope, so both scopes are in the symbol set.
     addrs = dict((m.group(2), int(m.group(1), 16)) for m in re.finditer(
-        r"^([0-9a-f]+) [lg]\s+\.data\s+0+\s+(\w+)$", syms, re.M))
+        r"^([0-9a-f]+) [lg]\s+(?:[A-Za-z]\s+)?\.data\s+0+\s+(\w+)$", syms, re.M))
     blob = subprocess.run(["objdump", "-s", "-j", ".data", out],
                           capture_output=True, text=True, timeout=10).stdout
     data = bytearray()
@@ -213,7 +213,7 @@ def test_allowed_global_init_forms_still_work():
     # (0 -> .bss, non-zero -> .data) is the invariant under test, so scan
     # both symbol scopes.
     sect = dict((m.group(2), m.group(1)) for m in re.finditer(
-        r"^[0-9a-f]+ [lg]\s+\.(\w+)\s+0+\s+(\w+)$", syms, re.M))
+        r"^[0-9a-f]+ [lg]\s+(?:[A-Za-z]\s+)?\.(\w+)\s+0+\s+(\w+)$", syms, re.M))
     assert sect.get("zero") == "bss" and sect.get("arr") == "bss", sect
     assert sect.get("gp") == "data" and sect.get("s") == "data", sect
     os.remove(out)
