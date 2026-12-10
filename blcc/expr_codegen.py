@@ -74,6 +74,14 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
     # is what THIS node's caller asked for (see `_emit_expr`).
     _discarding = False
     _discarded_parent = False
+    # M4 W20d D-E2 (MC 12404.2.233 / card 13328): the live
+    # SHORT-CIRCUIT GUARD FACT map (name -> 0/1), installed by
+    # `_short_circuit` around its RHS evaluation only, killed by
+    # every surface that could move what the guard read. The law,
+    # its proof bar and its fold entry: `codegen._w20d_guard_fact`,
+    # `types._fold_const`.
+    _w20d_facts = None
+    _w20d_killn = 0
             # inner ast.Switch bodies are the inner switch's own chain (§4)
 
     # -- expressions: result lands in %rax --------------------------------------------------------
@@ -672,6 +680,19 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
             # evaluation, emitted by no -Os compiler. See
             # `codegen._w20c_discard_call` for the law and its homes.
             return
+        if getattr(self, "_w20d_facts", None) is not None \
+                and not (name in BUILTINS or name in predef.MEM_FOLDS
+                         or name in predef.MEM_PLAIN
+                         or name in predef.VA_FOLDS
+                         or name in predef.INTRINSIC_FOLDS
+                         or name.startswith("__builtin")
+                         or name in self._inl_map):
+            # M4 W20d D-E2 positional kill: a REAL call is opaque — it
+            # could write whatever the guard read. The fact dies HERE,
+            # where the call happens (never preemptively at the splice
+            # entry: the guard call inside the clone folds FIRST).
+            self._w20d_facts = None
+            self._w20d_killn += 1
         fd_inl = self._inl_map.get(name)
         if fd_inl is not None:
             # M4 W-R (MC 12714): THE VALUE SEAM of the same inline pass —
@@ -1783,6 +1804,7 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
         return None
 
     def _ex_assign(self, n) -> None:
+        self._w20d_kill_if_store(n.target)  # M4 W20d D-E2
         # M4 W-AB COMMIT-0 (MC 12783): the const door runs BEFORE every
         # store dispatch below (the aggregate copy, the bitfield arm, the
         # i128 pair and the scalar Ident fast path all STORE).
@@ -1948,6 +1970,7 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
         return "‘{}’".format(self._what(ty))
 
     def _ex_assignop(self, n) -> None:
+        self._w20d_kill_if_store(n.target)  # M4 W20d D-E2
         # M4 W-AB COMMIT-0 (MC 12783): compound assign to a const object
         # LOUDs with the ASSIGNMENT sentence (gcc measured: `c += x`
         # answers "assignment of read-only variable 'c'").
@@ -2009,6 +2032,7 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
         self._unt(2)
 
     def _ex_incdec(self, n) -> None:
+        self._w20d_kill_if_store(n.operand)  # M4 W20d D-E2
         # M4 W-AB COMMIT-0 (MC 12783): ++/-- on a const object LOUDs
         # with the measured INCREMENT/DECREMENT sentence.
         self._ro_lval(n, n.operand,
@@ -2206,10 +2230,49 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
             return
         self._convert(to_ty, at)
 
+    def _w20d_kill_if_store(self, tgt) -> None:
+        """M4 W20d D-E2 positional kill: a guard fact survives only while
+        nothing that could move the guard's reads runs. A write landing in
+        this frame's OWN scalar/struct slot (`env`, `env.swd`, the clone's
+        renamed copies) cannot move a global the callee read; a global,
+        an `*p`/`p->f`/`p[i]` write, or anything not a plain local can,
+        and the fact dies (doubt keeps the call)."""
+        if getattr(self, "_w20d_facts", None) is None:
+            return
+        n = tgt
+        ok = False
+        while True:
+            if isinstance(n, ast.Ident):
+                ok = n.name in getattr(self.fn, "locals", {})
+                break
+            if isinstance(n, ast.Select) and not n.arrow:
+                n = n.base
+                continue
+            if isinstance(n, ast.Cast):
+                n = n.operand
+                continue
+            break
+        if not ok:
+            self._w20d_facts = None
+            self._w20d_killn += 1
+
     def _short_circuit(self, n) -> None:
         if _fp(self._ty(n.left)) or _fp(self._ty(n.right)):
             self._fp_guard(self._ty(n.left), self._int(n), n)
         l_out = self._label("sc")
+        # M4 W20d D-E2: the RHS of `&&` runs ONLY on the operand's TRUTH
+        # and the RHS of `||` ONLY on its FALSEHOOD — a zero-argument
+        # guard call that decided that path carries its value into the
+        # RHS evaluation (the fold entry answers it; see
+        # `codegen._w20d_guard_fact`). The map is stacked and restored
+        # around exactly the RHS; anything inside that could move the
+        # guard's reads kills it positionally.
+        _w20d_saved = self._w20d_facts
+        _w20d_k0 = self._w20d_killn
+        _w20d_fact = self._w20d_guard_fact(n.left, 1 if n.op == "&&" else 0)
+        if _w20d_fact:
+            self._w20d_facts = dict(_w20d_saved or {})
+            self._w20d_facts.update(_w20d_fact)
         if n.op == "&&":
             l_false = self._label("scfalse")   # F1: zero path needs its own
             self._emit_expr(n.left)            # label; the true path jumps
@@ -2236,6 +2299,12 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
             self.fn.lines.append("{}:".format(l_true))
             self._e("movl $1, %eax")
             self.fn.lines.append("{}:".format(l_out))
+        # M4 W20d D-E2: the fact expires with the RHS scope (never
+        # crosses a short-circuit boundary — the scope pin), and a KILL
+        # that ran anywhere in here is positional: it died for the
+        # enclosing scope too, so the saved map does NOT revive.
+        self._w20d_facts = (None if self._w20d_killn != _w20d_k0
+                            else _w20d_saved)
 
     def _convert(self, to_ty: ast.Node, at=None) -> None:
         """Truncate+extend the %rax slot to the canonical internment of

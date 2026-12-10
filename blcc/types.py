@@ -598,8 +598,9 @@ class TypeMap(CompatLawMixin):
         dead arm could be jumped to from outside — refused; the shipped
         `_tail_reachable` walk owns that law); and a Compound whose
         members all fold dead. Every other statement (live expressions,
-        loops, switches, asm, gotos, declarations) answers False: the
-        stub stays unfolded, the shipped call posture rides. Nothing is
+        loops, switches, asm, gotos, declarations that DEFINE something
+        the code carries) answers False: the stub stays unfolded, the
+        shipped call posture rides. Nothing is
         EVALUATED here — a never-executed arm takes its references with
         it, exactly the gcc -Os posture the W19 vmlinux link measured."""
         if isinstance(s, ast.If):
@@ -626,6 +627,19 @@ class TypeMap(CompatLawMixin):
             from blcc.codegen import _tail_reachable
             return (k == 0 and self._stmt_folds_dead(s.body, pnames)
                     and not _tail_reachable([s.body]))
+        if isinstance(s, ast.StructDecl):
+            # M4 W20d D-E2c (MC 12404.2.233 / card 13328): a TAG-DECL
+            # statement declares a TYPE and evaluates NOTHING — the
+            # parser hoists the anonymous `sizeof(struct { int:(-!!(…)
+            # ); })` carriers of the cpufeature BUILD-BUG lattice into
+            # the enclosing body right where `use_fxsr()` lives, and the
+            # closed stub was dying on a statement that emits no code.
+            # No binding the fold kernel can resolve is introduced (the
+            # kernel answers Idents through `self.enums` only — a tag or
+            # member name never enters that resolution), so the SHADOW
+            # guard cannot be reached from here. A variable definition
+            # is the `VarDecl` node's own story, never this one.
+            return True
         return False
 
     # ------------------------------------------------------ ICE questions --
@@ -741,6 +755,51 @@ class TypeMap(CompatLawMixin):
             # BOTH sides emit), never a silent prune of what the runtime
             # may need.
             return 1 if self._types_compatible(n.args[0], n.args[1]) else 0
+        if (isinstance(n, ast.Call)
+                and isinstance(n.callee, ast.Ident)
+                and n.callee.name == "__builtin_constant_p"
+                and len(n.args or ()) == 1):
+            # M4 W20d D-E2b (MC 12404.2.233 / card 13328): the
+            # CONSTANT-PREDICATE fold at the ONE fold entry —
+            # `__builtin_constant_p(x)` answers 1 when THIS
+            # engine can answer x as a constant and 0 when it
+            # cannot (the same question the fold asks itself;
+            # a runtime operand answering 0 matches the shipped
+            # `_asm_fold` posture, never a guess of 1). The
+            # cpufeature word-mask chains (`boot_cpu_has(FXSR)`
+            # is all literals) close with it: `use_fxsr()`
+            # becomes the constant the gcc twin constant-propagated
+            # at -Os (arch/x86/kernel/fpu/signal.c: the twin's
+            # copy_fpstate_to_sigframe carries NONE of lines
+            # 58-83, no copy_fxregs_to_kernel, no FXSR_MAGIC —
+            # it folded the guard `(ia32_fxstate || !use_fxsr())`
+            # to 0 over ia32_fxstate=0 and dropped the whole
+            # `save_fsave_header` statement, the twin-side proof
+            # banked in the W20d logs).
+            try:
+                self._fold_const(n.args[0], n)
+            except DiagError:
+                return 0
+            return 1
+        _w20d_facts = getattr(self, "_w20d_facts", None)
+        if (_w20d_facts and isinstance(n, ast.Call)
+                and isinstance(n.callee, ast.Ident)
+                and not (n.args or ())):
+            # M4 W20d D-E2 (MC 12404.2.233 / card 13328): the
+            # SHORT-CIRCUIT GUARD FACT at the ONE fold entry —
+            # `!use_fxsr() && save_fsave_header(...)` EVALUATES
+            # its RHS only under the guard's truthiness (the
+            # shipped `_short_circuit` seam installed and owns
+            # the map; every non-local write, opaque call and
+            # memory-clobber asm en route KILLS it). The spliced
+            # clone's `if (use_fxsr())` answers HERE, the arm
+            # carrying `convert_from_fxsr` folds away, and the
+            # never-built reference dies — the posture gcc -Os
+            # takes on the same short-circuit fact (arch/x86/
+            # kernel/fpu/signal.c twin face, banked).
+            _v = _w20d_facts.get(n.callee.name)
+            if _v is not None:
+                return _v
         if (isinstance(n, ast.Call)
                 and isinstance(n.callee, ast.Ident)
                 and getattr(self, "funcs", None)):

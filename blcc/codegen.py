@@ -21,6 +21,15 @@ from typing import Dict, List, Optional, Tuple
 from blcc import ast
 from blcc.data import DataEmitter
 from blcc.expr_codegen import REG_ARGS, ExprEmitter, _fp
+# M4 W20d D-E3 (narrowed at the plain-suite measurement): the PURE-VALUE
+# builtin family — evaluate operands, write nothing. ONLY these may the
+# effect walk pass through; memory/IO builtins keep the base refusal.
+_W20D_PURE_BUILTINS = frozenset(
+    "__builtin_" + n + sfx
+    for n in ("popcount", "parity", "clz", "ctz", "ffs", "clrsb")
+    for sfx in ("", "l", "ll")) | frozenset((
+    "__builtin_bswap16", "__builtin_bswap32", "__builtin_bswap64",
+    "__builtin_expect", "__builtin_expect_with_pragma"))
 from blcc.i128 import mem8   # W-B: hi-limb address form (i128.py law)
 from blcc.inliner import InlinerMixin   # M4 W-P (MC 12705): THE inline pass
 from blcc.types import stmtexprs_in_expr, TypeMap, _roundup8, is_i128, is_unsigned, stmt_children
@@ -752,6 +761,10 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             if vd.is_extern and vd.init is None:
                 continue          # §2.8: a re-decl is not an emission
             section, lines = self._emit_global(vd)
+            # M4 W20d THE SYMTYPE LAW: an object DEFINITION carries
+            # `.type name,@object` (gcc twin). See the function-home law
+            # for the measured sorttable consequence.
+            lines = ["    .type {},@object".format(name)] + lines
             if not vd.is_static:
                 # §2.8 nm parity: an external object binds GLOBAL (D/B).
                 # M4 W-LINK-1 (MC 13198): a `weak` object definition
@@ -792,6 +805,7 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             self._fold_labels = _sl[0] if _sl else None
             try:
                 section, lines = self._emit_global(vd, "static")
+                lines = ["    .type {},@object".format(vd.name)] + lines
             finally:
                 self._fold_static = None
                 self._fold_siblings = None
@@ -1194,6 +1208,20 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         head = ["{}:".format(fd.name),
                 "    pushq %rbp",
                 "    movq %rsp, %rbp"]
+        # M4 W20d THE SYMTYPE LAW (MC 12404.2.233 / card 13328): every
+        # function DEFINITION carries `.type name,@function` — the gcc-
+        # emitted form (measured twin: all 44 symbols of a probe TU typed).
+        # Before W20d blcc's symtab was ALL-NOTYPE: nm letters matched
+        # (T/B/U derive from BINDING+SECTION, not st_type), so no shipped
+        # gate saw it — but the FIRST march to reach SORTTAB found
+        # scripts/sorttable's symtab walk (an `sym < sym + SIZE` loop that
+        # only ever terminates by BREAKing on an STT_OBJECT name match)
+        # running off the table end into .strtab and memwalking off the
+        # mapping: rc139 "Failed to sort kernel tables" at the LAST march
+        # step. A NOTYPE definition was a latent wrong-ELF bug from the
+        # first commit; reaching sorttable exposed it. Statics typed too
+        # (gcc types them; the twin .o shape is the law).
+        head.insert(1, "    .type {},@function".format(fd.name))
         if not fd.is_static:
             # §2.8 nm: external definitions bind GLOBAL text (T); static
             # (and static-inline) stay local (t).
@@ -1359,7 +1387,286 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         None when the function refuses tracking. Sets `_const_loc_off`."""
         refuses, off = self._w20_body_facts(getattr(fd, "body", None))
         self._const_loc_off = frozenset(off)
-        return None if refuses else {}
+        self._w20d_labels = None
+        self._w20d_joins = {}
+        self._w20d_joined = set()
+        self._w20d_facts = None
+        if not refuses:
+            return {}
+        # M4 W20d D-E1 (MC 12404.2.233 / card 13328): THE MAP SURVIVES A
+        # FORWARD GOTO. The re-entry refusal is priced at the edge that
+        # matters: a `goto L` whose site runs BEFORE `L` in emission order
+        # only JOINS the linear flow — it carries a map snapshot forward,
+        # it never re-enters recorded territory. Such a body keeps the map
+        # live and JOINS at the label (`_w20d_join`): a name keeps its
+        # recorded value at `L` only when EVERY entry edge (the textual
+        # fall-through and every snapshot taken at a forward `goto L`)
+        # records the SAME value; disagreement forgets. The shipped refusal
+        # stays UNMOVED for every other re-entry shape — a BACKWARD goto
+        # (recorded region re-entered), a computed goto, a label address,
+        # an asm-goto, a `__label__` decl, a duplicate or unresolved label.
+        # The homes this prices are the link's: `__fpu__restore_sig`
+        # (arch/x86/kernel/fpu/signal.c `goto out`) and
+        # `copy_fpstate_to_sigframe` (`goto done`) — the map was OFF there
+        # and the `envp`/`ia32_fxstate` chain that closes `convert_to_fxsr`
+        # never opened. gcc -Os keeps exactly this posture (its twin clones
+        # fold the chain through the same forward join).
+        survey = self._w20d_survey(getattr(fd, "body", None))
+        if survey is None:
+            return None
+        self._w20d_labels = survey
+        self._w20d_joins = {}
+        return {}
+
+    # ---- M4 W20d D-E1: the forward-goto join machinery -------------------
+    def _w20d_survey(self, body):
+        """The GOTO survey. Returns {label: (seq, forward-goto-count)}
+        when the body's ONLY re-entry surface is plain `Label`/`Goto`
+        pairs; returns None (keep the shipped whole-function refusal) for
+        a computed goto, a label address, a `__label__` decl, an asm-goto
+        or a duplicate/unresolved label. The two directions of a goto are
+        NOT symmetric and only one needs bookkeeping: a FORWARD `goto L`
+        SKIPS the records between its site and `L`, so it is counted and
+        `L` joins its snapshots; a BACKWARD `goto L` re-EXECUTES every
+        record between `L` and the jump — a re-executed foldable store
+        re-establishes the SAME value it was folded from, and any write
+        the region could conditionally perform already died at the
+        shipped pre-forget law (`_w20_pre` clears every name a subtree
+        writes, the W20b flow law, UNMOVED). A backward goto therefore
+        rides WITHOUT a snapshot; the home is `copy_fpstate_to_sigframe`
+        (arch/x86/kernel/fpu/signal.c `retry:`/`goto retry;` — a region
+        that writes no recorded name, over an `ia32_fxstate &= (0 || 0)`
+        that the gcc twin constant-propagated away along with the whole
+        `save_fsave_header` statement)."""
+        seq = [0]
+        labels, gotos = {}, []
+        bad = [False]
+
+        def walk(n):
+            if isinstance(n, (list, tuple)):
+                for x in n:
+                    walk(x)
+                return
+            if not isinstance(n, ast.Node):
+                return
+            seq[0] += 1
+            if isinstance(n, (ast.ComputedGoto, ast.LabelAddr,
+                              ast.LabelDecl)):
+                bad[0] = True
+                return
+            if isinstance(n, ast.AsmStmt) and (n.goto_ or n.labels):
+                bad[0] = True
+                return
+            if isinstance(n, ast.Label):
+                if n.name in labels:
+                    bad[0] = True
+                labels[n.name] = seq[0]
+            elif isinstance(n, ast.Goto):
+                gotos.append((n.name, seq[0]))
+            for f in n.__dataclass_fields__:
+                v = getattr(n, f, None)
+                if v is not None and v is not n:
+                    walk(v)
+        walk(body)
+        if bad[0] or not labels:
+            return None
+        table = {k: (v, 0) for k, v in labels.items()}
+        for name, at in gotos:
+            if name not in labels:
+                return None                      # unresolved goto
+            if labels[name] > at:
+                s, c = table[name]
+                table[name] = (s, c + 1)         # FORWARD edge: joins
+        return table
+
+    def _w20d_snapshot(self, name) -> None:
+        """At a FORWARD `goto L`: carry the live map as an ENTRY EDGE of
+        `L`. Forwardness is emission ORDER and that order is the whole
+        check: a goto whose label already EMITTED (its join has already
+        consumed the earlier snapshots) is the re-executing backward
+        edge — its entry finds no open join and carries nothing."""
+        table = getattr(self, "_w20d_labels", None)
+        m = getattr(self, "_const_loc", None)
+        if table is None or m is None or name not in table:
+            return
+        if name in self._w20d_joined:
+            # the label (and its join) already EMITTED: this is the
+            # re-executing BACKWARD edge of the survey law — it carries
+            # nothing.
+            return
+        self._w20d_joins.setdefault(name, []).append(dict(m))
+
+    def _w20d_join(self, name) -> None:
+        """At label `L`: a recorded value survives only where EVERY entry
+        edge into `L` — the fall-through and each forward goto snapshot —
+        carries the same value; any edge without the record forgets it."""
+        table = getattr(self, "_w20d_labels", None)
+        if table is None:
+            return
+        joins = self._w20d_joins.pop(name, None)
+        self._w20d_joined.add(name)
+        m = getattr(self, "_const_loc", None)
+        if not joins or m is None:
+            return
+        for k in list(m):
+            if any(j.get(k, _W20D_MISS) != m[k] for j in joins):
+                del m[k]
+
+    # ---- M4 W20d D-E2: the short-circuit GUARD FACT --------------------
+    _W20D_GUARD_CAP = 192            # the cpufeature word-mask chains
+
+    def _w20d_guard_ok(self, name):
+        """May this zero-argument TU static be RE-EVALUED at any point the
+        guard fact rides, with the same answer? The shipped effect walk
+        rides with two guard-only widenings (this is the ONE walk): asm
+        that reads the instruction stream and writes only locals (the
+        cpufeature ALTERNATIVE / variable_test_bit shapes), and the
+        compile-time builtin folds the chain is spelled from. Every
+        CATEGORY refusal (non-local write, volatile, opaque call,
+        indirect, escape) is UNMOVED — doubt keeps the call."""
+        fd = self.funcs.get(name)
+        if (fd is None or getattr(fd, "body", None) is None
+                or not getattr(fd, "is_static", False)
+                or getattr(fd, "asm_bind", None)
+                or (getattr(fd, "params", None) or [])):
+            return False
+        if any(k in ("weak", "used") for k, _v in getattr(fd, "attrs", ())
+               or ()):
+            return False
+        return self._w20c_ef(fd.body, self._w20c_frame(fd), frozenset({name}),
+                             0, 0, asm_ok=True, cap=self._W20D_GUARD_CAP)
+
+    def _w20d_boolval(self, fd, seen, depth):
+        """The fact answers the fold with 0/1 — only sound when the callee
+        provably returns truth values: a bool return, a 0/1 literal, a
+        `& 1` mask, or a local written only by 0/1 literals (the
+        `int r = 0; … r = 1; return r;` cpufeature shape)."""
+        if depth > 3 or fd is None or fd.name in seen or fd.body is None:
+            return False
+        rt = getattr(fd, "ret_type", None)
+        hops = 0
+        while isinstance(rt, ast.Qualified) and hops < 4:
+            rt = rt.inner
+            hops += 1
+        if isinstance(rt, ast.BuiltinType) and rt.name in ("bool", "_Bool"):
+            return True
+        rets, writes = [], {}
+        def hunt(n):
+            if isinstance(n, (list, tuple)):
+                for x in n:
+                    hunt(x)
+                return
+            if not dataclasses.is_dataclass(n) or isinstance(n, type):
+                return
+            t = type(n).__name__
+            if t == "Return":
+                rets.append(n)
+            elif t in ("Assign", "AssignOp") and isinstance(n.target, ast.Ident):
+                writes.setdefault(n.target.name, []).append(
+                    (n, n.value if t == "Assign" else None))
+            elif t == "VarDecl":
+                writes.setdefault(n.name, []).append((n, n.init))
+            for f in dataclasses.fields(n):
+                v = getattr(n, f.name, None)
+                if v is not None and not isinstance(v, (str, int, bool)):
+                    hunt(v)
+        hunt(fd.body)
+        if not rets:
+            return False
+        return all(self._w20d_bv_expr(r.value, writes, seen | {fd.name},
+                                      depth + 1)
+                   for r in rets)
+
+    def _w20d_bv_expr(self, e, writes, seen, depth):
+        if e is None:
+            return False
+        while isinstance(e, ast.Cast):
+            e = e.operand
+        if isinstance(e, ast.IntLit):
+            return e.value in (0, 1)
+        if isinstance(e, ast.Binary) and e.op == "&":
+            if (isinstance(e.left, ast.IntLit) and e.left.value == 1) or \
+                    (isinstance(e.right, ast.IntLit) and e.right.value == 1):
+                return True
+        if isinstance(e, ast.Ident):
+            ws = writes.get(e.name)
+            if not ws:
+                return False
+            for node_, val in ws:
+                if val is None:
+                    return False
+                # `writes` stored the WRITTEN expression itself (VarDecl
+                # init / Assign value); an AssignOp stored None above.
+                if not isinstance(node_, (ast.VarDecl, ast.Assign)):
+                    return False
+                if not self._w20d_bv_expr(val, writes, seen, depth):
+                    return False
+            return True
+        if isinstance(e, ast.Call) and isinstance(e.callee, ast.Ident):
+            fd = self.funcs.get(e.callee.name)
+            if fd is None or fd.name in seen:
+                return False
+            return self._w20d_boolval(fd, seen, depth)
+        return False
+
+    def _w20d_guard_fact(self, cond, want=1):
+        """Decompose a short-circuit operand of KNOWN truth `want` into
+        facts: a zero-argument guard call `g()` bound under a truth path
+        carries the value the test showed. `!` flips; `&&`-true and
+        `||`-false paths know BOTH operands; the one-sided `||`-true /
+        `&&`-false paths attribute only past a FOLDED partner (the map's
+        own answer is the proof the partner cannot have decided).
+        Conflicting bindings drop the name. Everything that is not a
+        guard call contributes nothing."""
+        facts = {}
+        def put(name, val):
+            if name in facts and facts[name] != val:
+                facts[name] = None
+            else:
+                facts.setdefault(name, val)
+        def derive(n, w):
+            while isinstance(n, ast.Cast):
+                n = n.operand
+            neg = w
+            if isinstance(n, ast.Unary) and n.op == "!":
+                neg = 1 - neg
+                n = n.operand
+                while isinstance(n, ast.Cast):
+                    n = n.operand
+            if isinstance(n, ast.Binary) and n.op in ("&&", "||"):
+                lf = self._asm_const(n.left)
+                if n.op == "&&":
+                    if neg == 1:
+                        derive(n.left, 1)
+                        derive(n.right, 1)
+                    elif lf is not None and lf != 0:
+                        derive(n.right, 0)
+                else:
+                    if neg == 0:
+                        derive(n.left, 0)
+                        derive(n.right, 0)
+                    elif lf is not None and lf == 0:
+                        derive(n.right, 1)
+                return
+            if isinstance(n, ast.Call) and isinstance(n.callee, ast.Ident) \
+                    and not (n.args or ()):
+                name = n.callee.name
+                fd = self.funcs.get(name)
+                if fd is None or fd.name in self._w20d_seen_facts:
+                    return
+                if not (self._w20d_guard_ok(name)
+                        and self._w20d_boolval(fd, frozenset(), 0)):
+                    return
+                put(name, neg)
+                return
+            return
+        self._w20d_seen_facts = frozenset()
+        derive(cond, want)
+        facts.pop(None, None)
+        return {k: v for k, v in facts.items() if v is not None}
+
+    def _w20d_kill(self):
+        self._w20d_facts = None
 
     def _w20_pre(self, s) -> None:
         """Before a statement runs: forget every name it writes (the back-
@@ -1460,7 +1767,8 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         collect(fd.body)
         return frame
 
-    def _w20c_ef(self, node, frame, seen, depth, se=0):
+    def _w20c_ef(self, node, frame, seen, depth, se=0, asm_ok=False,
+                 cap=12):
         """THE EFFECT-FREE walk (M4 W20c D-A2; the question this answers —
         "does evaluating this touch anything the world can observe?" — is
         NOT `_fold_pure`'s "is this a constant?", so it is its own walk,
@@ -1475,17 +1783,52 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         returns/gotos are the skipped call simply not happening).
         Everything else — pure reads, address arithmetic, closed-form
         `?:`, self-contained `goto` — reads the world and writes
-        nothing back."""
-        if depth > 7:
+        nothing back. M4 W20d D-E3 (MC 12404.2.233 / card 13328): the
+        DEPTH is a recursion BUDGET, not a semantic refusal, and it was
+        priced one nest short of the verbatim `per_cpu` __vpp_verify
+        spine (`arch/x86/kernel/cpu/cacheinfo.c:889` step clause, the
+        `cpu_llc_shared_map` link refs: Return>Deref>StmtExpr>StmtExpr>
+        DoWhile>Compound>VarDecl...); the budget moves 7 -> 12. And a
+        `__typeof__` operand is NEVER EVALUATED (§1 row 6c verbatim:
+        "Operand NOT evaluated (only typed)") — TypeOf answers effect-free
+        as its own arm, exactly the reason `sizeof` never runs its operand.
+        Every CATEGORY refusal (the t06 void-call, volatile, asm,
+        indirect, non-local write, escape) is UNMOVED — this piece widens
+        the BUDGET and types the leaf, nothing else."""
+        if depth > cap:
             return False
         if isinstance(node, (list, tuple)):
-            return all(self._w20c_ef(x, frame, seen, depth + 1, se)
+            return all(self._w20c_ef(x, frame, seen, depth + 1, se, asm_ok, cap)
                        for x in node)
         if not dataclasses.is_dataclass(node) or isinstance(node, type):
             return True
         tname = type(node).__name__
-        if tname in ("AsmStmt", "LabelAddr", "ComputedGoto"):
+        if tname == "TypeOf":
+            return True                          # operand NOT evaluated
+        if tname in ("LabelAddr", "ComputedGoto"):
             return False
+        if tname == "AsmStmt":
+            # M4 W20d D-E2 (MC 12404.2.233 / card 13328): the GUARD
+            # walk (asm_ok) may cross asm that READS through the
+            # instruction stream — the cpufeature ALTERNATIVE bytes,
+            # variable_test_bit's `btl` — and writes only LOCALS
+            # (output operands land in this frame). A memory clobber
+            # or a write the caller can see refuses, exactly as at
+            # base. The shipped effect-walk (asm_ok=False) still
+            # counts EVERY asm as an effect — the D-A2 door posture
+            # is UNMOVED.
+            if not asm_ok:
+                return False
+            if any("memory" in str(getattr(c, "expr", c))
+                   for c in (node.clobbers or ())):
+                return False
+            for o in (node.outs or ()):
+                if not self._w20c_local_write(o.expr, frame):
+                    return False
+            return all(self._w20c_ef(getattr(o, "expr", None), frame,
+                                     seen, depth + 1, se + 1, asm_ok,
+                                     cap)
+                       for o in (node.ins or ()))
         if tname in ("Return", "Goto"):
             # A `return`/`goto` INSIDE a statement expression jumps out
             # of the enclosing evaluation — dropping it is not invisible.
@@ -1496,7 +1839,8 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             if se:
                 return False
             if tname == "Return":
-                return self._w20c_ef(node.value, frame, seen, depth + 1, se)
+                return self._w20c_ef(node.value, frame, seen, depth + 1, se,
+                            asm_ok, cap)
             return True
         if tname == "StmtExpr":
             # the per_cpu_ptr/`(void)(cpu)` spine: a statement expression
@@ -1514,7 +1858,8 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             if escapes(node):
                 return False
             return all(self._w20c_ef(getattr(node, f.name, None), frame,
-                                     seen, depth + 1, se + 1)
+                                     seen, depth + 1, se + 1,
+                                     asm_ok, cap)
                        for f in dataclasses.fields(node))
         if tname == "Ident":
             ty = frame.get(node.name,
@@ -1525,7 +1870,7 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             tgt, val = node.target, node.value
             if not self._w20c_local_write(tgt, frame):
                 return False
-            return self._w20c_ef(val, frame, seen, depth + 1, se)
+            return self._w20c_ef(val, frame, seen, depth + 1, se, asm_ok, cap)
         if tname == "IncDec":
             if not self._w20c_local_write(node.operand, frame):
                 return False
@@ -1534,6 +1879,24 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             callee = node.callee
             if not isinstance(callee, ast.Ident):
                 return False                       # indirect: unknown
+            if callee.name == "__builtin_constant_p":
+                # M4 W20d D-E3 (narrowed after the plain-suite run
+                # measured a BUILTINS-wide passthrough deleting `_sys_write`
+                # and every printf it carried): the CONSTANT PREDICATE
+                # evaluates NOTHING — the operand is typed, never run —
+                # so its effect set is empty BY THE PREDICATE'S OWN LAW.
+                return True
+            if callee.name.startswith("__builtin_") and \
+                    callee.name in _W20D_PURE_BUILTINS:
+                # Pure VALUE builtins: they evaluate their operands and
+                # write NOTHING; the operands are walked, so an argument
+                # with an effect still refuses. Memory and I/O builtins
+                # (`__builtin_memcpy`, …) are NOT in the set — deleting a
+                # discarded value would delete the store, and that is
+                # the base posture kept.
+                return all(self._w20c_ef(a, frame, seen, depth + 1,
+                                         se + 1, asm_ok, cap)
+                           for a in (node.args or ()))
             fd = self.funcs.get(callee.name)
             if fd is None or fd.body is None or not fd.is_static \
                     or getattr(fd, "asm_bind", None):
@@ -1582,18 +1945,19 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
                     return False                   # unknown arg shape
             if callee.name in seen:
                 return False
-            if not all(self._w20c_ef(a, frame, seen, depth + 1, se + 1)
+            if not all(self._w20c_ef(a, frame, seen, depth + 1, se + 1, asm_ok, cap)
                        for a in (node.args or ())):
                 return False
             return self._w20c_ef(fd.body, self._w20c_frame(fd),
-                                 seen | {callee.name}, depth + 1, 0)
+                                 seen | {callee.name}, depth + 1, 0,
+                                 asm_ok, cap)
         ty = getattr(node, "type", None)
         if ty is not None and _w20_qualified(ty, "volatile"):
             return False
         for f in dataclasses.fields(node):
             v = getattr(node, f.name, None)
             if isinstance(v, (list, tuple)):
-                if not all(self._w20c_ef(x, frame, seen, depth + 1, se)
+                if not all(self._w20c_ef(x, frame, seen, depth + 1, se, asm_ok, cap)
                            for x in v if dataclasses.is_dataclass(x)
                            and not isinstance(x, type)):
                     return False
@@ -1713,6 +2077,35 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         statement is ONE plain store of an expression the fold answers."""
         m = getattr(self, "_const_loc", None)
         if m is None:
+            return
+        if isinstance(s, (ast.If, ast.While, ast.DoWhile, ast.For,
+                          ast.Switch)):
+            # M4 W20d D-F (MC 12404.2.233 / card 13328): THE POST-FORGET
+            # LAW — when a CONDITIONAL construct runs (its control did
+            # not fold, so a test is emitted), the map re-derives from
+            # NOTHING the branches established: an `if` arm that stored
+            # a constant ran only on the taken path, a loop body ran an
+            # unknown number of times — the walk re-reads those names as
+            # the runtime does, NEVER as the last arm's text. The
+            # pre-forget law (`_w20_pre`, W20b) clears the same name set
+            # BEFORE the construct runs; this clears it AFTER, closing
+            # the fall-through direction the pre-clear cannot see:
+            # `if (size < len) { len = -ERANGE; goto out; } memcpy(…,
+            # len)` (fs/xattr.c:315 — the recorded -34 reaching the mem
+            # size fold was the march's one RED row). A FOLDED `if` is
+            # NOT conditional any more: its surviving arm is
+            # straight-line and its records ride — that is the shipped
+            # W20c D-A1 dead-arm law, UNMOVED (the `envp` chain closes
+            # through it). Loops and switches always carry a test here:
+            # a switch is a conditional construct whatever its arms do
+            # with `break`, and no folded dispatch reaches this row
+            # with live records that the join could re-bless.
+            if isinstance(s, ast.If):
+                k = self._asm_const(s.cond)
+                if k is not None and _fold_ok(s, k):
+                    return
+            for nm in _w20_written(s):
+                m.pop(nm, None)
             return
         rec = val = None
         if isinstance(s, ast.ExprStmt):
@@ -1975,9 +2368,11 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         elif isinstance(n, ast.Label):
             # §2A M2-C3: the M2-C1 name, emitted at column 0 at the first
             # byte of its labeled statement, exactly once.
+            self._w20d_join(n.name)      # M4 W20d D-E1 entry-edge join
             self.fn.lines.append("{}:".format(self._label_ref(n, n.name)))
             self._stmt(n.stmt)
         elif isinstance(n, ast.Goto):
+            self._w20d_snapshot(n.name)  # M4 W20d D-E1: forward edge
             self._e("jmp {}".format(self._label_ref(n, n.name)))
         elif isinstance(n, ast.ComputedGoto):
             # M4 W16 (row 4c CLOSED): the value lands in %rax through the
@@ -1994,6 +2389,13 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         elif isinstance(n, ast.VarDecl):
             self._stmt_vardecl(n)
         elif isinstance(n, ast.AsmStmt):
+            # M4 W20d D-E2 positional kill: a
+            # statement-level asm could write the
+            # guard's reads; the fact dies where it
+            # runs (a GUARD callee's own asm passed
+            # the `_w20d_guard_ok` bar inside the
+            # walk — this is emission, not walking).
+            self._w20d_facts = None
             self._stmt_asm(n)           # M3 §3: the whole inline-asm law
         elif isinstance(n, ast.EnumDecl):
             # M4 W-Q (MC 12712): a block-scope enum REGISTERS its
@@ -2786,6 +3188,9 @@ def _tail_reachable(stmts):
                     return True
         return False
     return any(walk(s) for s in stmts)
+
+
+_W20D_MISS = object()          # M4 W20d D-E1 join: "edge carries no record"
 
 
 def _w20_written(node):

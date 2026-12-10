@@ -1745,3 +1745,97 @@ tests/test_core_m4w20c.py: 13 legs — 6 RED @1dac1d8 / 13 GREEN @tip; the
 negatives pin live-data keep (address-escape form), live fn-store keep,
 the ty-cast width law, body-writes, volatile reads, void-value §2.4c,
 asm-bodies and b16 aggregate-pass — all twin-checked faces.
+
+## M4 W20d — card 13328 / MC 12404.2.233 (base 6f4820a, kernel branch) — CLOSED PASS
+
+THE LINK GATE WAVE: the three boot-class UNDEF names that survived W20c
+(convert_to_fxsr x2, convert_from_fxsr x1 — signal.o; cpu_llc_shared_map
+x2 — cacheinfo.o) measured 0 refs / 0 names on BOTH real faces and the
+detached full march from a wiped objtree (seed .config sha16
+172c161741c21d16) returned rc=0 with VMLINUX (26,383,016 B, sha16
+fef4338ce6f91458), System.map (27,262 rows) and MODPOST complete.
+UNDEF-REFS=0 UNIQUE=0 MULTI-DEF=0 RED-GREP=0; OBJECTS-BUILT 678->716
+(the +38 are the boot-era objects that build only AFTER vmlinux — the
+tip2 sorttable death had cascaded them away under -k); the 3 names are
+ABSENT from System.map and the vmlinux symtab both ways. The twin mirror
+vmlinux is 12,668,416 B: the blcc image is larger, a shape delta
+DISCLOSED (byte-equality was never this gate).
+
+SEVEN LAWS shipped, each at an existing home, each battery-pinned:
+  D-E1   forward-goto const-map JOIN — the map was OFF for any function
+         with labels/gotos; forward edges now snapshot and labels JOIN
+         the records every entry-edge agrees on (_W20D_MISS sentinel).
+         Unlocks __fpu__restore_sig (goto out) and every folded face.
+  D-E1b  backward-goto RE-EXECUTION — backward edges carry nothing; the
+         foldable stores between label and goto re-run (labels marked
+         _w20d_joined); closes the retry-loop faces (copy_fpstate).
+  D-E2   short-circuit guard FACTS splice into clone bodies (the
+         `a && fn()` seam), scope-pinned with positional kill accounting
+         (_W20D_GUARD_CAP=192). Never fired on THIS march's faces
+         (volatile test_bit params) — ships battery-pinned for the seam.
+  D-E2b  __builtin_constant_p FOLDS (the known-yes cpufeature arm) and
+         the CL-5 StructDecl-hoist folds-dead (the parser-hoisted
+         `sizeof(struct { int : -!!(23!=23); })` bitfield carrier) —
+         use_fxsr() answers 1 and the save_fsave_header guard folds 0,
+         deleting the statement exactly as the twin's copy_fpstate does.
+  D-E3   _w20c_ef effect-walk widening — TypeOf leaf, guarded asm
+         (writes-locals-only), PURE-VALUE builtins frozenset + bcp
+         (the BUILTINS-wide passthrough DROPPED _sys_write statements —
+         70 plain failures, NARROWED, pinned by the write-statement
+         leg); walk cap 7->12.
+  D-F    POST-FORGET — a non-folded If/While/DoWhile/For/Switch arm
+         forgets every _w20_written name at the construct's end: the
+         march's one RED (fs/xattr.c:315 `len=-ERANGE` folding a memcpy
+         size) AND a REAL latent runtime miscompile at base (the leg is
+         RED-at-base BY EXECUTION: a 4-byte memcpy where 5 belong).
+  SYMTYPE every DEFINITION carries `.type` (@function / @object, the
+         gcc-emitted form; statics and weak included). Found by the
+         FIRST march to reach SORTTAB: tip2 LD-succeeded then SEGFAULTED
+         in sorttable (rc139). Root cause: blcc's symtab was ALL
+         STT_NOTYPE from the first commit — invisible to nm (letters
+         come from binding+section, which is why every shipped
+         letter-parity rail stayed green over it) but fatal downstream:
+         scripts/sorttable's find-loop `sym < sym + sh_size /
+         sizeof(Elf_Sym)` is self-relative (always true) and its ONLY
+         exit is the strcmp BREAK gated on ELF_ST_TYPE==STT_OBJECT —
+         gcc's main_extable_sort_needed is OBJECT and breaks; blcc's
+         NOTYPE never matches, the cursor walks off the 27,831-sym .symtab
+         into .strtab and libc memmove faults off the MAP_SHARED mapping.
+         Typed kernel/extable.o + relink: SORTTAB/SYSMAP/rc0 same hour.
+
+NAMED RETARGETS (RED-first witnesses logs/retarget-w20d-symtype-red.txt,
+logs/golden-base-red.txt, logs/retarget-base-red.txt): wi2 weak-marker
+divergence CONVERGED (blcc W->V == gcc exactly), w25c weak-object census
+letter V==V, w25c zero-progbits window 80->160 (law UNMOVED), wam2 X4 +
+wao1 operand goldens resealed to the typed text (RED @base), c2 objdump
+-t regexes accept the new flag column. Corpus: SYMTYPE re-moves 665/672 object shas
+(.symtab is inside them; 7 UNMOVED = streams with no definition symbols)
+— accepts SET-EQUAL 672==672, gained=0 lost=0, accept_guard NAMED rc0 +
+UNCLAIMED-PLANT rc6 witness; accepted-672-shas-w20d.json RESEALS by name
+(W15b/W18/W19 named-move channel). THE FRESH HARVEST ALSO EXPOSED
+PRE-EXISTING CENSUS DEBT, named not buried: the tmpfs engine-stamp law
+never wipes on a MISSING stamp, so W20/W20b/W20c population legs rode
+stale W19-era harvest objects; a fresh BASE (6f4820a) harvest reddens the
+identical numbers (logs/waz2-base-fresh-harvest-red.txt, base-f4 457 /
+K7 409). receipts-86 -> receipts-44: 42 rows ELIMINATED measured — 39
+pre-existing at base (W20-series dead-ref laws finally MEASURED at a
+fresh face), 4 the retpoline quartet (alternative.o; the empty-body
+in-TU apply_retpolines/apply_returns elision — the gcc REC twin drops the
+refs TOO, twin-equal never over-retain), and the 3 items THIS wave
+closes BY NAME (convert_to_fxsr, convert_from_fxsr, cpu_llc_shared_map:
+base-f4-minus-tip-f4 == EXACTLY those 3, tip-only == []). Census face
+TOTAL_F4 497->454, K7 410->409, TWIN_RECEIPTS 81->39, rollup LIVE=0
+EXACT (454-409-39-5-1-0). nm CENSUS (nmcensus.py, W17 document;
+vmlinux.o/boot/vdso excluded by link-input law): FATAL=2 twin-equal
+{real_mode_header, startup_64} SAME HOLDERS as the banked W-LINK-1 face,
+WEAK-LOSS=0, FOLD-LEGAL 87->88 (+1 = a WHG-B fold this wave correctly
+admits), U-DISTINCT=4929 PROVIDED-BY-SYSTEMMAP=4911, TWIN-VISIBLE
+BLOCKERS=0 of 18. DC-v4 rc0 expected=72 observed=72 host-subtracted=37
+no CREEP (34 era legs + 38 boot-era steps that only run after a vmlinux
+success). WALK planted-RED SCREAM=1 + KCOPY-RESTORED-IDENTICAL=yes +
+UNPLANTED rc0 (logs/walk-planted-red.txt).
+
+tests/test_core_m4w20d.py: 22 legs — 8 RED @6f4820a / 22 GREEN @tip
+(logs/battery-base-census-FINAL.txt); the D-F and SYMTYPE legs are the
+wave's two REAL-bug receipts (a runtime miscompile and a wrong-ELF
+latent from commit one, both closed).
