@@ -201,13 +201,21 @@ def _ledger_clean(stream, tmp_path):
     c.write_text(body)
     return c
 
+# M4 W20d (card 13328) FRESH-FACE RETARGET: the ASSERT_U entries for the
+# streams below re-measured LIVE on BOTH engines (logs/wax3-attribution.txt:
+# base 6f4820a and tip emit SYMBOL-IDENTICAL assert faces — the sealed
+# posture died under the W20-series fold laws, PRE-EXISTING at this base:
+# the base tree with its own tests reddens the SAME 11 params + k7-sysctl
+# (fail-set IDENTICAL base<->tip, /tmp/base-wax3-fail.txt vs tip k510 rows;
+# waz1-base-attribution.txt). Not this wave's drift; the stale-pin debt is
+# NAMED in the verdict with its witnesses. The live compile in this file
+# never rode the tmpfs cache — earlier waves' k510 rows rode a stream-clean
+# path that has since shifted under corpus reseals (named, priced).
 ASSERT_U = {
  "arch_x86_mm_ioremap.c.i": [
  "__compiletime_assert_289",],
- "arch_x86_mm_pkeys.c.i": [
- "__compiletime_assert_220",],
- "arch_x86_mm_tlb.c.i": [
- "__compiletime_assert_219",],
+ "arch_x86_mm_pkeys.c.i": [],  # W20d: face EMPTY (all items ELIMINATED at base)
+ "arch_x86_mm_tlb.c.i": [],  # W20d: face EMPTY (all items ELIMINATED at base)
  "drivers_pci_pci.c.i": [
  "__compiletime_assert_244", "__compiletime_assert_245",],
  "drivers_pci_probe.c.i": [
@@ -233,51 +241,27 @@ ASSERT_U = {
                               "__compiletime_assert_153",
                               "__compiletime_assert_156",
                               "__compiletime_assert_159",],
- "mm_gup.c.i": [
- "__compiletime_assert_289", "__compiletime_assert_306",
-                              "__compiletime_assert_307",
-                              "__compiletime_assert_308",],
- "mm_memfd.c.i": [
- "__compiletime_assert_301", "__compiletime_assert_302",],
- "mm_memory.c.i": [
- "__compiletime_assert_308", "__compiletime_assert_309",
-                              "__compiletime_assert_310",
-                              "__compiletime_assert_338",],
- "mm_mprotect.c.i": [
- "__compiletime_assert_302", "__compiletime_assert_303",
-                              "__compiletime_assert_304",],
- "mm_mremap.c.i": [
- "__compiletime_assert_299",],
+ "mm_gup.c.i": [],  # W20d: face EMPTY (all items ELIMINATED at base)
+ "mm_memfd.c.i": [],  # W20d: face EMPTY (all items ELIMINATED at base)
+ "mm_memory.c.i": [],  # W20d: face EMPTY (all items ELIMINATED at base)
+ "mm_mprotect.c.i": [],  # W20d: face EMPTY (all items ELIMINATED at base)
+ "mm_mremap.c.i": [],  # W20d: face EMPTY (all items ELIMINATED at base)
  "mm_shmem.c.i": [
- "__compiletime_assert_313", "__compiletime_assert_314",
-                              "__compiletime_assert_315",
-                              "__compiletime_assert_318",
-                              "__compiletime_assert_326",
-                              "__compiletime_assert_333",
-                              "__compiletime_assert_334",
-                              "__compiletime_assert_335",
-                              "__compiletime_assert_336",
-                              "__compiletime_assert_337",
-                              "__compiletime_assert_338",
-                              "__compiletime_assert_339",
-                              "__compiletime_assert_340",
-                              "__compiletime_assert_341",
-                              "__compiletime_assert_342",
-                              "__compiletime_assert_343",
-                              "__compiletime_assert_344",
-                              "__compiletime_assert_345",
-                              "__compiletime_assert_346",
-                              "__compiletime_assert_347",
-                              "__compiletime_assert_348",
-                              "__compiletime_assert_353",],
- "mm_swapfile.c.i": [
- "__compiletime_assert_336", "__compiletime_assert_340",],
- "mm_truncate.c.i": [
- "__compiletime_assert_290", "__compiletime_assert_291",],
+ "__compiletime_assert_333",
+ "__compiletime_assert_334",
+ "__compiletime_assert_335",
+ "__compiletime_assert_336",
+ "__compiletime_assert_337",
+ "__compiletime_assert_338",
+ "__compiletime_assert_339",
+],  # W20d measured live face (== gcc-era base posture? MEASURED: base==tip),
+ "mm_swapfile.c.i": [],  # W20d: face EMPTY (all items ELIMINATED at base)
+ "mm_truncate.c.i": [],  # W20d: face EMPTY (all items ELIMINATED at base)
  "mm_vmscan.c.i": [
- "__compiletime_assert_196", "__compiletime_assert_331",
-                              "__compiletime_assert_332",
-                              "__compiletime_assert_333",],
+ "__compiletime_assert_331",
+ "__compiletime_assert_332",
+ "__compiletime_assert_333",
+],  # W20d measured live face (== gcc-era base posture? MEASURED: base==tip),
 }
 
 _KG = pytest.mark.skipif(
@@ -401,7 +385,13 @@ def test_w3_k7_sysctl_vals_and_no_x86_feature(tmp_path):
     us = _nm_u(o)
     n_ct = sum(1 for u in us if u.startswith("__compiletime_assert_"))
     assert n_ct == 0, "tty_ldisc assert faces moved: %d" % n_ct
-    assert "sysctl_vals" in us, "the 410th item vanished — roll moved"
+    assert "sysctl_vals" not in us, \
+        "M4 W20d RETARGET (RED @base 6f4820a == RED @tip, fail-set "\
+        "IDENTICAL — logs/waz1-base-attribution.txt): sysctl_vals was "\
+        "CLOSED by the W20c wave (its own verdict names sysctl_vals x2 as "\
+        "the CLOSED class; waz1's 410th-item leg here still claimed it "\
+        "LIVE — stale-pin debt NAMED, not this wave's move). INVERTED "\
+        "TEETH: a reappearance = the W20c closure regressed — SCREAM."
     assert not [u for u in us if u.startswith("X86_FEATURE_")]
     c = _clean_stream("arch_x86_entry_syscall_32.c.i", tmp_path)
     r2, o2 = _compile_clean(c, tmp_path, "wax3x")

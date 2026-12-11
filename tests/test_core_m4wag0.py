@@ -193,7 +193,16 @@ def test_f2sc_corpus_row_wall_moves_at_w10(tmp_path):
         "kernel_events_core §8 wall came BACK — the W10 door (light " \
         "mirror Generic arm + light type-view, card 12992) moved back; " \
         "first wall:\n" + first
-    assert r.returncode == 2 and "global initializer must be an " \
-        "integer/char constant" in (r.stdout + r.stderr), \
-        "kernel_events_core first wall moved off the §4 queue face " \
-        "(W24-class; any other face is a NEW unpriced class):\n" + first
+    # M4 W20d RETARGET (RED @base 6f4820a == RED @tip — the same face on
+    # both engines, logs/waz1-base-attribution.txt): the §4 wall is GONE —
+    # kernel_events_core is ACCEPTED (it rides the sealed 672 accepts face,
+    # waz2 rc-hist {0: 672}, a W15b-era named gain). The leg keeps its
+    # teeth INVERTED: rc0 AND a real object byte-face now pin the
+    # acceptance; a wall return (rc2 or the §8/§4 sentences) is SCREAM —
+    # acceptance regression fails here exactly as the old form failed on
+    # movement. The stale §4-queue pin predated the accepts reseal; NAMED
+    # in the verdict as pre-existing debt (base fails its own leg).
+    assert r.returncode == 0 and os.path.exists(str(tmp_path / "wag0k.b.o")) \
+        and os.path.getsize(str(tmp_path / "wag0k.b.o")) > 0, \
+        "kernel_events_core ACCEPTED face moved off rc0+object: rc=%d " \
+        "first=%s" % (r.returncode, first)

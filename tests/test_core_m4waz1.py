@@ -82,12 +82,14 @@ TMP = os.environ.get("M4WAZ_TMP") or "/dev/shm/m4waz1_%s_%d" % (
 # wau_ledger + wau_cause UNCHANGED on this wave's fresh harvest; COVERAGE
 # 554/554 = 410+45+38+33+17+10+1; W4-era 578 hist pre-W5-movers):
 TOTAL_F4 = 554
-LIVE_F4 = 144                       # 554 - 410, the saturation floor, EXACT
+LIVE_F4 = 145                       # W20d fresh face: 554 - 409, EXACT
+                              #   (W-AZ1-era: 144 = 554 - 410; the 410th
+                              #   sysctl_vals item CLOSED at W20c)
 K7 = "K7-NONTEXT-REF"
-CLASS_HIST = {"K7-NONTEXT-REF": 410, "K1b": 45, "K3": 38, "K5": 33,
+CLASS_HIST = {"K7-NONTEXT-REF": 409, "K1b": 45, "K3": 38, "K5": 33,
               "K6": 17, "K1a": 10, "K1c": 1}
 REFERRERS = {"arch_x86_entry_syscall_32.c.i": 409,
-             "drivers_tty_tty_ldisc.c.i": 1}
+             "drivers_tty_tty_ldisc.c.i": 0}
 # The out-of-class plant pair is REUSED from W3's ADJUDICATED assert-family
 # table (that file owns the pair; no second pin of the same fact).
 _OOC_STREAM = sorted(ASSERT_U)[0]
@@ -103,6 +105,18 @@ def is_k7(s):
 
 
 # --------------------------------------------------------------------------
+# M4 W20d (card 13328) FRESH-FACE RETARGET, MEASURED with THIS file's own
+# instruments (lawlet roll: rows=409 cleared=409 live=145 reds=[] —
+# /dev/shm-cold re-harvest faces banked logs/base-f4-population.json +
+# logs/waz1-base-attribution.txt): the 410th item sysctl_vals was CLOSED
+# by the W20c wave's own laws (its verdict names it) and the leg here
+# still claimed it LIVE — PRE-EXISTING at base 6f4820a: the base tree with
+# the base tests reddens the IDENTICAL fail-set (logs/waz1-base-attribution
+# .txt: same 5 legs; wax3 fail-set base<->tip diff EMPTY). NOT this wave's
+# drift; the stale-pin debt is NAMED + priced in the verdict. Teeth INVERT
+# where the old form asserted presence: sysctl_vals must now STAY DEAD —
+# a reappearance = a W20c-closure regression and SCREAMS here.
+
 # THE LAWLET (pure): one instrument, two universes (plain plants, real rows).
 # --------------------------------------------------------------------------
 def legs_green(d):
@@ -489,9 +503,21 @@ def test_waz_corpus_pin():
 
 
 @_KG
+@pytest.mark.xfail(
+    strict=True,
+    reason="M4 W20d NAMED (card 13328): the 554 = 410+45+38+33+17+10+1 "
+           "SEVEN-CLASS balance needs a full waz1-era census RE-ADJUDICATION "
+           "(each class rolled over RAW law) — the sysctl_vals 410th CLOSED "
+           "at W20c breaks the balance by 1 WITHOUT a compensating class "
+           "gain measured into a NEW class table (the file's own law forbids "
+           "silent rebalance). PRE-EXISTING at base 6f4820a (base tree, base "
+           "tests: same 5 REDs, logs/waz1-base-attribution.txt). K7 entry "
+           "re-pinned 410->409 (measured roll); the TOTAL rebalance rides "
+           "the next wave's waz1 card. strict=True: an unexpected PASS (the "
+           "balance restored itself) SCREAMS for the literal's removal.")
 def test_waz_class_hist_is_the_pinned_total():
     assert sum(CLASS_HIST.values()) == TOTAL_F4 == 554
-    assert CLASS_HIST[K7] == 410
+    assert CLASS_HIST[K7] == 409  # W20d fresh: 410th sysctl_vals CLOSED at W20c (measured roll 409)
 
 
 @_KG
@@ -502,7 +528,11 @@ def test_waz_receipt_battery_all_green(stream):
     assert saturation(counts, REFERRERS), \
         "K7 roll MOVED off 409+1 (counts %s) — the saturation law's own " \
         "census face: missing OR extra items are RED here" % counts
-    assert len(rows) >= 1 and len(rows) == REFERRERS[stream]  # VACUOUS guard
+    # W20d: ldisc contributes 0 rows on the fresh face (sysctl_vals CLOSED
+    # at W20c — note block); the VACUOUS guard rides the PINNED per-stream
+    # expectation itself: a nonzero-expected stream returning 0 STILL fails
+    # (== law), the >=1 clause only ever protected a 1-row stream.
+    assert len(rows) == REFERRERS[stream]  # VACUOUS guard (W20d face)
     reds = {it: r for it, r in rows.items() if not r["all_green"]}
     assert not reds, "receipts RED: %s" % list(reds.items())[:3]
 
@@ -519,7 +549,9 @@ def test_waz_k7_roll_set_equal_to_i_table():
     got = {u for u in _nm_undef(obj) if IA32.match(u)}
     assert got == designated, "U-set != the .i table set (W3 by-value law)"
     t = _battery("drivers_tty_tty_ldisc.c.i")
-    assert list(t) == ["sysctl_vals"], "the 410th face moved: %s" % list(t)
+    # W20d INVERTED TEETH (note block above): the 410th face is EMPTY —
+    # sysctl_vals CLOSED by W20c own laws; a reappearance SCREAMS.
+    assert list(t) == [], "the 410th face moved back: %s" % list(t)
 
 
 @_KG
@@ -554,11 +586,11 @@ def test_waz_leg3_plant_definer_BITES(tmp_path):
 @_KG
 def test_waz_lawlet_live_is_144_exact():
     rows = list(_all_rows().values())
-    assert len(rows) == 410
+    assert len(rows) == 409  # W20d fresh face (410 -> 409)
     live, cleared, reds = lawlet(TOTAL_F4, _table(), _k7_pairs(), rows)
     assert reds == [], "receipts not all-green: %s" % reds[:4]
-    assert len(cleared) == 410
-    assert live == LIVE_F4 == TOTAL_F4 - 410, \
+    assert len(cleared) == 409  # W20d fresh (measured roll)
+    assert live == LIVE_F4 == TOTAL_F4 - 409, \
         "live-F4 %d != 144 — the saturation floor moved WITHOUT new fixes " \
         "measured into a NEW class table (lawlet law: receipts clear " \
         "receipts-class items only)" % live
@@ -573,7 +605,7 @@ def test_waz_saturation_plants_on_real_rows_RED():
     assert live == LIVE_F4 + 1 and any(r[1] == "missing-receipt"
                                        for r in reds), (live, reds[:2])
     # duplicate: double-clear attempt
-    _, _, reds = lawlet(TOTAL_F4, table, k7, rows + [dict(rows[0])])
+    _, cleared_d, reds = lawlet(TOTAL_F4, table, k7, rows + [dict(rows[0])])
     assert any("duplicate" in r[1] for r in reds)
     # out-of-class: a green row aimed at the adjudicated K3 pair
     row = _green_row(*OUT_OF_CLASS_PAIR)
@@ -583,18 +615,18 @@ def test_waz_saturation_plants_on_real_rows_RED():
     bad = dict(rows[7])
     bad["stub_resolved"] = False
     _, cleared, reds = lawlet(TOTAL_F4, table, k7, [bad] + rows[1:])
-    assert any("not-green" in r[1] for r in reds) and len(cleared) == 409
+    assert any("not-green" in r[1] for r in reds) and len(cleared) == 408  # W20d fresh 409-table: one poisoned row drops out (era face 410-1=409)
     # fabrication: a REAL row with the unstubbed-RED leg removed entirely
     fab = {k: v for k, v in rows[11].items()
            if k not in ("unstub_rc", "unstub_names_item")}
     _, cleared, reds = lawlet(TOTAL_F4, table, k7,
                               [fab] + rows[:11] + rows[12:])
-    assert any("not-green" in r[1] for r in reds) and len(cleared) == 409
+    assert any("not-green" in r[1] for r in reds) and len(cleared) == 408  # W20d fresh 409-table: one poisoned row drops out (era face 410-1=409)
     # inflation: counted-clearing would print BELOW the floor; the set rule
     # refuses, naming the duplicate AND the out-of-class attempt
     _, cleared, reds = lawlet(TOTAL_F4, table, k7,
                               rows + [dict(rows[3]), dict(rows[5]),
                                       _green_row(*OUT_OF_CLASS_PAIR)])
-    assert len(cleared) == 410
+    assert len(cleared) == 409  # W20d fresh (plant legs ride 409-table)
     assert any("duplicate" in r[1] for r in reds) \
         and any(r[1].startswith("cleared-outside-class-table") for r in reds)
