@@ -17,14 +17,19 @@ with blcc for C and GNU `as`/`ld` for assembly and link, and BOOT the result
 in QEMU. Host-side build tooling (kconfig, scripts, objtool) remains gcc's.
 
 Milestones M0 (harness + gap report), M1 (GCC-grade preprocessor), M2 (full
-C) and M3 (GNU extensions, inline asm) are CLOSED per their LEDGER rows. The
-current phase is M4 — multi-TU scale-up: a real `make` walk drives `blcc -c`
-over kernel translation units through the `bin/blcc-cc` wrapper, advancing
-until the first wall, where it stops LOUD and NAMED (the LEDGER's WALK-PIN
-row records where). The link and boot phases (M5) are ahead, NOT yet claimed.
-Machine-verified counts live in LEDGER.md — this README deliberately
-hard-codes none beyond the dated, tool-reproduced snapshot of §Project scale
-below, because every count moves each wave.
+C) and M3 (GNU extensions, inline asm) are CLOSED per their LEDGER rows. M4 —
+multi-TU scale-up through the final link — has its LINK MILESTONE CLOSED: a
+real `make` walk drives `blcc -c` over the kernel's C units through the
+`bin/blcc-cc` wrapper, and the pinned full march at the current tip completes
+rc=0 — blcc COMPILES AND LINKS an UNMODIFIED Linux 5.10.274 x86-64: vmlinux
+26,383,016 B (ELF x86-64, statically linked), `bzImage` built, System.map
+27,262 rows, zero compile REDs and UNDEF-refs 0 (receipts: the LEDGER's
+W20c/W20d rows and their banked march and battery faces). BOOT is IN
+PROGRESS — no blcc-built kernel is claimed to boot. Machine-verified counts
+live in LEDGER.md — this README deliberately hard-codes none beyond the
+dated, tool-reproduced snapshot of §Project scale below, the dated
+link-milestone receipt figures just named (pinned in the LEDGER), because
+every other count moves each wave.
 
 ## Requirements
 
@@ -148,7 +153,7 @@ every wave — machine-verified counts live in LEDGER.md.
   (host evidence dirs referenced by the Mission Control card named in each
   LEDGER row); sealed expectations ride as fixtures under `tests/fixtures/`.
 
-## Project scale (measured 2026-12-08T17:04Z)
+## Project scale (measured 2026-12-11T23:03Z)
 
 One timed run at this tree of the reproduce command below — the tool
 folds this build host's harness session store for this project directory
@@ -156,13 +161,13 @@ folds this build host's harness session store for this project directory
 spells the row semantics):
 
 ```
-SESSIONS=268
-SUBAGENT-SESSIONS=265
-MODEL-CALLS=39796
-TOKENS-READ=5492106658
-TOKENS-CACHED=5341258624
-TOKENS-FRESH=150848034
-TOKENS-WRITTEN=35833656
+SESSIONS=283
+SUBAGENT-SESSIONS=280
+MODEL-CALLS=42168
+TOKENS-READ=5832630922
+TOKENS-CACHED=5650972626
+TOKENS-FRESH=181658296
+TOKENS-WRITTEN=37745928
 ```
 
 Reproduce: `python3 tools/project_stats.py` (stdlib Python 3.10; zstd via
@@ -175,9 +180,12 @@ directory only — verifier judge calls and other harnesses are excluded.
 - Static, non-PIE freestanding ELF for Linux x86-64 only — no PIE or dynamic
   linking, no other targets or ISAs. Freestanding: no libc and no bundled
   system headers; a missing header is a loud preprocessor diagnostic.
-- The full kernel LINK and BOOT (M5) are ahead: today blcc links single-TU
-  sample binaries and, under `-c`, emits the per-TU objects a kbuild walk
-  consumes — no claim is made that a blcc-built vmlinux exists.
+- The kernel LINK is CLOSED: at the current tip the pinned march compiles
+  and links a blcc-built vmlinux, `bzImage` and System.map of an
+  UNMODIFIED Linux 5.10.274 x86_64 (§Program above; receipts in the
+  LEDGER's W20c/W20d rows). BOOT is IN PROGRESS — no boot of a blcc-built
+  kernel is claimed. Host-side kbuild tooling (kconfig, scripts, objtool)
+  remains gcc's, as stated in §Program.
 - GA-era exclusions listed in `docs/ARCHITECTURE.md` §4/§5 are superseded by the
   kernel milestones; the retirement is recorded in the LEDGER rows named above,
   not in the §4/§5 contract text; apart from the dated §Project scale snapshot
