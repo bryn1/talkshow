@@ -300,15 +300,19 @@ def test_nonhead_bare_decay_stays_rip(tmp_path):
     assert any("PC32" in ln for ln in relocs(o, "g"))
 
 
-def test_head_addr_of_is_absolute(tmp_path):
-    # the fixup_pointer door: `&g` in .head.text rides the same absolute
-    # (one regime: the fixup body subtracts the LINK _text, adds physaddr).
+def test_head_addr_of_stays_runtime(tmp_path):
+    # COMMIT-3 OPERAND door (the boot-9 #PF): `&g` — store bases and
+    # pointer arguments — keeps %rip EVEN in .head.text (gcc twin: its
+    # startup_64_setup_env stores to startup_gdt_descr(%rip); that code
+    # runs identity-mapped on the DECOMPRESSOR tables where the .data link
+    # VA is unmapped). Only VALUE materialization of an address rides the
+    # absolute (see test_head_bare_decay_is_absolute).
     src = tmp_path / "hc3.c"
     src.write_text("extern char g[];\n" + HEAD_ATTR +
-                   "unsigned long r(void){ return (unsigned long)&g; }\n")
+                   "char *r(void){ return &g; }\n")
     o = _compile(tmp_path, "hc3", src.read_text(), "blcc")
-    bad = [ln for ln in relocs(o, "g") if "PC32" in ln]
-    assert not bad, bad
+    assert any("PC32" in ln for ln in relocs(o, "g")), \
+        "absolute store base in head (boot-9 #PF class)"
 
 
 def test_decompressor_path_keeps_runtime(tmp_path):

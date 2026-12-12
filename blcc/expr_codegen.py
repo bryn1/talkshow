@@ -2708,14 +2708,17 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
                 self._e("leaq {}(%rbp), %rax".format(self.fn.locals[n.name][0]))
                 return
             if n.name in self.globals:
-                if self._head_linkaddr_law(n):
-                    # M4 W21 COMMIT-2 (MC 13375): the SAME head law at the
-                    # address-of door — `fixup_pointer(&sym, physaddr)` in
-                    # .head.text passes the LINK value (gcc does; the fixup
-                    # body subtracts the link _text and adds physaddr: one
-                    # consistent regime).
-                    self._e("movabsq ${}, %rax".format(n.name))
-                    return
+                # M4 W21 COMMIT-3 (MC 13375): the address-of door stays
+                # %rip UNMOVED even in .head.text — the gcc twin's OPERAND
+                # law: loads/stores and pointer-argument materialization
+                # ride `sym(%rip)` everywhere (measured: its
+                # startup_64_setup_env stores to startup_gdt_descr(%rip));
+                # that function runs identity-mapped on the DECOMPRESSOR's
+                # tables, where the link VA of .data is NOT MAPPED — an
+                # absolute store base there is the boot-9 #PF
+                # (e=0002 CR2=ffffffff824240a2 at startup_64_setup_env,
+                # intlog face). Only the VALUE materialization of an
+                # address (integer-cast, decay) is the link-time absolute.
                 self._e("leaq {}(%rip), %rax".format(n.name))
                 return
             if n.name in self.sigs:

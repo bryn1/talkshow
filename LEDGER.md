@@ -1879,3 +1879,17 @@ shape — value-identical at the link VA, the moved-objects face shrinks).
 Value-decay AND address-of doors ride the SAME predicate. tests: +4 legs
 (17 total); delta-witness 2F @COMMIT-1-bytes (w21-red-c2-at-e157935.txt)
 -> 17/17 GREEN (w21-c2-green).
+
+### M4 W21 COMMIT-3 — the OPERAND door (MC 13375)
+
+BOOT-9 face (intlog): kernel runs long mode, #PF WRITE e=0002
+CR2=ffffffff824240a2 at `startup_64_setup_env+0x4e` (`mov %rcx,(%rdx)`,
+rdx = `movabs $startup_gdt_descr`) — startup_64_setup_env executes
+identity-mapped on the DECOMPRESSOR's page tables, where the .data link
+VA is UNMAPPED. COMMIT-2 had extended the head law to the ADDRESS-OF door
+(store bases, pointer args) — WRONG: the gcc twin's operand law keeps
+`sym(%rip)` for every LOAD/STORE materialization everywhere (measured in
+its head64.o), and fixup_pointer NEEDS the runtime argument (its body
+subtracts the link _text and adds physaddr). REVERTED: the absolute rides
+ONLY the VALUE materialization of an address (decay-to-int, ±const fold).
+Leg test_head_addr_of_stays_runtime pins the door. 17/17 GREEN.
