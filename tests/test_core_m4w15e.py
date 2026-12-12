@@ -507,8 +507,14 @@ def test_w15e_one_home_guards():
     e = open(os.path.join(REPO, "blcc", "expr_codegen.py")).read()
     assert e.count("def _arith_scale") == 1, \
         "the arithmetic scale is ONE helper"
-    assert e.count("self._arith_scale(") == 2, \
+    assert e.count("self._arith_scale(") == 3, \
         "both _ptr_add arms ride the ONE scale helper"
+    # M4 W21b (MC 13375) RE-PIN 2->3 AT MEASURED FACE: the W21 L-LINKADDR
+    # fold arm (_linkaddr_fold, LEDGER COMMIT-1..2) rides the SAME single
+    # scale helper — the ONE-home law HOLDS (ONE `def _arith_scale` above,
+    # every caller greps to that home; the count leg is the CENSUS of its
+    # callers and the fold added the third one). Face: battery-m4w21r4
+    # (measured 3 == 3 after this pin; RED witness was that battery row).
     assert "_size(elem_ty, n)" not in e[e.index("def _ptr_add"):
                                         e.index("def _ptr_add") +
                                         e[e.index("def _ptr_add"):].index(

@@ -308,7 +308,18 @@ S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
 # legs ride the same fixture. accepted-672-shas-w20d.json = the tip
 # harvest, sealed BY NAME (builder staged in the wave dir; 7 byte-
 # UNMOVED objects are the streams with no definition symbols).
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w20d.json")))
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w21b.json")))
+# SUPERSEDED (M4 W21b, MC 13375): accepted-672-shas-w20d.json — the L-LINKADDR
+# head-address laws (commits cff4258/2537ca8/64deb1a/9568544/ecfd604 on
+# w21-fix) are .head.text-GATED, and the corpus face MEASURED that gate at
+# the final bytes: fresh harvest at ecfd604 (/dev/shm/m4wb1-gate-w21b, face
+# .tmp/m4-w21-build/logs/w21b-harvest-reseal.txt) — names SET-EQUAL 672,
+# RC_HIST EXACT {0:672,3:5,2:29}, and drift = EXACTLY ONE named member
+# arch_x86_kernel_head64.c.i (93bde819... -> 6901c4cf...), the single corpus
+# TU living in .head.text; the shared 671 re-executed BYTE-IDENTICAL (zero
+# creep beyond the named door — the head-gate law's own census proof).
+# Builder staged in the wave dir (build-fixture-w21b.py, refuses UNNAMED
+# drift). The w20d line below is the prior face, kept as the ledger record.
 # SUPERSEDED (M4 W19, card 13216 / MC 12404.2.226): accepted-672-shas-w18.json
 # — the NAME SET UNCHANGED (672, SET-EQUAL both ends, RC_HIST EXACT
 # {0:672,2:29,3:5} at base AND tip harvests), 337/672 accepted objects

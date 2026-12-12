@@ -1948,3 +1948,16 @@ DISCLOSED: builtin-arg arms (memcpy/clear_page direct emits) and pointer-
 typed STORE RHS / pointer RETURN consumers share the family; head64.c's
 measured sites carry none (fixup_* args ride this arm; the level3 stores
 ride the integer-value door).
+
+### M4 W21 RESEAL — corpus face accepted-672-shas-w21b.json (MC 13375)
+
+Fresh harvest at the FINAL W21 bytes (ecfd604) in a NEW TMP: 706 rows,
+accepts SET-EQUAL 672, RC_HIST EXACT, drift = EXACTLY ONE named member
+(arch_x86_kernel_head64.c.i) — the only corpus TU in .head.text; 671
+shared entries BYTE-IDENTICAL (the head-gate law's zero-creep census).
+Pin retargeted (SUPERSEDED header rides the row above it, w20d face kept);
+waz2/waz3/w15e files 45/45 GREEN on the new face (w21b-reseal-legs.txt;
+harvest face w21b-harvest-reseal.txt). w15e one-home COUNT leg RE-PINNED
+2->3 — measured, the L-LINKADDR fold arm rides the ONE scale helper (RED
+witness: battery-m4w21r4 failure row, wave-1 bytes). TEST-ONLY commit —
+engine bytes UNCHANGED (ecfd604 stands; running suites ride it).
