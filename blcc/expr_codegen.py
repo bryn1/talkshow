@@ -322,7 +322,7 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
         if n.name in self.globals:
             ty = self.globals[n.name].type
             if isinstance(ty, ast.ArrayType):
-                if self._head_linkaddr_law(n):
+                if self._head_linkaddr_law(n) and not self._runtime_pair:
                     # M4 W21 COMMIT-2 L-LINKADDR-HEAD (MC 13375): inside
                     # kernel-proper `.head.text` the address of a global IS
                     # a link-time constant (gcc twin, measured at its
@@ -2391,8 +2391,18 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
             # count, statics) fall through to _ptr_add UNMOVED.
             if self._linkaddr_fold(n, op, lp, rp):
                 return
-            # elem_ty = the POINTED-TO type: .inner of the pointer (§4 scaling)
-            self._ptr_add(n, op, (lt if lp else rt).inner)
+            # M4 W21b MIXED-REGIME PAIR (MC 13375, boot-10): the runtime
+            # pointer shape runs — its operand legs materialize UNDER the
+            # pair door: every symbol in this subtree stays %rip (one
+            # regime; gcc twin measured non-inlined, logs/w21-twin-
+            # noninlined.txt). The foldable side (`p - (s + 4)`) defers
+            # through the same counter — see _linkaddr_fold.
+            self._runtime_pair += 1
+            try:
+                # elem_ty = the POINTED-TO type: .inner of the pointer (§4)
+                self._ptr_add(n, op, (lt if lp else rt).inner)
+            finally:
+                self._runtime_pair -= 1
             return
         if op in ("<<", ">>"):
             # C: a shift's result type is its promoted LEFT operand alone.
@@ -2596,6 +2606,17 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
         # the scalar sibling `(unsigned long)sym - K` (Cast-wrapped, no
         # pointer operand) stays runtime and is DISCLOSED in the verdict.
         if lp == rp:
+            return False
+        if self._runtime_pair:
+            # M4 W21b MIXED-REGIME PAIR (MC 13375, boot-10 #PF class): a
+            # foldable side INSIDE a live runtime pointer-arithmetic
+            # subtree (e.g. `p - (s + 4)`, or the bare `_text` decay of
+            # fixup_pointer's `ptr - (void *)_text`) is MIXED regime —
+            # the pair runs runtime, both legs. The gcc twin (measured
+            # non-inlined, logs/w21-twin-noninlined.txt) references the
+            # symbol R_X86_64_PC32 in every such parent; a movabs under
+            # the pair computes runtime-minus-link = the +0x80000000
+            # skew on every fixup base that killed boot-10.
             return False
         if not self._head_linkaddr_law(n):
             # COMMIT-2 head-gate (MC 13375): outside kernel-proper

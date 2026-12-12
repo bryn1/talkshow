@@ -328,3 +328,78 @@ def test_decompressor_path_keeps_runtime(tmp_path):
     assert r.returncode == 0, r.stderr
     assert any("PC32" in ln for ln in relocs(o, "g")), \
         "head law fired on the decompressor regime"
+
+
+# ---- COMMIT-4: the MIXED-REGIME PAIR door (boot-10 class) ---------------
+
+MIXED_FP = HEAD_ATTR + """char *fixup_pointer(void *ptr, unsigned long physaddr)
+{
+	return ptr - (void *)text_sym + (void *)physaddr;
+}
+"""
+
+
+def test_mixed_ptr_minus_sym_stays_runtime(tmp_path):
+    # RED at 64deb1a (boot-10): `ptr - (void *)sym` with ptr a RUNTIME
+    # (non-constant) pointer must keep BOTH legs in ONE regime — the
+    # sym leg materializes RUNTIME (%rip: under the identity map it
+    # yields the load address, the same regime ptr arrives in). The
+    # COMMIT-2 bare-value fold made it a movabs absolute; runtime minus
+    # link = +0x80000000 skew on every fixup base — boot-10 #PF fetch
+    # pc=CR2=0x100009c after the CR3 load (intlog boot-10.intlog).
+    o = _compile(tmp_path, "mp1", "extern char text_sym[];\n" + MIXED_FP,
+                 "blcc")
+    rel = relocs(o, "text_sym")
+    assert any("PC32" in ln for ln in rel), rel
+    assert not any("R_X86_64_64" in ln for ln in rel), rel
+
+
+def test_mixed_sym_plus_runtime_count_stays_runtime(tmp_path):
+    # The second mixed parent: `sym + n` with a runtime count in
+    # .head.text — same one-regime law; the fold applies to CONSTANT
+    # counts only, and a folded side feeding a runtime pair is exactly
+    # the mixed regime the boot-10 crash names.
+    o = _compile(tmp_path, "mp2", "extern char text_sym[];\n" + HEAD_ATTR +
+                 "char *g(unsigned long n){ return text_sym + n; }\n",
+                 "blcc")
+    rel = relocs(o, "text_sym")
+    assert any("PC32" in ln for ln in rel), rel
+    assert not any("R_X86_64_64" in ln for ln in rel), rel
+
+
+def test_foldable_side_inside_runtime_pair_defers(tmp_path):
+    # The law RECURS: the foldable side of a pointer difference against
+    # a runtime pointer (`p - (s + 4)`) is mixed-regime just like the
+    # bare decay — the whole pointer-arithmetic subtree that contains a
+    # runtime leg runs runtime (twin measured at own hands: PC32, and
+    # the EXEC agrees the value: got==want, .tmp/m4-w21b-build).
+    o = _compile(tmp_path, "mp3", "extern char s[];\n" + HEAD_ATTR +
+                 "long h(char *p){ return p - (s + 4); }\n", "blcc")
+    rel = relocs(o, "s")
+    assert any("PC32" in ln for ln in rel), rel
+    assert not any("R_X86_64_64" in ln for ln in rel), rel
+
+
+def test_twin_noninlined_pair_is_pc32(tmp_path):
+    # LAW-SOURCE leg (value-parity doctrine): the twin compiler faced
+    # with the SAME non-inlined shape blcc emits references the symbol
+    # with R_X86_64_PC32 in BOTH mixed parents — regime purity, the law
+    # COMMIT-4 adopts. (Face: logs/w21-twin-noninlined.txt.)
+    o = _compile(tmp_path, "mt1", "extern char text_sym[];\n" + MIXED_FP +
+                 HEAD_ATTR + "char *fp_count(unsigned long n)\n"
+                 "{ return text_sym + n; }\n", "gcc")
+    rel = relocs(o, "text_sym")
+    assert rel and all("PC32" in ln for ln in rel), rel
+
+
+def test_head_store_value_decay_still_absolute(tmp_path):
+    # DOOR UNMOVED: the boot-8 site shape stays ABSOLUTE — a value
+    # materialization consumed by a store is not pointer-arithmetic
+    # mixing (gcc twin, measured at its own __startup_64: `movabs $0;
+    # R_X86_64_64 level3_kernel_pgt+0x80000067`). Guards COMMIT-4
+    # against deferring past the priced mixed door.
+    src = tmp_path / "hd1.c"
+    src.write_text("extern char g[];\n" + HEAD_ATTR +
+                   "void s(unsigned long *p){ *p = (unsigned long)g; }\n")
+    o = _compile(tmp_path, "hd1", src.read_text(), "blcc")
+    assert any("R_X86_64_64" in ln for ln in relocs(o, "g"))

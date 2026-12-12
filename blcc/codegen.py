@@ -103,6 +103,11 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         self.strings: Dict[bytes, str] = {}
         self._str_order: List[Tuple[str, bytes]] = []
         self._label_n = 0
+        # M4 W21b (MC 13375) MIXED-REGIME PAIR: counter of the live
+        # runtime pointer-arithmetic contexts (see `_runtime_pair` reads
+        # in expr_codegen); >0 inside a pointer +/- evaluated in the
+        # runtime shape — no link-time absolute may surface under it.
+        self._runtime_pair = 0
         # §1c (MC 12486): static-local symbol counter — gcc's `name.N`
         # FORM (nm law; the VALUE is a gcc SSA artifact — blcc's own law
         # is declaration order, deterministic per TU).

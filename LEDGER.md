@@ -1893,3 +1893,30 @@ its head64.o), and fixup_pointer NEEDS the runtime argument (its body
 subtracts the link _text and adds physaddr). REVERTED: the absolute rides
 ONLY the VALUE materialization of an address (decay-to-int, ±const fold).
 Leg test_head_addr_of_stays_runtime pins the door. 17/17 GREEN.
+[SUPERSEDED clause, COMMIT-4: the "subtracts the link _text" reading of
+fixup_pointer's body is contradicted at boot-10 — the SUBTRAHEND leg must
+stay runtime too; see the MIXED-REGIME PAIR section below.]
+
+### M4 W21 COMMIT-4 — the MIXED-REGIME PAIR door (MC 13375)
+
+BOOT-10 face (boot-10.intlog): v=0e e=0000 pc=CR2=0x100009c at the first
+identity fetch after the CR3 load (CR3=0x25ba000 loads CLEAN) — every
+fixup base carried +0x80000000 (the KASLR-region skew). Class: fixup_pointer's
+`ptr - (void *)_text + (void *)physaddr` — the COMMIT-2 bare-value fold
+made the `_text` operand a movabs absolute while `ptr` arrives RUNTIME
+(the COMMIT-3 address-of door gives the caller's %rip value); runtime
+minus link is the skew. THE LAW (value-parity, gcc twin measured
+non-inlined at own hands, logs/w21-twin-noninlined.txt — EVERY mixed
+parent references the symbol R_X86_64_PC32): ONE pointer +/- expression
+= ONE regime. While a pointer +/- runs in the runtime shape (the
+`_runtime_pair` counter), every global-decay materialization under it
+rides `%rip` and the sym±const fold DEFERS — the foldable side of a
+runtime pair (`p - (s + 4)`) is mixed-regime too. VALUE materializations
+consumed by stores/returns (the boot-8 shape, COMMIT-2) stay ABSOLUTE —
+new legs pin both sides. Legs 17→22: 3 RED @64deb1a / 22 GREEN
+(w21b-red-at-64deb1a.txt, w21b-green-at-fix.txt); targeted pointer/reloc
+sweep 162P/0F (w21b-sweep-targeted.txt). SCOPE HONESTLY PRICED: the
+compound-assign sibling (`p -= sym` in .head.text) shares the _ptr_add
+shapes but not the counter (kernel head64.c carries no such site; a
+future site names it); the integer-regime mix (load_delta family) keeps
+the fold UNMOVED — that is the boot-5 fix, not this door.
