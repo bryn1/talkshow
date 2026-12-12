@@ -670,11 +670,39 @@ class DataEmitter:
         """Two placements of the SAME subobject merge per C: a later
         designation overwrites leaf-by-leaf (redesignation last-wins), a
         ZERO fill never erases what an earlier item placed. The §1 row
-        10 merge law of the parser's `_merge_init`, at the fold home."""
+        10 merge law of the parser's `_merge_init`, at the fold home.
+
+        M4 W21c FIX-6 (MC 12404, card 13375 — the boot-12 init_mm door):
+        a slot COLLISION is not always the SAME subobject. When a level
+        holds an anonymous member group, EVERY designator promoted
+        through it resolves to that ONE slot — the boot-12 face: all 12
+        top-level designators of mm_struct folded last-wins into the
+        group slot, so init_mm emitted ZERO bytes with NO relocation for
+        pgd/mmlist/mmap_lock.wait_list/user_ns (twin: R_X86_64_64 at
+        +0x40/+0x88/+0x78/+0x320) and init_mem_mapping #PF'd reading
+        init_mm.pgd = 0. THE LAW, one home: two placements colliding on
+        one slot where BOTH carry designator paths are placements of
+        (possibly different) SUBOBJECTS of that slot — EQUAL paths merge
+        recursively at the leaf (redesignation last-wins stays),
+        DIFFERENT paths ACCUMULATE as a designator-carrying run which
+        the level below re-places through the shipped W15b placement
+        (zero new mechanism). A full-value write (no path) against
+        anything keeps the shipped last-wins below."""
         if a is None or isinstance(a, ast.ZeroFill):
             return b
         if isinstance(b, ast.ZeroFill):
             return a
+        if isinstance(a, ast.Desig) and isinstance(b, ast.Desig):
+            if a.desigs == b.desigs:
+                return ast.Desig(pos.file, pos.line, pos.col, a.desigs,
+                                 self._merge_place(a.value, b.value, pos))
+            return ast.InitList(pos.file, pos.line, pos.col, (a, b))
+        if isinstance(a, ast.InitList) and isinstance(b, ast.Desig):
+            # Accumulate the fold: a designator-carrying run grown by one
+            # more placement at the same slot (the mm_struct top level
+            # folds left, so the 3rd..Nth designators arrive HERE).
+            return ast.InitList(pos.file, pos.line, pos.col,
+                                a.items + (b,))
         if isinstance(a, ast.InitList) and isinstance(b, ast.InitList):
             out = []
             for i in range(max(len(a.items), len(b.items))):

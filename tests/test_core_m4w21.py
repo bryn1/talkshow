@@ -436,3 +436,141 @@ def test_head_integer_value_decay_arg_stays_absolute(tmp_path):
                  "extern void sink(unsigned long a);\n" + HEAD_ATTR +
                  "void b(void){ sink((unsigned long)g); }\n", "blcc")
     assert any("R_X86_64_64" in ln for ln in relocs(o, "g"))
+
+
+# ---- W21c FIX-6: the DATA-EMITTER nested-designator door (boot-12 class) --
+#
+# THE FACE (boot-12, boot-12.log): init_mm.pgd read 0 -> #PF in
+# __kernel_physical_mapping_init. MEASURED (probe, wave-3): the real
+# mm_struct lays out as TWO slots — an anonymous member GROUP holding every
+# named member, plus the trailing cpu_bitmap[] FAM — so every top-level
+# designator of init_mm's initializer resolves to the SAME slot through the
+# anonymous promotion, and `_merge_place` folded the collision last-wins:
+# ALL but the LAST top-level designator were SILENTLY DROPPED (init_mm:
+# pgd, the mmlist self-pair, mmap_lock.wait_list and user_ns all emitted
+# zero with NO relocation; only the trailing .context survived). The door
+# reaches the emitter ONLY when the top level carries an unsizable member
+# (the FAM) so the parser's normalizer cannot pre-place the designators —
+# which is why every wave-2 minimal probe (no anonymous group) measured
+# blcc==gcc. THE LAW (FIX-6, one home `_merge_place`): two placements
+# colliding on ONE slot where AT LEAST BOTH carry designator paths are
+# placements of DIFFERENT subobjects: equal paths merge recursively at the
+# leaf (redesignation last-wins stays), different paths ACCUMULATE as a
+# designator-carrying run which the level below re-places (the shipped
+# W15b re-placement machinery, zero new mechanism); a full-value write
+# against anything keeps the shipped last-wins.
+
+
+def _reloc_set(path):
+    """The .data relocation fingerprint: {(byte-offset, target)} with the
+    objdump value token normalized to 'sym+0xN' (bare 'sym' == +0x0)."""
+    out = subprocess.run(["objdump", "-r", str(path)],
+                         capture_output=True, text=True).stdout
+    # The twin names its reloc-carrying data section .data.rel (default
+    # flags); blcc's home is .data. The fingerprint is the relocation SET,
+    # section naming is NOT this door.
+    blocks = re.findall(r"RELOCATION RECORDS FOR \[\.data[^\]]*\]", out)
+    assert len(blocks) == 1, "no data reloc block in %s: %s" % (path, blocks)
+    body = out.split(blocks[0])[1].split("RELOCATION RECORDS")[0]
+    s = set()
+    for ln in body.splitlines():
+        m = re.match(r"\s*(0{6,})(\w+)\s+R_X86_64_64\s+(\S+)", ln)
+        if m:
+            tgt = m.group(3)
+            if "+" not in tgt:
+                tgt += "+0x0"
+            s.add((int(m.group(2), 16), tgt))
+    return s
+
+
+def _data_bytes(path):
+    """The initializer bytes: blcc keeps .data; the twin may name the
+    reloc-carrying section .data.rel — take the first of those with
+    non-zero CONTENTS."""
+    sec = subprocess.run(["objdump", "-h", str(path)],
+                         capture_output=True, text=True).stdout
+    lines = sec.splitlines()
+    raw = open(path, "rb").read()
+    for want in (" .data ", " .data.rel ", " .data.rel.ro "):
+        for i, ln in enumerate(lines):
+            if ln.startswith("  ") and want in ln and \
+                    "CONTENTS" in "".join(lines[i:i + 2]):
+                size = int(ln.split()[2], 16)
+                off = int(ln.split()[-2], 16)
+                if size:
+                    return raw[off:off + size]
+    raise AssertionError("no CONTENTS data section in %s" % path)
+
+
+ANON_GROUP_DOOR = """
+extern unsigned long ext_arr[];
+struct ns { int a; };
+extern struct ns ext_ns;
+struct lh { struct lh *n, *p; };
+struct mid { int x; struct lh wl; };
+struct outer {
+  struct {
+    void *pgd;
+    int users;
+    struct lh mmlist;
+    struct mid ctx;
+    struct ns *uns;
+  };
+  unsigned long cpu_bitmap[];
+};
+struct outer g = {
+  .pgd = ext_arr,
+  .users = 7,
+  .mmlist = { &g.mmlist, &g.mmlist },
+  .ctx = { .x = 1, .wl = { &g.ctx.wl, &g.ctx.wl } },
+  .uns = &ext_ns,
+  .cpu_bitmap = { [0 ... 0] = 0UL },
+};
+"""
+
+
+def test_w21c_anon_group_all_designator_relocs_survive(tmp_path):
+    # RED at tip 5d23b70 (witness w21c-red-at-5d23b70.txt): blcc kept ONLY
+    # the last designator's reloc (ext_ns@0x38); the twin carries all six.
+    o = _compile(tmp_path, "wd1", ANON_GROUP_DOOR, "blcc")
+    t = _compile(tmp_path, "wd1", ANON_GROUP_DOOR, "gcc")
+    assert _reloc_set(o) == _reloc_set(t), (
+        "designator legs dropped vs the twin:\nblcc %s\ntwin %s"
+        % (sorted(_reloc_set(o)), sorted(_reloc_set(t))))
+
+
+def test_w21c_anon_group_scalar_and_selfpair_bytes(tmp_path):
+    # The SAME object's BYTES must mirror the twin too: the .users=7 word
+    # survives AND the two self-pairs land at the mmlist / ctx.wl offsets
+    # (the boot-12 "misplaced 0x88->0x2e8" reading was this drop: the
+    # SURVIVING .context pair was mistaken for the DROPPED mmlist pair).
+    o = _compile(tmp_path, "wd2", ANON_GROUP_DOOR, "blcc")
+    t = _compile(tmp_path, "wd2", ANON_GROUP_DOOR, "gcc")
+    ob, tb = _data_bytes(o), _data_bytes(t)
+    assert len(ob) == len(tb), (len(ob), len(tb))
+    diffs = [i for i in range(len(ob)) if ob[i] != tb[i]]
+    assert not diffs, ".data byte-diff at %s" % diffs[:16]
+
+
+def test_w21c_same_path_redesignation_still_last_wins(tmp_path):
+    # NEGATIVE (the guard the law must not cross): the SAME path designated
+    # twice stays last-wins — `.users = 7, .users = 9` stores 9 (gcc
+    # gnu89 measured; accumulating here would store 7-then-overwritten-9
+    # — same byte, but the run MUST NOT change the fold shape).
+    src = ANON_GROUP_DOOR.replace(".users = 7,", ".users = 7,\n  .users = 9,")
+    o = _compile(tmp_path, "wd3", src, "blcc")
+    t = _compile(tmp_path, "wd3", src, "gcc")
+    ob, tb = _data_bytes(o), _data_bytes(t)
+    assert ob == tb, ".users redesignation byte-diff"
+
+
+def test_w21c_sized_anon_group_parity_unmoved(tmp_path):
+    # NEGATIVE (the GATE): the SAME group WITHOUT the FAM sizes the level,
+    # the parser pre-places, the emitter never sees a Desig — bytes stay
+    # blcc==gcc at base and at tip (zero creep for accepted objects).
+    src = ANON_GROUP_DOOR.replace(
+        "  unsigned long cpu_bitmap[];\n};",
+        "  unsigned long cpu_bitmap[1];\n};")
+    o = _compile(tmp_path, "wd4", src, "blcc")
+    t = _compile(tmp_path, "wd4", src, "gcc")
+    assert _data_bytes(o) == _data_bytes(t)

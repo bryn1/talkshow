@@ -1961,3 +1961,28 @@ harvest face w21b-harvest-reseal.txt). w15e one-home COUNT leg RE-PINNED
 2->3 — measured, the L-LINKADDR fold arm rides the ONE scale helper (RED
 witness: battery-m4w21r4 failure row, wave-1 bytes). TEST-ONLY commit —
 engine bytes UNCHANGED (ecfd604 stands; running suites ride it).
+
+### M4 W21c COMMIT-1 {FIX-6} — the DATA-EMITTER nested-designator door (MC 13375)
+
+boot-12 root cause MEASURED and CLOSED: the real mm_struct lays out as
+TWO slots — an anonymous member GROUP holding every named member, plus
+the trailing cpu_bitmap[] FAM — so every top-level designator of the
+init_mm initializer resolves through the anonymous promotion to ONE slot,
+and `_merge_place` folded the collision last-wins: every designator but
+the LAST was SILENTLY DROPPED (init_mm emitted zero bytes with NO
+relocation for pgd/mmlist/mmap_lock.wait_list/user_ns; the twin carries
+R_X86_64_64 at +0x40/+0x88/+0x78/+0x320 — init_mem_mapping #PF read
+init_mm.pgd = 0). The door reaches the emitter only where an UNSIZABLE
+member (the FAM) keeps raw designators out of the parser's normalizer —
+why every no-anon-group probe (wave-2 incl.) measured blcc==gcc. THE
+LAW, ONE home `_merge_place`: two placements colliding on one slot where
+BOTH carry designator paths are placements of DIFFERENT subobjects —
+EQUAL paths merge recursively at the leaf (redesignation last-wins
+UNMOVED), DIFFERENT paths ACCUMULATE as a designator-carrying run which
+the level below re-places through the shipped W15b placement (zero new
+mechanism); a full-value write keeps the shipped last-wins VERBATIM.
+RED-first: 4 legs (tests/test_core_m4w21.py w21c section) 3F at 5d23b70
+(w21c-red-at-5d23b70.txt; the 4th is the gate-parity negative, GREEN at
+base BY LAW); GREEN 28/28 (w21c-green-at-fix6.txt). TRUE-DOOR face: the
+FULL mm_init-mm.c.i stream vs the gcc twin = 8/8 reloc-set parity AND
+864-BYTE .data init_mm region BYTE-IDENTICAL (probe/init-mm.fix6.o).
