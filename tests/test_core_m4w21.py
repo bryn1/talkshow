@@ -80,7 +80,7 @@ def _compile(tmp_path, name, c, engine):
 K = "0xffffffff80000000UL"
 HEAD64ISH = """
 extern char text_sym[];
-unsigned long f_loaddelta(unsigned long paddr)
+__attribute__((section(".head.text"))) unsigned long f_loaddelta(unsigned long paddr)
 {
 	return paddr - (unsigned long)(text_sym - %s);
 }
@@ -175,7 +175,7 @@ def test_nonconst_count_stays_runtime(tmp_path):
 def test_commutative_const_plus_sym_folds(tmp_path):
     src = tmp_path / "la5.c"
     src.write_text("extern char s[];\n"
-                   "unsigned long h(void){ return (unsigned long)(0x10UL + s); }\n")
+                   "__attribute__((section(\".head.text\"))) unsigned long h(void){ return (unsigned long)(0x10UL + s); }\n")
     o = _compile(tmp_path, "la5", src.read_text(), "blcc")
     bad = [ln for ln in relocs(o, "s") if "PC32" in ln]
     assert not bad, bad
@@ -186,7 +186,7 @@ def test_scaled_ptr_fold(tmp_path):
     src = tmp_path / "la6.c"
     src.write_text("struct big { char b[4096]; };\n"
                    "extern struct big arr[];\n"
-                   "unsigned long k(void){ return (unsigned long)(arr + 3); }\n")
+                   "__attribute__((section(\".head.text\"))) unsigned long k(void){ return (unsigned long)(arr + 3); }\n")
     o = _compile(tmp_path, "la6", src.read_text(), "blcc")
     bad = [ln for ln in relocs(o, "arr") if "PC32" in ln]
     assert not bad, bad
@@ -211,7 +211,7 @@ def test_enum_const_side_folds(tmp_path):
     src = tmp_path / "la8.c"
     src.write_text("extern char s[];\n"
                    "enum { E = 4096 };\n"
-                   "unsigned long e_(void){ return (unsigned long)(s - E); }\n")
+                   "__attribute__((section(\".head.text\"))) unsigned long e_(void){ return (unsigned long)(s - E); }\n")
     o = _compile(tmp_path, "la8", src.read_text(), "blcc")
     bad = [ln for ln in relocs(o, "s") if "PC32" in ln]
     assert not bad, bad
@@ -235,8 +235,9 @@ def test_huge_unsigned_count_wraps_pair(tmp_path):
     # comparison EXEC proves blcc's fold == the C ground truth per exe.
     lib = tmp_path / "lr3lib.c"
     lib.write_text("extern char s[];\n"
-                   "unsigned long w(void){ return (unsigned long)(s - "
-                   + K + "); }\n")
+                   "__attribute__((section(\".head.text\"))) unsigned long w(void)\n"
+                   "{ return (unsigned long)(s - " +
+                   K + "); }\n")
     drv = tmp_path / "lr3main.c"
     drv.write_text(
         "extern char s[];\n"
@@ -269,3 +270,57 @@ def test_ptr_index_unchanged(tmp_path):
     o = _compile(tmp_path, "lr2", src.read_text(), "blcc")
     txt = objdump_dr(o)
     assert "PC32" in txt, "indexed access lost its %rip decay (runtime index)"
+
+
+# ---- COMMIT-2: the head-gate of the law (COMMIT-2 scope law) ------------
+
+HEAD_ATTR = '__attribute__((section(".head.text"))) '
+
+
+def test_head_bare_decay_is_absolute(tmp_path):
+    # the boot-8 site shape: `*p = (unsigned long)g;` in .head.text folds
+    # to the movabs-class absolute (gcc twin: movabs $0 R_X86_64_64
+    # level3_kernel_pgt+0x80000067), NOT a RIP-relative runtime value.
+    src = tmp_path / "hc1.c"
+    src.write_text("extern char g[];\n" + HEAD_ATTR +
+                   "char *q(void){ return g; }\n")
+    o = _compile(tmp_path, "hc1", src.read_text(), "blcc")
+    bad = [ln for ln in relocs(o, "g") if "PC32" in ln]
+    assert not bad, bad
+    assert any("R_X86_64_64" in ln for ln in relocs(o, "g"))
+
+
+def test_nonhead_bare_decay_stays_rip(tmp_path):
+    # DOOR UNMOVED: outside .head.text the shipped %rip decay law stands
+    # (normal code runs at its link VA; the relocated decompressor NEEDS
+    # the runtime reading).
+    src = tmp_path / "hc2.c"
+    src.write_text("extern char g[];\nchar *q(void){ return g; }\n")
+    o = _compile(tmp_path, "hc2", src.read_text(), "blcc")
+    assert any("PC32" in ln for ln in relocs(o, "g"))
+
+
+def test_head_addr_of_is_absolute(tmp_path):
+    # the fixup_pointer door: `&g` in .head.text rides the same absolute
+    # (one regime: the fixup body subtracts the LINK _text, adds physaddr).
+    src = tmp_path / "hc3.c"
+    src.write_text("extern char g[];\n" + HEAD_ATTR +
+                   "unsigned long r(void){ return (unsigned long)&g; }\n")
+    o = _compile(tmp_path, "hc3", src.read_text(), "blcc")
+    bad = [ln for ln in relocs(o, "g") if "PC32" in ln]
+    assert not bad, bad
+
+
+def test_decompressor_path_keeps_runtime(tmp_path):
+    # the regime witness: a .head.text function in a boot/compressed TU
+    # RUNS where it LOADED — the law must NOT fire there (path guard).
+    d = tmp_path / "boot" / "compressed"
+    d.mkdir(parents=True)
+    src = d / "hc4.c"
+    src.write_text("extern char g[];\n" + HEAD_ATTR +
+                   "char *q(void){ return g; }\n")
+    o = tmp_path / "hc4.o"
+    r = blcc(["-c", str(src), "-o", str(o)])
+    assert r.returncode == 0, r.stderr
+    assert any("PC32" in ln for ln in relocs(o, "g")), \
+        "head law fired on the decompressor regime"

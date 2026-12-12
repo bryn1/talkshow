@@ -1860,3 +1860,22 @@ tests/test_core_m4w21.py: 13 legs — 7 RED @e157935 / 13 GREEN
 (.tmp/m4-w21-build/logs/w21-red-at-e157935.txt, w21-green-at-fix.txt);
 the fold consults the ONE fold entry (types._fold_const, consult-and-catch
 at the types.py `_types_compatible` precedent).
+
+### M4 W21 COMMIT-2 — L-LINKADDR-HEAD: the head-gate (MC 13375)
+
+BOOT-6/7/8 face (boot-7.intlog, boot-8.mmu): with COMMIT-1 the kernel
+loads CR3=0x25ba000 (clean), JUMPS to the link VA and #PF-fetches
+ffffffff810000a5 — the early page-table entry for level3_kernel_pgt sat
+0x100000000 astray. Second bug, same law, BARE-ADDRESS shape:
+head64.c:180 `*p = (unsigned long)level3_kernel_pgt` — gcc twin folds the
+whole expression to ONE absolute (`movabs $0; R_X86_64_64
+level3_kernel_pgt+0x80000067`); blcc evaluated a runtime `lea sym(%rip)`
+under the identity map. THE GATE (blcc._head_linkaddr_law): the link-time
+law fires ONLY in kernel-proper `.head.text` (fn.section attr; the file
+path is the regime witness — boot/compressed TUs run WHERE THEY LOADED
+and keep %rip UNMOVED, decompressor-safe); COMMIT-1's ±const fold is now
+GATED the same way (out-of-head objects revert to the shipped runtime
+shape — value-identical at the link VA, the moved-objects face shrinks).
+Value-decay AND address-of doors ride the SAME predicate. tests: +4 legs
+(17 total); delta-witness 2F @COMMIT-1-bytes (w21-red-c2-at-e157935.txt)
+-> 17/17 GREEN (w21-c2-green).

@@ -322,7 +322,24 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
         if n.name in self.globals:
             ty = self.globals[n.name].type
             if isinstance(ty, ast.ArrayType):
-                self._e("leaq {}(%rip), %rax".format(n.name))  # decay (§4)
+                if self._head_linkaddr_law(n):
+                    # M4 W21 COMMIT-2 L-LINKADDR-HEAD (MC 13375): inside
+                    # kernel-proper `.head.text` the address of a global IS
+                    # a link-time constant (gcc twin, measured at its
+                    # __startup_64: `movabs $0; R_X86_64_64
+                    # level3_kernel_pgt+0x80000067` — the whole C
+                    # expression folded to ONE absolute); that C is written
+                    # so fixup_pointer() absorbs the runtime offset (the
+                    # head64.c comment is the source law). A runtime-
+                    # materialized address (RIP under the identity map)
+                    # DISAGREES — boot-8 #PF at ffffffff810000a5 with the
+                    # early page-table entry pointing 0x100000000 astray.
+                    # The decompressor TUs share the __head spelling but
+                    # not the regime (they RUN where they LOADED): they keep
+                    # runtime %rip UNMOVED.
+                    self._e("movabsq ${}, %rax".format(n.name))
+                else:
+                    self._e("leaq {}(%rip), %rax".format(n.name))  # decay (§4)
             else:
                 self._load(ty, "{}(%rip)".format(n.name), at=n)
             return
@@ -2544,6 +2561,18 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
         self._unt()
         self._e("addq %rcx, %rax" if op == "+" else "subq %rcx, %rax")
 
+    def _head_linkaddr_law(self, at) -> bool:
+        # M4 W21 (MC 13375) — the ONE predicate of the head-gate. C in
+        # kernel-proper `.head.text` is written for LINK-TIME semantics and
+        # `fixup_pointer()` absorbs the runtime offset (head64.c's own
+        # comment: "the compiler doesn't have to generate PC-relative
+        # relocations ... clang does not ... boot-time crashes"). The
+        # decompressor TUs share the `__head` spelling but NOT the regime
+        # (they run where they loaded) — file path is the regime witness.
+        f = getattr(at, "file", None) or ""
+        return (getattr(self.fn, "section", None) == ".head.text"
+                and "boot/compressed" not in f)
+
     def _linkaddr_fold(self, n, op, lp, rp) -> bool:
         # M4 W21 L-LINKADDR (MC 12404, card 13375): THE LINK-TIME ADDRESS
         # LAW. The C value of `(address of a global symbol) +/- integer
@@ -2567,6 +2596,12 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
         # the scalar sibling `(unsigned long)sym - K` (Cast-wrapped, no
         # pointer operand) stays runtime and is DISCLOSED in the verdict.
         if lp == rp:
+            return False
+        if not self._head_linkaddr_law(n):
+            # COMMIT-2 head-gate (MC 13375): outside kernel-proper
+            # .head.text the runtime shape is kept UNMOVED — normal code
+            # executes at its link VA (values agree) and the relocated
+            # decompressor NEEDS the runtime reading.
             return False
         L, R = n.left, n.right
         if lp:
@@ -2673,6 +2708,14 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
                 self._e("leaq {}(%rbp), %rax".format(self.fn.locals[n.name][0]))
                 return
             if n.name in self.globals:
+                if self._head_linkaddr_law(n):
+                    # M4 W21 COMMIT-2 (MC 13375): the SAME head law at the
+                    # address-of door — `fixup_pointer(&sym, physaddr)` in
+                    # .head.text passes the LINK value (gcc does; the fixup
+                    # body subtracts the link _text and adds physaddr: one
+                    # consistent regime).
+                    self._e("movabsq ${}, %rax".format(n.name))
+                    return
                 self._e("leaq {}(%rip), %rax".format(n.name))
                 return
             if n.name in self.sigs:
