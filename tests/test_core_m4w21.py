@@ -403,3 +403,36 @@ def test_head_store_value_decay_still_absolute(tmp_path):
                    "void s(unsigned long *p){ *p = (unsigned long)g; }\n")
     o = _compile(tmp_path, "hd1", src.read_text(), "blcc")
     assert any("R_X86_64_64" in ln for ln in relocs(o, "g"))
+
+
+def test_mixed_call_arg_decay_stays_runtime(tmp_path):
+    # RED at 9568544 (boot-11, boot-10's successor class): the bare
+    # global decay passed AS A POINTER CALL ARG in .head.text —
+    # fixup_pointer(startup_gdt, physbase) in startup_64_setup_env —
+    # is a caller leg of the same mixed-regime chain: blcc never
+    # inlines fixup_pointer, so the ARG must arrive in the same
+    # runtime regime its body now computes in (COMMIT-3 already hands
+    # the &-decay form runtime). At 64deb1a the link arg and the link
+    # body of fixup_pointer CANCELLED into an accidentally-correct GDTR;
+    # with COMMIT-4's runtime body the link arg poisons it — boot-11
+    # #PF writing the GDT descriptor reload, CR2 = the startup_gdt
+    # LINK value + 0x18 (intlog boot-11.intlog, pc=CR2 window of
+    # startup_64_setup_env `mov %eax,%ds`).
+    o = _compile(tmp_path, "mc1", "extern char g[];\n"
+                 "extern void sink(void *p);\n" + HEAD_ATTR +
+                 "void a(void){ sink(g); }\n", "blcc")
+    rel = relocs(o, "g")
+    assert any("PC32" in ln for ln in rel), rel
+    assert not any("R_X86_64_64" in ln for ln in rel), rel
+
+
+def test_head_integer_value_decay_arg_stays_absolute(tmp_path):
+    # DOOR UNMOVED: the SAME decay consumed as an INTEGER call arg
+    # keeps the absolute (the value-parity law wants link values only
+    # where head code READS THE LINK LAYOUT as a value — page-table
+    # entries, load_delta terms; a pointer consumed as a raw integer
+    # is that class).
+    o = _compile(tmp_path, "mc2", "extern char g[];\n"
+                 "extern void sink(unsigned long a);\n" + HEAD_ATTR +
+                 "void b(void){ sink((unsigned long)g); }\n", "blcc")
+    assert any("R_X86_64_64" in ln for ln in relocs(o, "g"))

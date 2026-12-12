@@ -1920,3 +1920,31 @@ compound-assign sibling (`p -= sym` in .head.text) shares the _ptr_add
 shapes but not the counter (kernel head64.c carries no such site; a
 future site names it); the integer-regime mix (load_delta family) keeps
 the fold UNMOVED — that is the boot-5 fix, not this door.
+
+### M4 W21 COMMIT-5 — the CALL-ARG leg of the MIXED-REGIME law (MC 13375)
+
+BOOT-11 face (boot-11.intlog): v=0e CR2=ffffffff82424038 at
+startup_64_setup_env `mov %eax,%ds` (inline asm, GAS passthrough) — the GDT
+descriptor RELOAD faults at the startup_gdt LINK value + 0x18: GDTR was
+loaded from a poisoned `startup_gdt_descr.address`. Class: COMMIT-4 made
+fixup_pointer's BODY runtime; the body consumes the caller's `ptr` arg —
+`fixup_pointer(startup_gdt, physbase)` passes the BARE GLOBAL DECAY, which
+still rode the head fold (movabs link). At 64deb1a the link arg and the
+link body CANCELLED into an accidentally-correct GDTR (that is why boot-10
+passed setup_env and died 3 classes later); the half-fix exposed it. THE
+LAW: a pointer-typed CALL ARG in kernel-proper .head.text is a caller leg
+of the runtime chain — the staging arm pins the same `_runtime_pair`
+counter around the arg emit (the twin's executed shape — its INLINED
+call-sites — evaluates the whole expression runtime-correct; blcc's
+non-inlined chain must be regime-UNIFORM, the COMMIT-3 &-door precedent).
+DOOR UNMOVED: the same decay consumed as an INTEGER arg (`sink((unsigned
+long)g)`) keeps the absolute — value materialization of the link layout,
+leg-pinned. Twin faces banked at the kernel's OWN flags
+(-mcmodel=kernel -fno-pic): the twin folds bare decays to absolutes but
+NEVER executes a mixed runtime-minus-link pair (inlined everywhere;
+logs/w21-twin-noninlined.txt). Legs 22→24: 1 RED @9568544 / 24 GREEN
+(w21b-red-at-64deb1a.txt append, w21b-green-at-fix5.txt). Priced siblings
+DISCLOSED: builtin-arg arms (memcpy/clear_page direct emits) and pointer-
+typed STORE RHS / pointer RETURN consumers share the family; head64.c's
+measured sites carry none (fixup_* args ride this arm; the level3 stores
+ride the integer-value door).

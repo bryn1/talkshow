@@ -1078,7 +1078,24 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
                 else:
                     argw.append(1)
                 continue
-            self._emit_expr(a)
+            if isinstance(aty, ast.PtrType):
+                # M4 W21b CALL-ARG leg of the MIXED-REGIME law (MC 13375,
+                # boot-11): a bare global decay handed to a POINTER
+                # parameter in .head.text is a caller leg of the same
+                # runtime chain — blcc never inlines fixup_pointer, so
+                # the arg arrives in the regime its body computes in
+                # (COMMIT-3's &-door already gives the address-of form).
+                # At 64deb1a link-arg + link-body cancelled into an
+                # accidentally-correct GDTR; COMMIT-4's runtime body
+                # made the link arg poison it (boot-11 #PF, CR2 =
+                # startup_gdt link + 0x18).
+                self._runtime_pair += 1
+                try:
+                    self._emit_expr(a)
+                finally:
+                    self._runtime_pair -= 1
+            else:
+                self._emit_expr(a)
             if named:
                 self._convert(decl_params[idx].type, a)  # §2.2 conversion
             t = self._t()
