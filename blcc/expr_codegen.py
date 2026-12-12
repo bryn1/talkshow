@@ -2368,6 +2368,12 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
                       "(§5)".format(op), op)
         lp, rp = isinstance(lt, ast.PtrType), isinstance(rt, ast.PtrType)
         if op in ("+", "-") and (lp or rp):
+            # M4 W21 L-LINKADDR (MC 12404, card 13375): the link-time
+            # address law folds (global symbol) +/- integer-constant BEFORE
+            # the runtime shape; the fold's own doors (ptrdiff, non-const
+            # count, statics) fall through to _ptr_add UNMOVED.
+            if self._linkaddr_fold(n, op, lp, rp):
+                return
             # elem_ty = the POINTED-TO type: .inner of the pointer (§4 scaling)
             self._ptr_add(n, op, (lt if lp else rt).inner)
             return
@@ -2537,6 +2543,64 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
         self._e("movq {}, %rax".format(t))
         self._unt()
         self._e("addq %rcx, %rax" if op == "+" else "subq %rcx, %rax")
+
+    def _linkaddr_fold(self, n, op, lp, rp) -> bool:
+        # M4 W21 L-LINKADDR (MC 12404, card 13375): THE LINK-TIME ADDRESS
+        # LAW. The C value of `(address of a global symbol) +/- integer
+        # constant expression` is a LINK-TIME constant — the gcc twin
+        # materializes it as ONE absolute expression (measured at W21:
+        # head64.o `movabs $0x1000000` for `_text - __START_KERNEL_map`).
+        # blcc's runtime shape (`lea sym(%rip)` then sub) computes the
+        # value AT RUN TIME, which differs whenever code does not execute
+        # at its link VA: __head/.head.text runs identity-mapped, where
+        # the lea yields the PHYSICAL load address — the boot crash of
+        # e157935 (load_delta 0xffffffff80000000, poisoned phys_base and
+        # CR3 candidate 0xffffffff825ba000, hung RAX at
+        # secondary_startup_64_no_verify+0x34, both runtime-probed faces
+        # .tmp/m4-w21-build). Emission: `movabsq $sym+(delta), %rax` —
+        # GAS resolves the absolute expression with the full signed-64
+        # addend (R_X86_64_64), link-time semantics by construction.
+        # DOORS (priced, UNMOVED): ptrdiff (lp == rp); a non-constant or
+        # unfordable count; `int - ptr`; function-scope statics (shadowed
+        # name) and file-scope statics (is_static — head code always
+        # carries those through fixup_pointer(), self-consistent RIP);
+        # the scalar sibling `(unsigned long)sym - K` (Cast-wrapped, no
+        # pointer operand) stays runtime and is DISCLOSED in the verdict.
+        if lp == rp:
+            return False
+        L, R = n.left, n.right
+        if lp:
+            symx, cntx, sign = L, R, (1 if op == "+" else -1)
+        elif op == "+":
+            symx, cntx, sign = R, L, 1
+        else:
+            return False
+        while isinstance(symx, ast.Cast):
+            symx = symx.operand
+        if isinstance(symx, ast.Unary) and symx.op == "&":
+            symx = symx.operand
+        if not (isinstance(symx, ast.Ident)
+                and not self._static_visible(symx.name)):
+            return False
+        g = self.globals.get(symx.name)
+        if g is None or g.is_static:
+            return False
+        from blcc.lexer import DiagError as _DE
+        try:
+            # THE ONE fold entry (types._fold_const) answers the count;
+            # a non-constant raises and the runtime shape stands (the
+            # consult-and-catch precedent is types.py `_types_compatible`
+            # consult at the same door).
+            c = self._fold_const(cntx, n)
+        except _DE:
+            return False
+        if c is None:
+            return False
+        elem = (self._decay(self._ty(L)) if lp
+                else self._decay(self._ty(R))).inner
+        delta = sign * c * self._arith_scale(elem, n)
+        self._e("movabsq ${}+({}), %rax".format(symx.name, hex(delta)))
+        return True
 
     # -- lvalue addresses --------------------------------------------------------------------
 

@@ -1,0 +1,271 @@
+# LINES reason: one wave of legs (M4 W21 {BOOT} — the boot hang at card
+# 13375 / MC 12404; single named class, one law, its negatives).
+r"""M4 W21 — L-LINKADDR: the link-time address law (MC 12404, card 13375).
+
+THE FACE AT BASE (e157935): the blcc-built 5.10 vmlinux hangs at
+secondary_startup_64_no_verify+0x34 (`mov %rax,%cr3`) with a poisoned CR3.
+ROOT CAUSE (banked .tmp/m4-w21-build/PROGRESS.md ROOTCAUSE row): in
+arch/x86/kernel/head64.c __startup_64() the expression
+
+    load_delta = physaddr - (unsigned long)(_text - __START_KERNEL_map);
+
+was emitted by blcc as a RUNTIME evaluation: `lea _text(%rip)` minus
+`movabs $0xffffffff80000000`. That is correct only for code executing at
+its LINK-TIME virtual address. __head/.head.text executes identity-mapped
+(VA == phys), where `lea _text(%rip)` yields the PHYSICAL load address, so
+the expression evaluated to 0x81000000 instead of 0x1000000 — load_delta
+0xffffffff80000000 instead of 0, phys_base and every early page-table
+fixup poisoned, CR3 candidate 0xffffffff825ba000 (the hung RAX, verified
+against two independent runtime probes: phys_base memory read and the
+monitor register sample).
+
+THE LAW (gcc twin verified at the same .o, movabs $0x1000000): the C value
+of `address-of-extern-symbol ± integer-constant-expr` is a LINK-TIME
+constant. The compiler MUST materialize it as ONE absolute expression —
+`movabsq $sym+(delta), %rax` (R_X86_64_64 against the symbol, full 64-bit
+addend), the value the linker resolves — NEVER as a RIP-relative runtime
+computation. For code at its link VA the values agree; for identity-mapped
+head code they do NOT, and only the link-time reading is C-correct.
+
+BOUNDARIES (priced, legs below): symbol - symbol (the `_end - _text`
+family) keeps its runtime shape UNMOVED — the difference is load-invariant
+and the wave names only the boot crash; a NON-constant count keeps the
+runtime path; the scalar sibling `(unsigned long)sym - K` (Cast-wrapped)
+is OUT OF SCOPE here and disclosed in the verdict.
+"""
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+
+
+def blcc(args):
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    return subprocess.run([sys.executable, "-m", "blcc"] + list(args),
+                          capture_output=True, text=True, env=env)
+
+
+def gcc(args):
+    return subprocess.run(["gcc", "-std=gnu89", "-Os"] + list(args),
+                          capture_output=True, text=True)
+
+
+def objdump_dr(path):
+    return subprocess.run(["objdump", "-dr", str(path)],
+                          capture_output=True, text=True).stdout
+
+
+def relocs(path, sym):
+    """All relocation lines naming `sym` as a whole token (readelf, RELA)."""
+    out = subprocess.run(["readelf", "-rW", str(path)],
+                         capture_output=True, text=True).stdout
+    pat = re.compile(r"(?<![A-Za-z0-9_.])" + re.escape(sym) +
+                     r"(?![A-Za-z0-9_.])")
+    return [ln for ln in out.splitlines() if pat.search(ln) and "0x" not in ln
+            and "Offset" not in ln and "Relocation section" not in ln]
+
+
+def _compile(tmp_path, name, c, engine):
+    src = tmp_path / (name + ".c")
+    src.write_text(c)
+    o = tmp_path / (name + ("g.o" if engine == "gcc" else "b.o"))
+    r = (gcc if engine == "gcc" else blcc)(["-c", str(src), "-o", str(o)])
+    assert r.returncode == 0, (engine, r.stderr)
+    return o
+
+
+K = "0xffffffff80000000UL"
+HEAD64ISH = """
+extern char text_sym[];
+unsigned long f_loaddelta(unsigned long paddr)
+{
+	return paddr - (unsigned long)(text_sym - %s);
+}
+""" % K
+
+
+# ---- the law ------------------------------------------------------------
+
+def test_linkaddr_no_pc32_on_symbol(tmp_path):
+    # RED at base: the head64 shape must NOT reference text_sym PC32.
+    o = _compile(tmp_path, "la1", HEAD64ISH, "blcc")
+    bad = [ln for ln in relocs(o, "text_sym") if "PC32" in ln]
+    assert not bad, "symbol address RIP-relativized (link-time law broken): %s" % bad
+
+
+def test_linkaddr_abs_reloc_present(tmp_path):
+    # GREEN: the absolute R_X86_64_64 reloc against the symbol carries it.
+    o = _compile(tmp_path, "la2", HEAD64ISH, "blcc")
+    hits = [ln for ln in relocs(o, "text_sym") if "R_X86_64_64" in ln]
+    assert len(hits) == 1, hits
+
+
+def test_linkaddr_movabs_text(tmp_path):
+    # the materialization is a single movabs carrying the R_X86_64_64
+    # reloc against the symbol (objdump prints the 64-bit immediate as a
+    # CONTINUATION line — backscan up to 3 lines for the mnemonic).
+    o = _compile(tmp_path, "la3", HEAD64ISH, "blcc")
+    lines = objdump_dr(o).splitlines()
+    for i, ln in enumerate(lines):
+        if "R_X86_64_64" in ln and "text_sym" in ln:
+            assert any("movabs" in lines[j] for j in range(max(0, i - 3), i)), \
+                lines[max(0, i - 4):i + 2]
+            return
+    raise AssertionError("no R_X86_64_64 reloc on text_sym at all")
+
+
+def test_linkaddr_fold_links_value_correct(tmp_path):
+    # DRIVER-COMPARISON EXEC: the host-gcc driver computes the C ground
+    # truth with its OWN copy of the expression at the exe's link-time
+    # symbol address and compares against the engine-folded function
+    # (exit 0 = agreement; per-executable, no cross-exe address sharing).
+    lib = tmp_path / "la4lib.c"
+    lib.write_text(HEAD64ISH)
+    drv = tmp_path / "la4main.c"
+    drv.write_text(
+        "extern char text_sym[];\n"
+        "unsigned long f_loaddelta(unsigned long);\n"
+        "char text_sym[16];\n"
+        "int main(void)\n"
+        "{\n"
+        "\tunsigned long got = f_loaddelta(0x1000000UL);\n"
+        "\tunsigned long want = 0x1000000UL\n"
+        "\t\t- (unsigned long)(text_sym - 0xffffffff80000000UL);\n"
+        "\treturn got == want ? 0 : 1;\n"
+        "}\n")
+    for engine in ("gcc", "blcc"):
+        o = tmp_path / ("la4-%s.o" % engine)
+        r = (gcc if engine == "gcc" else blcc)(["-c", str(lib), "-o", str(o)])
+        assert r.returncode == 0, (engine, r.stderr)
+        exe = tmp_path / ("la4-%s-run" % engine)
+        link = subprocess.run(["gcc", "-Os", "-no-pie", str(drv), str(o),
+                               "-o", str(exe)], capture_output=True, text=True)
+        assert link.returncode == 0, (engine, link.stderr)
+        assert subprocess.run([str(exe)]).returncode == 0, \
+            "%s folded value disagrees with the C ground truth" % engine
+
+
+# ---- boundaries (UNMOVED doors) -----------------------------------------
+
+def test_symsym_difference_stays_runtime(tmp_path):
+    # priced: the `_end - _text` family keeps the runtime pair (load-
+    # invariant difference; this wave does NOT widen the fold).
+    src = tmp_path / "lb1.c"
+    src.write_text("extern char a[], b[];\n"
+                   "unsigned long d(void){ return (unsigned long)(a - b); }\n")
+    o = _compile(tmp_path, "lb1", src.read_text(), "blcc")
+    txt = objdump_dr(o)
+    assert re.search(r"\bsub\s+%rcx", txt), \
+        "sym-sym runtime shape moved (scope creep)"
+    assert not relocs(o, "a") or all("PC32" in ln for ln in relocs(o, "a"))
+
+
+def test_nonconst_count_stays_runtime(tmp_path):
+    src = tmp_path / "lb2.c"
+    src.write_text("extern char s[];\n"
+                   "char *g(unsigned long n){ return s + n; }\n")
+    o = _compile(tmp_path, "lb2", src.read_text(), "blcc")
+    txt = objdump_dr(o)
+    assert "PC32" in txt or "s-0x4" in txt, "non-const count folded (over-fold)"
+
+
+def test_commutative_const_plus_sym_folds(tmp_path):
+    src = tmp_path / "la5.c"
+    src.write_text("extern char s[];\n"
+                   "unsigned long h(void){ return (unsigned long)(0x10UL + s); }\n")
+    o = _compile(tmp_path, "la5", src.read_text(), "blcc")
+    bad = [ln for ln in relocs(o, "s") if "PC32" in ln]
+    assert not bad, bad
+
+
+def test_scaled_ptr_fold(tmp_path):
+    # `big + 3` with a 4096-byte element folds to $big+(3*4096).
+    src = tmp_path / "la6.c"
+    src.write_text("struct big { char b[4096]; };\n"
+                   "extern struct big arr[];\n"
+                   "unsigned long k(void){ return (unsigned long)(arr + 3); }\n")
+    o = _compile(tmp_path, "la6", src.read_text(), "blcc")
+    bad = [ln for ln in relocs(o, "arr") if "PC32" in ln]
+    assert not bad, bad
+    txt = objdump_dr(o).replace(" ", "")
+    assert "arr+" in txt, txt[:2000]
+
+
+def test_static_symbol_stays_runtime(tmp_path):
+    # priced boundary: a file-scope `static` keeps its %rip shape — the
+    # head64 __head code carries EVERY static through fixup_pointer(),
+    # which is self-consistent under identity mapping (the two leas shift
+    # together); only the UNWRAPPED global `_text` arithmetic crashed.
+    src = tmp_path / "la7.c"
+    src.write_text("static char st[64];\n"
+                   "unsigned long m(void){ return (unsigned long)(st - 16); }\n")
+    o = _compile(tmp_path, "la7", src.read_text(), "blcc")
+    assert any("PC32" in ln for ln in relocs(o, ".bss")), \
+        "static fold widened past the priced door (scope creep)"
+
+
+def test_enum_const_side_folds(tmp_path):
+    src = tmp_path / "la8.c"
+    src.write_text("extern char s[];\n"
+                   "enum { E = 4096 };\n"
+                   "unsigned long e_(void){ return (unsigned long)(s - E); }\n")
+    o = _compile(tmp_path, "la8", src.read_text(), "blcc")
+    bad = [ln for ln in relocs(o, "s") if "PC32" in ln]
+    assert not bad, bad
+
+
+# ---- regressions this law must not touch --------------------------------
+
+def test_plain_deref_load_unchanged(tmp_path):
+    # a global READ still rides the %rip data path (the shipped reference
+    # law is UNMOVED by this fold).
+    src = tmp_path / "lr1.c"
+    src.write_text("extern int gv;\n" "int q(void){ return gv; }\n")
+    o = _compile(tmp_path, "lr1", src.read_text(), "blcc")
+    assert [ln for ln in relocs(o, "gv") if "PC32" in ln], \
+        "global read lost its %rip reference"
+
+
+def test_huge_unsigned_count_wraps_pair(tmp_path):
+    # the head64 magnitude: count = 0xffffffff80000000 (unsigned) — the
+    # folded delta wraps mod 2^64 exactly like the C evaluation; driver-
+    # comparison EXEC proves blcc's fold == the C ground truth per exe.
+    lib = tmp_path / "lr3lib.c"
+    lib.write_text("extern char s[];\n"
+                   "unsigned long w(void){ return (unsigned long)(s - "
+                   + K + "); }\n")
+    drv = tmp_path / "lr3main.c"
+    drv.write_text(
+        "extern char s[];\n"
+        "unsigned long w(void);\n"
+        "char s[8];\n"
+        "int main(void)\n"
+        "{\n"
+        "\tunsigned long got = w();\n"
+        "\tunsigned long want = (unsigned long)(s - 0xffffffff80000000UL);\n"
+        "\treturn got == want ? 0 : 1;\n"
+        "}\n")
+    for engine in ("gcc", "blcc"):
+        o = tmp_path / ("lr3-%s.o" % engine)
+        r = (gcc if engine == "gcc" else blcc)(["-c", str(lib), "-o", str(o)])
+        assert r.returncode == 0, (engine, r.stderr)
+        exe = tmp_path / ("lr3-%s-run" % engine)
+        link = subprocess.run(["gcc", "-Os", "-no-pie", str(drv), str(o),
+                               "-o", str(exe)], capture_output=True, text=True)
+        assert link.returncode == 0, (engine, link.stderr)
+        assert subprocess.run([str(exe)]).returncode == 0, \
+            "%s wrapped fold disagrees with the C ground truth" % engine
+    bad = [ln for ln in relocs(tmp_path / "lr3-blcc.o", "s") if "PC32" in ln]
+    assert not bad, bad
+
+
+def test_ptr_index_unchanged(tmp_path):
+    # s[i] with a runtime index still computes (lea + scaled add).
+    src = tmp_path / "lr2.c"
+    src.write_text("extern char s[];\n" "char p(unsigned long i){ return s[i]; }\n")
+    o = _compile(tmp_path, "lr2", src.read_text(), "blcc")
+    txt = objdump_dr(o)
+    assert "PC32" in txt, "indexed access lost its %rip decay (runtime index)"

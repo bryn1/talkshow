@@ -1839,3 +1839,24 @@ tests/test_core_m4w20d.py: 22 legs — 8 RED @6f4820a / 22 GREEN @tip
 (logs/battery-base-census-FINAL.txt); the D-F and SYMTYPE legs are the
 wave's two REAL-bug receipts (a runtime miscompile and a wrong-ELF
 latent from commit one, both closed).
+
+## M4 W21 {BOOT} — L-LINKADDR: the boot hang at MC 12404 (card 13375)
+
+THE LAW: `(address of a global symbol) +/- integer constant` is a LINK-TIME
+constant — materialized as ONE absolute `movabsq $sym+(delta), %rax`
+(R_X86_64_64), NEVER a RIP-relative runtime computation. blcc's runtime
+shape (`lea _text(%rip)` minus `movabs $0xffffffff80000000`) is value-
+identical only at the link VA; __head/.head.text executes IDENTITY-MAPPED,
+where the lea yields the physical load address — load_delta came out
+0xffffffff80000000, phys_base and the early page tables were poisoned and
+the kernel hung at secondary_startup_64_no_verify+0x34 with CR3 candidate
+0xffffffff825ba000 (two independent runtime probes:
+.tmp/m4-w21-build/logs boot-4/boot-5 faces).
+DOORS UNMOVED: ptrdiff (`_end - _text` stays the runtime pair — load-
+invariant), a non-constant count, function/file-scope statics (head code
+carries every static through fixup_pointer, self-consistent), `int - ptr`,
+and the Cast-wrapped scalar sibling `(unsigned long)sym - K` (DISCLOSED).
+tests/test_core_m4w21.py: 13 legs — 7 RED @e157935 / 13 GREEN
+(.tmp/m4-w21-build/logs/w21-red-at-e157935.txt, w21-green-at-fix.txt);
+the fold consults the ONE fold entry (types._fold_const, consult-and-catch
+at the types.py `_types_compatible` precedent).
