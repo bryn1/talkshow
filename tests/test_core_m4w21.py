@@ -829,3 +829,158 @@ def test_w21d_percpu_addr_still_lea(tmp_path):
             if "lea" in ln and any(".data" in asm[j] or ".bss" in asm[j]
                                    for j in range(i + 1, min(i + 3, len(asm))))]
     assert leas, "loop base/bound address vanished (over-fix)"
+
+
+# ---- M4 W21e: the TYPE alignment law (N-FXSAVE-ALIGN) ------------------------
+# boot-15 died `fxsave` #GP at fpu__init_system_mxcsr+0x12: struct
+# fxregs_state carries tag-tail __attribute__((aligned(16))) (measured
+# 5.10.274 arch/x86/include/asm/fpu/types.h:67 — the wave-4 receipt said
+# 64; 64 is xregs_state, :293), but the emitted `.align` read ONLY decl
+# attrs + the name rail, so `static struct fxregs_state fxregs` reserved
+# 8-aligned (vmlinux 0xffffffff82606f78, %16=8) and FXSAVE to misaligned
+# memory = #GP ("Attempted to kill the idle task").
+# LAW (C11 6.2.8p5, gcc twin measured): the object's reserved alignment
+# INCLUDES the _Alignof of its TYPE — tag-tail aligned attr, member
+# raises, array-of, typedef-carried. blcc's 8-byte convention floor and
+# every shipped rail stay UNMOVED (gcc's own size/ISA raises — int->4,
+# size-16 struct->16, longdouble members->32 on kernel flags — are
+# pre-existing, disclosed divergences, NOT this door).
+
+def _align_fixture(tmp_path, name, body):
+    """One object per TU: the section addralign of the object's own
+    section IS the emission law (blcc links; gcc -c relocatable — the
+    addralign is per-section, and the fixture keeps each target alone)."""
+    src = tmp_path / (name + ".c")
+    src.write_text(body)
+    outs = {}
+    for eng, run in (("gcc", gcc), ("blcc", blcc)):
+        exe = tmp_path / (name + "." + eng)
+        r = run([str(src), "-o", str(exe)])
+        assert r.returncode == 0, (eng, r.stderr)
+        secs = subprocess.run(["readelf", "-SW", str(exe)],
+                              capture_output=True, text=True).stdout
+        al = {}
+        for ln in secs.splitlines():
+            parts = ln.split()
+            if len(parts) >= 4 and parts[0] == "[" or \
+               (ln.strip().startswith("[") and ln.strip().endswith("]")):
+                pass
+            if ln.strip().startswith("[") and "]" in ln:
+                after = ln.split("]", 1)[1].split()
+                if after and after[0] in (".bss", ".data", ".rodata"):
+                    try:
+                        al[after[0]] = int(after[-1])
+                    except ValueError:
+                        pass
+        rc = subprocess.run([str(exe)], capture_output=True)
+        assert rc.returncode == 0
+        outs[eng] = al
+    return outs
+
+
+def _bss_al(outs, eng):
+    return outs[eng].get(".bss", 0)
+
+
+# (object type, source body) — each target ALONE in its TU.
+# RED legs: tag-tail(64) family + the fxregs mirror; blcc at base: Al=8.
+def test_w21e_tag_tail_align_64(tmp_path):
+    # tag-definition-tail aligned(64), file-scope object.
+    o = _align_fixture(tmp_path, "al_tag", """
+struct fx64 { char pad[496]; } __attribute__((aligned(64)));
+struct fx64 g;
+volatile long acc;
+int main(void) { acc = (long)&g; return 0; }
+""")
+    assert o["gcc"][".bss"] == 64, o["gcc"]          # measured twin face
+    assert _bss_al(o, "blcc") == 64, \
+        "tag-tail aligned(64) reserved %s (fxsave class: type align never reaches .align)" % _bss_al(o, "blcc")
+
+
+def test_w21e_typedef_carried_align(tmp_path):
+    # typedef of a tag-tail(64) struct — the SAME type, same law.
+    o = _align_fixture(tmp_path, "al_td", """
+struct fx64 { char pad[496]; } __attribute__((aligned(64)));
+typedef struct fx64 fx64_t;
+fx64_t g;
+volatile long acc;
+int main(void) { acc = (long)&g; return 0; }
+""")
+    assert o["gcc"][".bss"] == 64, o["gcc"]
+    assert _bss_al(o, "blcc") == 64, _bss_al(o, "blcc")
+
+
+def test_w21e_nested_member_raises(tmp_path):
+    # a struct WRAPPING an aligned(64) member raises through _align.
+    o = _align_fixture(tmp_path, "al_nest", """
+struct inner64 { long a; } __attribute__((aligned(64)));
+struct outer { struct inner64 i; char c; };
+struct outer g;
+volatile long acc;
+int main(void) { acc = (long)&g; return 0; }
+""")
+    assert o["gcc"][".bss"] == 64, o["gcc"]
+    assert _bss_al(o, "blcc") == 64, _bss_al(o, "blcc")
+
+
+def test_w21e_array_of_aligned(tmp_path):
+    # array of an aligned(64) type: _Alignof(array) == _Alignof(elem).
+    o = _align_fixture(tmp_path, "al_arr", """
+struct fx64 { char pad[496]; } __attribute__((aligned(64)));
+struct fx64 g[3];
+volatile long acc;
+int main(void) { acc = (long)&g; return 0; }
+""")
+    assert o["gcc"][".bss"] == 64, o["gcc"]
+    assert _bss_al(o, "blcc") == 64, _bss_al(o, "blcc")
+
+
+def test_w21e_fxregs_shape_link_16(tmp_path):
+    # THE BOOT FAULT leg: the fxregs_state mirror (5.10.274 types.h:34-67
+    # — 32-bit arrays + tag-tail aligned(16), size 0x200) must RESERVE
+    # >= 16-aligned and LAND 16-aligned in the linked image right behind
+    # an odd-sized seam (FXSAVE's destination needs %16==0; boot-15's was
+    # %16==8).
+    o = _align_fixture(tmp_path, "al_fx", """
+struct fxr16 { unsigned int st[32]; unsigned int xmm[64];
+               unsigned int padding[12]; } __attribute__((aligned(16)));
+char seam[9];
+struct fxr16 fxregs;
+volatile long acc;
+int main(void) { acc = (long)&seam + (long)&fxregs; return 0; }
+""")
+    exe = tmp_path / "al_fx.blcc"
+    nm = subprocess.run(["nm", str(exe)], capture_output=True, text=True).stdout
+    addrs = {ln.split()[2]: int(ln.split()[0], 16)
+             for ln in nm.splitlines() if len(ln.split()) == 3}
+    assert _bss_al(o, "gcc") >= 16, o["gcc"]         # twin reserves >= 16
+    assert _bss_al(o, "blcc") >= 16, _bss_al(o, "blcc")
+    assert addrs["fxregs"] % 16 == 0, \
+        "fxregs @0x%x not 16-aligned (FXSAVE #GP, boot-15 class)" % addrs["fxregs"]
+
+
+def test_w21e_floor_unmoved(tmp_path):
+    # BOUNDARY PIN (disclosed divergence kept ON PURPOSE): a NATURAL
+    # struct {long,char} stays reserved at blcc's 8-byte convention even
+    # though gcc -Os raises it to 16 (measured) — the corpus is sealed on
+    # the floor; chasing gcc's size-raise is NOT this door.
+    o = _align_fixture(tmp_path, "al_floor", """
+struct nat { long a; char b; };
+struct nat g;
+volatile long acc;
+int main(void) { acc = (long)&g; return 0; }
+""")
+    assert o["gcc"][".bss"] == 16, o["gcc"]          # disclosed: gcc raises
+    assert _bss_al(o, "blcc") == 8, _bss_al(o, "blcc")  # blcc floor KEPT
+
+
+def test_w21e_lowered_view_not_sinked(tmp_path):
+    # W8 m14 law unmoved: a lowered name view (aligned(1) typedef) may
+    # not SINK the emitted alignment below the floor.
+    o = _align_fixture(tmp_path, "al_low", """
+typedef struct { long a[2]; } lb_t __attribute__((aligned(1)));
+lb_t g;
+volatile long acc;
+int main(void) { acc = (long)&g; return 0; }
+""")
+    assert _bss_al(o, "blcc") == 8, _bss_al(o, "blcc")

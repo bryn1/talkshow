@@ -315,7 +315,23 @@ S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
 # riding the same law). rc-hist EXACT, names-equal, zero creep; witnesses:
 # irqinit twin-EQUAL, 3 PRE-EXISTING lost-sets receipted IDENTICAL at
 # pin-era bytes (receipt6). Face rebuilt BY NAME (w21d-reseal3.txt).
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w21d.json")))
+# SUPERSEDED (M4 W21e, card 13375 / MC 12404.{next}): accepted-672-shas-w21d.json.
+# The {N-FXSAVE-ALIGN} TYPE-alignment law (_aligned_of consults the SAME
+# alignof rail as tag-tail attrs, C11 6.2.8p5) moved EXACTLY 29 objects BY
+# NAME (arch_x86: fpu_{init,core}, apic_apic, bts, irq, irq_64, mmap;
+# i8253; fs: anon_inodes, bad_inode, file_table, inode, kernfs_{dir,inode,
+# symlink}, libfs, namei, nsfs, pipe, ramfs_{file-mmu,inode}; sched: core,
+# deadline, fair, idle, rt; hrtimer, timer, shmem). rc-hist EXACT,
+# names-equal; every drifter WITNESSED: .align DIRECTIVE census pin-era vs
+# new per label (all raised, none sunk, >=1 changed) inside the twin
+# envelope old<new<=twin (3 labels UNMATCHED: folded in gcc -S — twin DCE,
+# receipted); 12 reloc lost-sets receipted PRE-EXISTING under the
+# SHIFT-TOLERANT TARGET law (this door MOVES .data bytes: lost-targets
+# multiset identical pin-era vs fresh, offsets legitimately shifted).
+# logs/w21e-reseal.txt rc=0. The fxregs twin itself: .align 8 -> 16, twin
+# .init.data 32 (gcc size-raise, disclosed convention keeps blcc floor 8
+# for NATURAL types — only TYPE/user alignment RAISES, never sinks).
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w21e.json")))
 # SUPERSEDED (M4 W21c, MC 13375): accepted-672-shas-w21b.json — the FIX-6
 # nested-designator law is DATA-EMITTED: the fresh harvest at the w21c bytes
 # (/dev/shm/m4wb1-gate-w21c, face .tmp/m4-w21c-build/logs/w21c-harvest.txt)

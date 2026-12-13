@@ -1203,6 +1203,20 @@ class DataEmitter:
             n = self._name_aligned(u, vd)
             if n:
                 al = max(al, n)
+        # M4 W21e (card 13375): the TYPE rail — C11 6.2.8p5, the object's
+        # reserved alignment INCLUDES _Alignof of its type: a struct/union
+        # tag-definition-tail `aligned(N)`, a member that raises, an array
+        # of an aligned type. Measured boot-15 root: `static struct
+        # fxregs_state fxregs` (tag-tail aligned(16), 5.10.274 types.h:67)
+        # reserved `.align 8` here — FXSAVE to an 8-aligned destination
+        # = #GP. This RAISES into the ONE alignof rail (`_align`, the
+        # SAME value alignof/offsetof arithmetic already answers); the
+        # convention floor and every rail above STAY — the law may raise
+        # this directive, never sink it (gcc's own size/ISA raises stay
+        # undisclosed divergences: int->4, size-16 struct->16).
+        ta = self._align(u, vd)
+        if ta and ta > al:
+            al = ta
         return al
 
     def _section_of(self, vd):

@@ -2092,3 +2092,57 @@ fxregs_state fxregs` (type `aligned(64)` via tag-tail attrs) rides an
 aligned attr (tag-definition-tail rail), not just decl attrs — blast is
 data-layout WIDE (every aligned kernel object shifts) → full harvest
 re-seal + suite re-run + march + boot-16.
+
+## M4 W21e {BOOT-5} — THE ALIGNMENT-ATTRIBUTE DOOR {N-FXSAVE-ALIGN} (MC 12404, card 13375, 2026-12-13)
+
+THE FIX (RED-first tests/test_core_m4w21.py W21e block, 7 legs): `_aligned_of`
+now consults the TYPE's alignof — `self._align(u, vd)` (the SAME rails gcc/C11
+6.2.8p5 use: tag-definition-tail `__attribute__((aligned(N)))` via `_tag_aligned`
+and the name rail, member-raises, arrays-by-element) — IN ADDITION to decl
+attrs, as the max of ALL sources. One emission path (`_emit_global`), widened
+INPUT, no second mechanism. Floor .align 8 and lowered views may only be
+RAISED, never sunk (W8 csd_t law preserved; aligned(1) view of a natural-8
+object stays 8). Emission convention floor KEPT: gcc's size/ISA raises (i4→4
+divergence, s8→16, fxr-shape 16→32) stay PRE-EXISTING DISCLOSED divergences —
+this door is USER/C11 TYPE alignment reaching the directive, nothing else.
+Measured matrix (probe/, bare -Os AND kernel GCC_REC identical): int 4, long 8,
+{d,d}16, {ld,l}32, ld 16, tag-tail user aligned(16/32/64) → EXACTLY 16/32/64.
+CORRECTION to the W21d entry above: `struct fxregs_state` tag-tail is
+aligned(16) (fpu/types.h:67), not 64 (64 is `struct xregs_state`:293); twin
+fxregs.2 rides .init.data sh_addralign=32 (gcc size-raise). blcc fxregs now
+`.align 16` — FXSAVE needs dest %16==0: SATISFIED.
+_compound-literal boundary: `_emit_anon` still emits .align 8 (no aligned-type
+CL in the corpus universe; NOT widened this wave — disclosed, not silent)._
+
+BLAST/RESEAL HEAVY (as priced): harvest 706 at new bytes — names-equal EXACT,
+rc-hist EXACT {0:672,3:5,2:29}, MOVED **EXACTLY 29 NAMED** (fpu_{init,core},
+apic_apic, bts, irq, irq_64, mmap, i8253, fs×14, sched×5, hrtimer, timer,
+shmem). WITNESS rc=0 per drifter: per-label .align DIRECTIVE census (pin-era
+engine PYTHONPATH-recompile vs new: every label new>=old, ≥1 changed else
+UNEXPLAINED-refuse) inside twin envelope old<new<=gcc -S(label); 3 labels
+UNMATCHED-RECEIPTED (folded in twin -S = twin DCE). 12 reloc lost-sets
+receipted PRE-EXISTING under the NEW SHIFT-TOLERANT TARGET law — this door
+MOVES .data bytes, so lost-leg OFFSETS legitimately shift; the lost-targets
+MULTISET must be pin-era-IDENTICAL (it was). Face accepted-672-shas-w21e.json
+(672, names-equal); SHA_MANIFEST retargeted, w21d SUPERSEDED. Teeth
+waz2+waz3+w15e GREEN at the new face.
+
+MARCH r10 (m4w21r10): rc=0 ALLCLEAR, 716 objects, RED-GREP 0, UNDEF 0,
+MULTI-DEF 0, VMLINUX-SHA16 099260f6f7eabf69. fxregs.0 @ 0xffffffff82607f80 —
+%16=0 AND %64=0 (boot-15 fatal was …f78 %16=8). r9→r10 census: 76 .o moved,
+ALL DISASM-IDENTICAL — engine blast = face-29 EXACTLY; rest are
+objtree-tag DWARF (boot/realmode), host gcc .ident 22.04.3→22.04.4 (1 byte
+each), initramfs cpio mtime (12B) — all receipted engine-independent.
+
+BOOT-16: THE fpu WALL IS DOWN. No fxsave GP; deepest boot EVER — reaches
+init/param-sysfs, dies at a NEW named door: `sysfs: cannot create duplicate
+filename '/module/8250/parameters/share_irqs'` → kernel_add_sysfs_param BUG()
+(ud2) → kill init. ROOT-CAUSED same hour: {N-SHADOWED-STATIC-LOCAL-BINDING} —
+the 8250_core.c `s8250_options()` hack declares static locals that SHADOW
+file-scope `__param_str_*` arrays (MODULE_PARAM_PREFIX re-#define); blcc
+HOISTS them with correct bytes and labels (.N) but BODY name resolution binds
+the FILE-scope symbol, so both __param sets emit name "8250." (objdump: the
+.3/.5/.7 entries share the first set's .rodata+0x198 reloc; gcc folds the
+shadow's 'b'). PRICED next door: scope-aware binding for hoisted static locals
+at sema + full data-layout re-blast (harvest→reseal→teeth→suites→march→
+boot-17), ~3h+. NEXT DOOR {N-SHADOWED-STATIC-LOCAL-BINDING}.
