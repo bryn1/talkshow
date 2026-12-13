@@ -574,3 +574,117 @@ def test_w21c_sized_anon_group_parity_unmoved(tmp_path):
     o = _compile(tmp_path, "wd4", src, "blcc")
     t = _compile(tmp_path, "wd4", src, "gcc")
     assert _data_bytes(o) == _data_bytes(t)
+
+
+# ---- M4 W21c {FIX-7}: the backward-goto double-round constant ----------
+# boot-13 class (boot-12 was FIX-6): mm/memblock.c memblock_add_range()
+# runs its loop TWICE through `insert = true; goto repeat;` (mm/memblock.c
+# :573). W20d's survey lets a function with plain gotos keep the
+# constant-local map, claiming a backward edge "re-establishes the SAME
+# value" — TRUE only for stores INSIDE the region. `insert` is recorded at
+# its `int insert = 0;` decl, the loop body's `if (insert) insert_region(...)`
+# folds to if(0) and the CALL IS DROPPED; the runtime `insert = true` then
+# re-enters an already-emitted body that can no longer insert. Host twin
+# run-pair (mm/memblock.o): gcc cnt=2/2 regions, blcc cnt=1/1 region —
+# live boot-13 witness: memblock.memory.cnt stayed the dummy 1,
+# pfn_mapped = [0,0x100) only, panic "Cannot find place for new RAMDISK".
+
+BG_DOUBLE = r"""
+struct rgn { unsigned long base, size; };
+struct ty { unsigned long cnt, max, total; struct rgn *regions; };
+static struct rgn memr[16] = {{0x1000UL, 0x9e000UL}};
+static struct ty mem = { 1, 16, 0x9e000UL, memr };
+static void ins(struct ty *t, int idx, unsigned long base,
+		unsigned long size)
+{
+	int i;
+	for (i = (int)t->cnt - 1; i > idx; i--)
+		t->regions[i] = t->regions[i - 1];
+	t->regions[idx].base = base;
+	t->regions[idx].size = size;
+	t->cnt++;
+	t->total += size;
+}
+static unsigned long add_range(unsigned long base, unsigned long size)
+{
+	int insert = 0, idx, nr_new;
+	unsigned long end = base + size;
+repeat:
+	nr_new = 0;
+	for (idx = 0; idx < (int)mem.cnt; idx++) {
+		unsigned long rend = mem.regions[idx].base +
+		                   mem.regions[idx].size;
+		if (rend <= base)
+			continue;
+		nr_new++;
+		if (insert)
+			ins(&mem, idx++, base, rend - base);
+		base = rend < end ? rend : end;
+	}
+	if (base < end) {
+		nr_new++;
+		if (insert)
+			ins(&mem, idx, base, end - base);
+	}
+	if (!nr_new)
+		return mem.cnt;
+	if (!insert) {
+		insert = 1;
+		goto repeat;
+	}
+	return mem.cnt;
+}
+unsigned long entry(unsigned long b, unsigned long s)
+{
+	return add_range(b, s);
+}
+"""
+
+BG_MAIN = BG_DOUBLE + """
+int main(void)
+{
+	/* seed: the dummy-consumed first region (memblock special case) */
+	add_range(0x100000UL, 0x3ffdf000UL - 0x100000UL);
+	return (int)mem.cnt;
+}
+"""
+
+
+def test_w21c_backward_goto_insert_call_survives(tmp_path):
+    # RED at 78b99db: blcc drops BOTH `if (insert) ins(...)` calls — the
+    # constant-local fold ate them through the recorded `insert = 0`.
+    o = _compile(tmp_path, "bg1", BG_DOUBLE, "blcc")
+    hits = [ln for ln in objdump_dr(o).splitlines()
+            if "call" in ln and "ins" in ln]
+    assert len(hits) >= 2, \
+        "if(insert) arms folded dead through a backward-goto-written name: %s" % hits
+
+
+def test_w21c_backward_goto_run_pair(tmp_path):
+    # RUN-PAIR: the double round must reach cnt=2 on BOTH engines (gcc
+    # truth at -O2; blcc at base exits 1 — the second add silently gone).
+    src = tmp_path / "bg2.c"
+    src.write_text(BG_MAIN)
+    g = gcc([str(src), "-static", "-o", str(tmp_path / "bg2g")])
+    assert g.returncode == 0, g.stderr
+    rg = subprocess.run([str(tmp_path / "bg2g")], capture_output=True)
+    b = blcc([str(src), "-o", str(tmp_path / "bg2b")])
+    assert b.returncode == 0, b.stderr
+    rb = subprocess.run([str(tmp_path / "bg2b")], capture_output=True)
+    assert rg.returncode == 2, rg.returncode
+    assert rb.returncode == 2, \
+        "blcc cnt=%d (gcc 2): backward-goto region write folded stale" % rb.returncode
+
+
+def test_w21c_no_backward_goto_fold_untouched(tmp_path):
+    # NEGATIVE (the law must keep its W20b gains): the SAME body WITHOUT
+    # the double round (no label, no goto) keeps the shipped posture —
+    # the straight-line recorded constant still folds; cnt lands 1 with
+    # the call arm dead on BOTH engines (gcc folds identically).
+    src = tmp_path / "bg3.c"
+    src.write_text(BG_MAIN.replace("	if (!insert) {\n		insert = 1;\n		goto repeat;\n	}\n",
+                                   "	if (!insert) {\n		return mem.cnt;\n	}\n"))
+    o = _compile(tmp_path, "bg3", src.as_posix() and src.read_text(), "blcc")
+    hits = [ln for ln in objdump_dr(o).splitlines()
+            if "call" in ln and "ins" in ln]
+    assert not hits, "no-goto shape must keep the fold: %s" % hits

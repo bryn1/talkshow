@@ -2000,3 +2000,39 @@ waz2/waz3/w15e files 45/45 GREEN on the new face (w21c-reseal-legs.txt;
 harvest face w21c-harvest.txt: the frozen leg failed BY NAME at this
 census BEFORE the face moved — RED-first rides the harvest face itself).
 TEST-ONLY commit — engine bytes UNCHANGED (78b99db stands; suites ride it).
+
+### M4 W21c COMMIT-2 {FIX-7} — the W20d backward-goto double-round constant (MC 13375)
+
+boot-13 class (boot-12 was FIX-6, UNMOVED): the blcc 5.10 kernel panics
+`Kernel panic - not syncing: Cannot find place for new RAMDISK of size
+1309683` in relocate_initrd. Live monitor dump: memblock.memory.cnt stayed
+the static-init DUMMY 1, regions[0] = the first trimmed usable, second
+RAM range never added, pfn_mapped = [0,0x100) ONLY, max_pfn_mapped = 0 —
+memblock_phys_alloc_range(…,0,PFN_PHYS(0)) = impossible. HOST TWIN RUN-PAIR
+(mm/memblock.o, drivers + stubs): gcc cnt=2/2 regions/total 1GB, blcc
+cnt=1/1 region — boot-independent RED, logs/w21c-fix7-red.txt.
+
+ROOT CAUSE: W20d's `_w20d_survey` re-opens the constant-local map for
+functions with plain gotos, claiming backward edges need NO bookkeeping
+("a re-executed foldable store re-establishes the SAME value"). FALSE for
+`memblock_add_range()` (mm/memblock.c:573): `int insert = 0;` records;
+the loop body's `if (insert) insert_region(...)` folds to if(0) and the
+CALL IS DROPPED; `insert = true; goto repeat;` — the write lives OUTSIDE
+every construct the shipped pre/post-forget laws clear — re-enters the
+already-emitted body, which can no longer insert. The second round counts
+(nr_new=1), reaches `else { memblock_merge_regions(type); return 0; }`,
+returns 0: SILENT region loss. Twin probe ladder (probe/addrange.c v0-v3):
+removing the double round (v2, single round no goto) = REPRO-GONE; merge/
+ternary/single-add removals = REPRO-KEPT.
+
+FIX (bookkeeping, not refusal): for every BACKWARD edge the survey
+collects the names its [label,goto] region writes (`_w20_written` over the
+span); at the LABEL HEAD `_w20d_bw_forget` pops exactly those names from
+the live map — the same pop the pre-forget law performs, moved to the
+edge the construct walk cannot see. Regions writing no recorded name ride
+EXACTLY as before (`copy_fpstate_to_sigframe` posture UNMOVED; the law
+comment carries the {FIX-7} clause). NEGATIVE leg proves the no-goto shape
+keeps the fold (call arms stay DEAD on both engines). Legs:
+test_core_m4w21.py 3 new (RED 2F at base: call-dropped + run-pair cnt=1;
+GREEN 3/3; file 31/31). Corpus blast: RESEAL-by-name follows in the
+next commit (drift named there, zero-creep law rides).

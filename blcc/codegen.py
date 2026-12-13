@@ -1394,6 +1394,7 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         refuses, off = self._w20_body_facts(getattr(fd, "body", None))
         self._const_loc_off = frozenset(off)
         self._w20d_labels = None
+        self._w20d_bw = {}               # W21c {FIX-7}: backward-edge spans
         self._w20d_joins = {}
         self._w20d_joined = set()
         self._w20d_facts = None
@@ -1443,10 +1444,28 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         (arch/x86/kernel/fpu/signal.c `retry:`/`goto retry;` — a region
         that writes no recorded name, over an `ia32_fxstate &= (0 || 0)`
         that the gcc twin constant-propagated away along with the whole
-        `save_fsave_header` statement)."""
+        `save_fsave_header` statement).
+        M4 W21c {FIX-7} (MC 12404 / card 13375) CLOSES THE HOLE in that
+        claim: a region write is NOT bound to the loop/conditional
+        constructs the pre-forget law sees — `memblock_add_range()`
+        (mm/memblock.c:573, the boot-13 panic `Cannot find place for new
+        RAMDISK`) re-enters its counting loop through
+        `insert = true; goto repeat;` with the `insert = 1` store OUTSIDE
+        any construct the shipped law clears, so `int insert = 0;` stayed
+        recorded, the loop body's `if (insert) insert_region(...)` folded
+        to if(0) and the call was DROPPED from the only body the second
+        round runs. Bookkeeping, not refusal: for every backward edge the
+        survey collects the names its [label, goto] region writes and the
+        LABEL HEAD forgets them (a backward edge is a loop back-edge; the
+        label is its head; `_w20_bw_forget` is the same pop the pre-forget
+        law performs, moved to the edge the pre-forget walk cannot see).
+        Regions that write no recorded name ride exactly as before — the
+        `copy_fpstate_to_sigframe` home is UNMOVED."""
         seq = [0]
         labels, gotos = {}, []
+        seen = []                        # (seq, node): the span bookkeeping
         bad = [False]
+        self._w20d_bw = {}               # W21c {FIX-7}: see the law above
 
         def walk(n):
             if isinstance(n, (list, tuple)):
@@ -1456,6 +1475,7 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             if not isinstance(n, ast.Node):
                 return
             seq[0] += 1
+            seen.append((seq[0], n))
             if isinstance(n, (ast.ComputedGoto, ast.LabelAddr,
                               ast.LabelDecl)):
                 bad[0] = True
@@ -1483,6 +1503,13 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             if labels[name] > at:
                 s, c = table[name]
                 table[name] = (s, c + 1)         # FORWARD edge: joins
+                continue
+            span = self._w20d_bw.setdefault(name, set())
+            for s, n in seen:                    # W21c {FIX-7} backward
+                if labels[name] < s <= at:       # region: what it writes
+                    span |= _w20_written(n)
+        self._w20d_bw = {k: frozenset(v) for k, v in self._w20d_bw.items()
+                         if v}
         return table
 
     def _w20d_snapshot(self, name) -> None:
@@ -1517,6 +1544,22 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         for k in list(m):
             if any(j.get(k, _W20D_MISS) != m[k] for j in joins):
                 del m[k]
+
+    def _w20d_bw_forget(self, name) -> None:
+        """M4 W21c {FIX-7}: at the head of a BACKWARD-goto region, forget
+        every name the region writes. A backward edge is a loop back-edge
+        and the label is its head: the pre-forget law performs the same
+        pop for what a construct's subtree writes, but `insert = true;
+        goto repeat;` (mm/memblock.c:573 — the boot-13 panic) writes from
+        a plain statement the construct walk never sees, and the already
+        -emitted body would otherwise keep a fold the second round makes
+        false. Names the region never writes ride UNMOVED (the shipped
+        `copy_fpstate_to_sigframe` posture)."""
+        m = getattr(self, "_const_loc", None)
+        if m is None:
+            return
+        for nm in getattr(self, "_w20d_bw", {}).get(name, ()):
+            m.pop(nm, None)
 
     # ---- M4 W20d D-E2: the short-circuit GUARD FACT --------------------
     _W20D_GUARD_CAP = 192            # the cpufeature word-mask chains
@@ -2375,6 +2418,7 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             # §2A M2-C3: the M2-C1 name, emitted at column 0 at the first
             # byte of its labeled statement, exactly once.
             self._w20d_join(n.name)      # M4 W20d D-E1 entry-edge join
+            self._w20d_bw_forget(n.name)  # M4 W21c {FIX-7}: back-edge head
             self.fn.lines.append("{}:".format(self._label_ref(n, n.name)))
             self._stmt(n.stmt)
         elif isinstance(n, ast.Goto):
