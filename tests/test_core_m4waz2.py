@@ -308,7 +308,20 @@ S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
 # legs ride the same fixture. accepted-672-shas-w20d.json = the tip
 # harvest, sealed BY NAME (builder staged in the wave dir; 7 byte-
 # UNMOVED objects are the streams with no definition symbols).
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w21b.json")))
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w21c.json")))
+# SUPERSEDED (M4 W21c, MC 13375): accepted-672-shas-w21b.json — the FIX-6
+# nested-designator law is DATA-EMITTED: the fresh harvest at the w21c bytes
+# (/dev/shm/m4wb1-gate-w21c, face .tmp/m4-w21c-build/logs/w21c-harvest.txt)
+# measured names SET-EQUAL 672, RC_HIST EXACT {0:672,3:5,2:29}, and drift =
+# EXACTLY ONE named member mm_init-mm.c.i — the corpus TU that DEFINES
+# init_mm, the FIX-6 door itself (per-object witness: the fresh blcc object
+# carries the SAME 8/8 .data relocations as its gcc twin; the drop is
+# CLOSED); the shared 671 re-executed BYTE-IDENTICAL (zero creep — the door
+# shape [anonymous member group + unsizable trailing member + multiple
+# top-level designators] exists in no other corpus member). Builder
+# build-fixture-w21c.py (refuses UNNAMED drift AND any drifter whose twin
+# legs are still dropped). The w21b line below is the prior face, kept as
+# the ledger record.
 # SUPERSEDED (M4 W21b, MC 13375): accepted-672-shas-w20d.json — the L-LINKADDR
 # head-address laws (commits cff4258/2537ca8/64deb1a/9568544/ecfd604 on
 # w21-fix) are .head.text-GATED, and the corpus face MEASURED that gate at

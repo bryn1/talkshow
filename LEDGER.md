@@ -1986,3 +1986,17 @@ RED-first: 4 legs (tests/test_core_m4w21.py w21c section) 3F at 5d23b70
 base BY LAW); GREEN 28/28 (w21c-green-at-fix6.txt). TRUE-DOOR face: the
 FULL mm_init-mm.c.i stream vs the gcc twin = 8/8 reloc-set parity AND
 864-BYTE .data init_mm region BYTE-IDENTICAL (probe/init-mm.fix6.o).
+
+### M4 W21c RESEAL — corpus face accepted-672-shas-w21c.json (MC 13375)
+
+Fresh harvest at the FIX-6 bytes (78b99db) in a NEW TMP: 706 rows, accepts
+SET-EQUAL 672, RC_HIST EXACT, drift = EXACTLY ONE named member
+(mm_init-mm.c.i) — the TU DEFINING init_mm, the FIX-6 door itself; per-
+object witness: the fresh blcc object carries the SAME 8/8 .data
+relocations as its gcc twin (the drop CLOSED); 671 shared entries
+BYTE-IDENTICAL (zero creep — the door shape exists in no other corpus
+member). Pin retargeted (SUPERSEDED header rides; w21b face kept);
+waz2/waz3/w15e files 45/45 GREEN on the new face (w21c-reseal-legs.txt;
+harvest face w21c-harvest.txt: the frozen leg failed BY NAME at this
+census BEFORE the face moved — RED-first rides the harvest face itself).
+TEST-ONLY commit — engine bytes UNCHANGED (78b99db stands; suites ride it).
