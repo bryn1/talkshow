@@ -315,6 +315,24 @@ S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
 # riding the same law). rc-hist EXACT, names-equal, zero creep; witnesses:
 # irqinit twin-EQUAL, 3 PRE-EXISTING lost-sets receipted IDENTICAL at
 # pin-era bytes (receipt6). Face rebuilt BY NAME (w21d-reseal3.txt).
+# SUPERSEDED (M4 W21f, card 13375 / MC 12404.{next}): accepted-672-shas-w21e.json.
+# The {N-SHADOWED-STATIC-LOCAL-BINDING} fix (a §1c static-local SIBLING of the
+# emitting function outranks the file-scope name in static-init folds — ONE
+# predicate _static_sibling over the shipped W-AD group anchor, at the bare-
+# decay/`&Ident`/chain-root arms of data.py _const; C 6.2.7p3) moved EXACTLY
+# ONE object BY NAME: drivers_tty_serial_8250_8250_core.c.i — the corpus TU
+# carrying the MODULE_PARAM_PREFIX hack, the boot-16 door itself; rc-hist
+# EXACT {0:672,3:5,2:29}, names-equal, the shared 671 re-executed BYTE-
+# IDENTICAL (zero creep — no other corpus member declares a function-scope
+# static SHADOWING a file-scope symbol its initializer names). Witness
+# (logs/w21f-reseal.txt rc=0): BINDING law — the three __param_share_irqs.N
+# (used-root) name-quads FLIPPED file->sibling (__param_str_*.2/.4/.6, the
+# revived shadow strings, all minted .N labels), twin carries the shadow
+# pair for every base, CODE TEXT byte-equal pin vs new (data-fold door, body
+# resolution was already correct — pp4/pp6/pp9 measured GREEN at base), and
+# the 18-leg reloc lost-set receipted PRE-EXISTING IDENTICAL at pin-era
+# bytes (section-form display, SHIFT-TOLERANT TARGET law).
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w21f.json")))
 # SUPERSEDED (M4 W21e, card 13375 / MC 12404.{next}): accepted-672-shas-w21d.json.
 # The {N-FXSAVE-ALIGN} TYPE-alignment law (_aligned_of consults the SAME
 # alignof rail as tag-tail attrs, C11 6.2.8p5) moved EXACTLY 29 objects BY
@@ -331,7 +349,6 @@ S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
 # logs/w21e-reseal.txt rc=0. The fxregs twin itself: .align 8 -> 16, twin
 # .init.data 32 (gcc size-raise, disclosed convention keeps blcc floor 8
 # for NATURAL types — only TYPE/user alignment RAISES, never sinks).
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w21e.json")))
 # SUPERSEDED (M4 W21c, MC 13375): accepted-672-shas-w21b.json — the FIX-6
 # nested-designator law is DATA-EMITTED: the fresh harvest at the w21c bytes
 # (/dev/shm/m4wb1-gate-w21c, face .tmp/m4-w21c-build/logs/w21c-harvest.txt)

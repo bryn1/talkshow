@@ -112,6 +112,18 @@ class DataEmitter:
         if isinstance(n, ast.Ident) and n.name in self.enums:
             return self.enums[n.name]
         if isinstance(n, ast.Ident):
+            # M4 W21f (MC 13375): the §1c group SHADOW binds FIRST
+            # (C 6.2.7p3 inner-before-outer): a name the emitting
+            # function's group declares is that sibling's §1c symbol
+            # EVEN WHEN a same-named file-scope object or function
+            # exists — the boot-16 8250 MODULE_PARAM_PREFIX door. The
+            # shipped W15b sibling door sat BELOW these file-scope arms
+            # gated `gd is None` — the missed class (labels/bytes were
+            # right, the NAME bound file scope).
+            if ctx == "static":
+                sym = self._static_sibling(n.name)
+                if sym is not None:
+                    return ("lab", sym)
             # T+10b: a BARE array-typed global (or a function name) in a
             # static initializer is an address constant — the decay the
             # kernel's pointer tables rely on (`[0][1] = t2`).
@@ -121,23 +133,12 @@ class DataEmitter:
                 return ("lab", n.name)
             if n.name in getattr(self, "sigs", {}):
                 return ("lab", n.name)
-            if gd is None and ctx == "static":
-                # M4 W15b (MC 12404.2.214): §1c SIBLING decay — a
-                # function-scope `static` initializer naming ANOTHER
-                # static of the SAME function (string_helpers.c units_str
-                # carrying `units_10`/`units_2`) is the address constant
-                # of the sibling's §1c symbol `name.N` (gcc measures the
-                # pointer table; base LOUDs found 'units_10'). The bind
-                # comes from the EMITTING function's own scope — the
-                # codegen `_fold_siblings` anchor, set from the per-
-                # function static group — which is exactly what the
-                # W-AD law REFUSED without it (flat static_objs map =
-                # the ib19/ib30 reuse SILENT-DIVERGE, DO-NOT-SHIP). A
-                # same-named global keeps the shipped resolution above:
-                # accepted bytes never move through this door.
-                sib = getattr(self, "_fold_siblings", None)
-                if sib is not None and n.name in sib:
-                    return ("lab", sib[n.name])
+            # M4 W15b (MC 12404.2.214) SIBLING decay MOVED UP to the
+            # W21f head door above (REPLACE, not add beside): the same
+            # string_helpers.c bind answers there with the shadow case
+            # added; no accepted byte moves through the relocation —
+            # with `gd is None` it resolved identically (sibs ∩ globals
+            # empty ⇒ head door no-ops).
         if isinstance(n, ast.Unary) and n.op == "-":
             v = self._const(n.operand, ctx)
             if isinstance(v, int):
@@ -155,6 +156,13 @@ class DataEmitter:
                     # symbol; the object's declarator shadows a
                     # same-named global, so the SELF check runs FIRST.
                     return ("lab", sv.name)
+                if ctx == "static":
+                    # M4 W21f (MC 13375): ONE shadow law, the `&Ident`
+                    # twin anchor — a §1c group sibling beats a same-
+                    # named file-scope object (boot-16 8250 door).
+                    sym = self._static_sibling(n.operand.name)
+                    if sym is not None:
+                        return ("lab", sym)
                 if n.operand.name in self.globals:
                     return ("lab", n.operand.name)
             # M4 W-V COMMIT-G (MC 12747, law row e25): a `.`-select /
@@ -368,10 +376,23 @@ class DataEmitter:
             # the shipped law — nothing below changes.
             off, ty, lab = 0, self._untype(sv.type), sv.name
         else:
-            gd = self.globals.get(n.name)
-            if gd is None:
-                return None
-            off, ty, lab = 0, self._untype(gd.type), n.name
+            sym = self._static_sibling(n.name)
+            svd = (next((o for o in self.static_objs if o.name == sym),
+                        None) if sym is not None else None)
+            if svd is not None:
+                # M4 W21f (MC 13375): the CHAIN-ROOT twin of the shadow
+                # law — a `&(sib.f[i])` chain rooted at a §1c sibling
+                # walks the offsets on the SIBLING's type and labels its
+                # §1c symbol. The group anchor, not the flat static_objs
+                # map, decides the NAME (W-AD ib19/ib30 posture kept);
+                # static_objs answers only the already-bound symbol's
+                # type (each .N is minted unique — no reuse).
+                off, ty, lab = 0, self._untype(svd.type), sym
+            else:
+                gd = self.globals.get(n.name)
+                if gd is None:
+                    return None
+                off, ty, lab = 0, self._untype(gd.type), n.name
         for kind, arg in reversed(chain):      # ROOT-most op first
             ty = self._untype(ty)
             if kind == "m":
@@ -538,6 +559,40 @@ class DataEmitter:
         if name != vd.name.rsplit(".", 1)[0]:
             return None
         return vd
+
+    def _static_sibling(self, name):
+        """M4 W21f (MC 13375) — the DATA-side twin of the shipped codegen
+        `_static_visible` predicate (M4 W-U, MC 12739): while an object
+        of a function's §1c group folds, a name the group DECLARES binds
+        the group's §1c symbol BEFORE any file-scope arm — a function-
+        scope `static` SHADOWS the same-named file-scope symbol
+        (C 6.2.7p3 inner-before-outer visibility; the declarator's scope
+        law C 6.2.1p6). The bind comes from the emitting function's OWN
+        group — the codegen `_fold_siblings` anchor (W-AD, MC 12801) —
+        never the flat static_objs map (the ib19/ib30 DO-NOT-SHIP
+        posture is untouched: the group decides the NAME).
+
+        THE DOOR (boot-16, VERIFIED at the 8250_core.c stream at
+        1292): the MODULE_PARAM_PREFIX hack declares `__param_str_*`
+        statics INSIDE s8250_options() SHADOWING the file-scope objects
+        of the same name; the __param initializers bound the FILE
+        strings, both __param sets emitted ONE name pointer, and
+        param_sysfs_builtin double-registered
+        /module/8250/parameters/* -> BUG() -> 'kill init' 0xb.
+
+        Returns the §1c symbol (label) or None. Anchors (ONE predicate,
+        every data-side name arm, the W-U law restated for the fold):
+        `_const`'s bare-Ident decay head door, `_const`'s `&Ident` arm,
+        and `_fold_addr_member`'s chain root. DISCLOSED BOUNDARY: the
+        group view is group-WIDE, declaration order inside the function
+        is NOT tracked (the shipped W15b posture) — a static init
+        naming a LATER sibling binds the sibling where gcc LOUDs
+        'undeclared' (no such shape exists in any gcc-compiled corpus;
+        the census receipts watch it)."""
+        sib = getattr(self, "_fold_siblings", None)
+        if sib is None or name not in sib:
+            return None
+        return sib[name]
 
     def _bf_data_guard(self, init, ty, d) -> None:
         """M4 W-W COMMIT-1 (MC 12753) KEEP-laws + M4 W-AH COMMIT-WFW

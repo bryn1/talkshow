@@ -984,3 +984,165 @@ volatile long acc;
 int main(void) { acc = (long)&g; return 0; }
 """)
     assert _bss_al(o, "blcc") == 8, _bss_al(o, "blcc")
+
+
+# ---- M4 W21f: the SHADOWED-STATIC-LOCAL INIT BINDING door (N-SHADOWED) -----
+# boot-16 (w21e bytes, march r10) died PAST the fxsave door: param_sysfs_
+# builtin double-registered '/module/8250/parameters/share_irqs' -> BUG() ->
+# 'Attempted to kill init' 0xb. ROOT (VERIFIED on the stream + objdump):
+# drivers/tty/serial/8250/8250_core.c carries the MODULE_PARAM_PREFIX hack —
+# a `static void __used s8250_options(void)` whose function-scope statics
+# __param_str_share_irqs/__param_share_irqs/... SHADOW the file-scope
+# same-named objects; blcc hoisted them (labels+bytes distinct, .rodata
+# carries exactly the 3 file-scope __param_str — the .N string objects died
+# UNREFERENCED under the W20c dead-static law) but the __param initializer's
+# name fold bound the FILE-scope string: both __param sets emit the SAME
+# name pointer (.rela__param: entries .3/.5/.7 re-point .rodata+0x198/1a8/
+# 1b8) -> same /module/8250/parameters/* path twice -> BUG(). gcc twin emits
+# 6 entries over 6 DISTINCT strings (__param_str_* .0/.1/.2 in symtab).
+# NOT string pooling (the two literals DIFFER and array-init bytes are not
+# pooled — the census above says the local string vanished ENTIRELY, the
+# merge shape never appears). NOT body binding either (correction vs the
+# wave-5 receipt: shadow-local body read/write are GREEN at base — pp4/pp6/
+# pp9 measured; the §1c + W-U `_static_visible` law already owns the BODY).
+# THE DOOR is the DATA-side fold: in a static initializer, the W15b sibling
+# door is gated `gd is None` and the `&`/chain roots consult globals first —
+# a shadowing sibling never wins. LAW (C 6.2.7p3/6.2.1p6 inner-before-
+# outer, the DATA twin of W-U's `_static_visible`): while an object of a
+# function's §1c group folds, a name the group declares binds the group's
+# §1c symbol BEFORE any file-scope arm — ONE predicate, every data-side
+# name arm (bare decay, `&Ident`, chain root).
+
+def _run_twin(tmp_path, name, c):
+    """blcc-links + runs; gcc -Os -std=gnu89 twin runs the SAME fixture;
+    returns (blcc_rc, gcc_rc). main's value IS the verdict (exit code)."""
+    src = tmp_path / (name + ".c")
+    src.write_text(c)
+    rcs = {}
+    for eng, run in (("blcc", blcc), ("gcc", gcc)):
+        exe = tmp_path / (name + "." + eng)
+        r = run([str(src), "-o", str(exe)])
+        assert r.returncode == 0, (eng, r.stderr)
+        rcs[eng] = subprocess.run([str(exe)], capture_output=True).returncode
+    return rcs["blcc"], rcs["gcc"]
+
+
+def test_w21f_param_mirror(tmp_path):
+    # THE BOOT-16 DOOR (stream 8250_core.c:1292 mirror): the function-
+    # scope static __param p2 must bind its SHADOWING sibling string, not
+    # the file-scope one. p2.name[4] answers '_' local vs '.' global.
+    rc_b, rc_g = _run_twin(tmp_path, "w21f_pp5", """
+struct kp { const char *name; const void *arg; };
+int share_irqs;
+static const char sname[] = "8250.share_irqs";
+static const struct kp p1 = { sname, &share_irqs };
+static int __attribute__((used)) s8250_options(void)
+{
+	static const char sname[] = "8250_core.share_irqs";
+	static const struct kp p2 = { sname, 0 };
+	return p2.name[4];
+}
+int main(void)
+{
+	int a = s8250_options();
+	int b = p1.name[4];
+	if (a == '_' && b == '.') return 0;
+	return 1;
+}
+""")
+    assert rc_g == 0, "gcc twin moved (fixture invalid)"
+    assert rc_b == 0, \
+        "shadowed static-local init bound the FILE-scope string " \
+        "(8250 param double-register BUG, boot-16 class)"
+    # POOLING RECEIPT: two DISTINCT objects, both strings survive at the
+    # final bytes (a merge would leave one, the base bug left the LOCAL
+    # one gone entirely).
+    data = (tmp_path / "w21f_pp5.blcc").read_bytes()
+    assert b"8250.share_irqs" in data and b"8250_core.share_irqs" in data
+
+
+def test_w21f_shadow_local_body_write(tmp_path):
+    # CORRECTION PIN (wave-5 receipt said body binds file-scope — it does
+    # NOT at dfa2ec0): body read+write of a shadowing static local binds
+    # the LOCAL; the global stays untouched. GREEN at base, sealed here.
+    rc_b, rc_g = _run_twin(tmp_path, "w21f_body", """
+int v = 1;
+int __attribute__((used)) f(void) { static int v = 2; v += 3; return v; }
+int main(void) { int r = f(); if (r == 5 && v == 1) return 0; return 1; }
+""")
+    assert rc_g == 0 and rc_b == 0, (rc_g, rc_b)
+
+
+def test_w21f_hoist_unshadowed(tmp_path):
+    # BOUNDARY PIN: a NON-shadowing static local still hoists — init runs
+    # once, value survives across calls (§1c law unmoved).
+    rc_b, rc_g = _run_twin(tmp_path, "w21f_hoist", """
+int __attribute__((used)) c(void) { static int n; return ++n; }
+int main(void) { int a = c(); int b = c(); if (a == 1 && b == 2) return 0;
+                 return 1; }
+""")
+    assert rc_g == 0 and rc_b == 0, (rc_g, rc_b)
+
+
+def test_w21f_sibling_group_per_function(tmp_path):
+    # GROUP SCOPE (W-AD law unmoved): the shadow binds ONLY inside the
+    # declaring function; another function's static init naming the same
+    # file-scope object keeps the file symbol (no group leak — the per-
+    # TU compile law is whole: extern-in-other-TU is the same name-
+    # resolution question answered per TU, this is its receipt).
+    rc_b, rc_g = _run_twin(tmp_path, "w21f_group", """
+static int arr[] = {7};
+static int *const fp = arr;
+static int __attribute__((used)) f1(void)
+{
+	static int arr[] = {3};
+	static int *const sp = arr;
+	return *sp;
+}
+static int __attribute__((used)) f2(void)
+{
+	static int *const tp = arr;
+	return *tp;
+}
+int main(void) { int a = f1(); int b = f2(); int d = *fp;
+                 if (a == 3 && b == 7 && d == 7) return 0; return 1; }
+""")
+    assert rc_g == 0, "gcc twin moved (fixture invalid)"
+    assert rc_b == 0, "sibling decay bound file scope (a) or group leaked " \
+        "into f2 (b)"
+
+
+def test_w21f_amp_sibling_init(tmp_path):
+    # THE `&Ident` TWIN of the door: &shadowed-sibling in a static init
+    # binds the sibling (§1c symbol), not the same-named global.
+    rc_b, rc_g = _run_twin(tmp_path, "w21f_amp", """
+int gv = 4;
+static int __attribute__((used)) f3(void)
+{
+	static int gv = 6;
+	static int *const p3 = &gv;
+	return *p3;
+}
+int main(void) { if (f3() == 6 && gv == 4) return 0; return 1; }
+""")
+    assert rc_g == 0, "gcc twin moved (fixture invalid)"
+    assert rc_b == 0, "&shadowed sibling bound the global"
+
+
+def test_w21f_chain_root_sibling_init(tmp_path):
+    # THE CHAIN-ROOT TWIN: `&arr[1]` in a shadowing sibling's init walks
+    # the OFFSET on the sibling's type, labels the sibling's §1c symbol.
+    rc_b, rc_g = _run_twin(tmp_path, "w21f_chain", """
+static int arr[] = {7, 9};
+static int *const fp = &arr[1];
+static int __attribute__((used)) f1(void)
+{
+	static int arr[] = {3, 5};
+	static int *const sp = &arr[1];
+	return *sp;
+}
+int main(void) { if (f1() == 5 && *fp == 9) return 0; return 1; }
+""")
+    assert rc_g == 0, "gcc twin moved (fixture invalid)"
+    assert rc_b == 0, "chain root bound the file-scope array (boot-16 " \
+        "door's &-root twin)"

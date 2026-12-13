@@ -21,10 +21,7 @@ label arithmetic (the lsr_offset_plus1 plant's witness).
 The sims stub folded a FLAT name->symbol map at EMIT order and measured
 SILENT-DIVERGE on the reuse rows (gcc 4 / stub 3) — DO-NOT-SHIP, NAMED in
 the matrix. The ship law fixes the divergence at its root (each object's
-init resolves its OWN name, wd209 = honest run-PAIR exit 4) and REFUSES
-cross-object static name spells outright (wd210, the NAMED residual: gcc
-2 / blcc LOUD — without the emitting function's scope no honest binding
-exists, so the wall stands). wd211 is the self-shadow row the sims never
+init resolves its OWN name, wd209 = honest run-PAIR exit 4) and REFUSES cross-object static name spells (wd210 was the NAMED residual at this file's ship: gcc 2 / blcc LOUD — without the emitting function's scope no honest binding existed). SUPERSEDED by M4 W21f (MC 13375): the group anchor now gives the fold that scope and wd210 RUN-PAIRS as the DOOR row; see the NAMED_WALL retirement note. wd211 is the self-shadow row the sims never
 probed: a same-named GLOBAL — the object's own declarator shadows it; at
 tip the fold bound the global and SILENTLY diverged (exit 10 vs gcc 20);
 at ship it run-pairs. wd201-205/212/213 carry the sims battery VERBATIM
@@ -147,6 +144,11 @@ struct L { struct L *n; };
 int f(void){ static struct L l = { &l }; return (l.n == &l) + 6; }
 int answer(void){ return f(); }
 """ + MAIN, 7),
+    "wd210-cross-static-sibling-DOOR": ("""
+struct L { int c; int *p; };
+int f(void){ static struct L a = { 1, 0 }; static struct L b = { 2, &a.c }; return (b.p == &a.c) + a.c; }
+int answer(void){ return f(); }
+""" + MAIN, 2),   # W21f: chain-root sibling fold — gcc 2, blcc 2 RUN-PAIR
 }
 
 BOTH_REFUSE = {
@@ -172,17 +174,15 @@ int answer(void){ return g(); }
 """,
 }
 
-# NAMED residual (measured at my hands): a static initializer rooting at a
-# DIFFERENT static object. C binds it in the emitting function's scope;
-# the data layer has no such scope — folding ANY candidate is the sims
-# stub's measured SILENT-DIVERGE (DO-NOT-SHIP), so the honest posture is
-# the wall. gcc accepts; blcc deliberately does NOT.
+# NAMED residual RETIRED BY M4 W21f (MC 13375), 2026-12-13: the wall read
+# "the data layer has no such scope" — W21f SHIPPED that scope (ONE
+# predicate `_static_sibling` over the W-AD group anchor at the bare-decay,
+# `&Ident` and CHAIN-ROOT anchors). The wd210 shape (b = { 2, &a.c }) now
+# RUN-PAIRS blcc 2 == gcc 2 — it moved to ROWS as
+# wd210-cross-static-sibling-DOOR (the gate's count is preserved: one
+# param-id out, one in). The empty dict + the RED-on-refusal-drift gate
+# below stay as the guard for any FUTURE named residual.
 NAMED_WALL = {
-    "wd210-cross-static-refusal": """
-struct L { int c; int *p; };
-int f(void){ static struct L a = { 1, 0 }; static struct L b = { 2, &a.c }; return (b.p == &a.c) + a.c; }
-int answer(void){ return f(); }
-""" + MAIN,
 }
 
 
