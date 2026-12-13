@@ -2036,3 +2036,21 @@ keeps the fold (call arms stay DEAD on both engines). Legs:
 test_core_m4w21.py 3 new (RED 2F at base: call-dropped + run-pair cnt=1;
 GREEN 3/3; file 31/31). Corpus blast: RESEAL-by-name follows in the
 next commit (drift named there, zero-creep law rides).
+
+### M4 W21c RESEAL-2 — corpus face at FIX-7 bytes, drift EXACTLY named (MC 13375)
+
+Blast (harvest2, engine-stamp law recompiled all 706): rc-hist EXACT
+{0:672,3:5,2:29}, names-equal, MOVED = 9 — the FIX-6 door mm_init-mm.c.i
+(fresh sha VERIFIED equal to the a13d610 pin — it rides unchanged) plus
+EIGHT new: arch_x86_events_intel_p4 drivers_base_dd
+drivers_rtc_rtc-mc146818-lib fs_exec fs_kernfs_file
+kernel_printk_printk_safe mm_memblock mm_swapfile — all backward-goto
+bodies whose [label,goto] regions write a recorded name (the FIX-7 law
+de-folds exactly these, conservatively: runtime evaluation, never a
+wrong constant). WITNESS: 5/9 full .data reloc parity vs gcc twin, zero
+lost legs; 4 (p4, dd, kernfs, swapfile) carry PRE-EXISTING twin diver-
+gences — RECEIPTED: same lost-set recomputed against the PIN-ERA (a13d610)
+engine objects is BYTE-EQUAL (lost-set IDENTICAL at pin-era bytes,
+build-fixture RECEIPT6 law added), .data/.rodata sections byte-identical
+old-vs-new (FIX-7 moved .text only). Face rewritten BY NAME; face legs
+waz2+waz3+w15e 45/45 GREEN (w21c-reseal-legs-fix7.txt). TEST-ONLY commit.
