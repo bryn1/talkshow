@@ -308,7 +308,14 @@ S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
 # legs ride the same fixture. accepted-672-shas-w20d.json = the tip
 # harvest, sealed BY NAME (builder staged in the wave dir; 7 byte-
 # UNMOVED objects are the streams with no definition symbols).
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w21c.json")))
+# SUPERSEDED (M4 W21d, card 13375 / MC 12404.{next}): accepted-672-shas-w21c.json.
+# The {N-PCPU-MAP} &-law (types.py Unary-& array arm, C 6.5.3.2p1) moved
+# EXACTLY 4 objects BY NAME: kernel_workqueue.c.i (the door) +
+# arch_x86_kernel_{apic_vector,cpu_common,irqinit}.c.i (per-cpu addressing
+# riding the same law). rc-hist EXACT, names-equal, zero creep; witnesses:
+# irqinit twin-EQUAL, 3 PRE-EXISTING lost-sets receipted IDENTICAL at
+# pin-era bytes (receipt6). Face rebuilt BY NAME (w21d-reseal3.txt).
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w21d.json")))
 # SUPERSEDED (M4 W21c, MC 13375): accepted-672-shas-w21b.json — the FIX-6
 # nested-designator law is DATA-EMITTED: the fresh harvest at the w21c bytes
 # (/dev/shm/m4wb1-gate-w21c, face .tmp/m4-w21c-build/logs/w21c-harvest.txt)

@@ -2054,3 +2054,41 @@ engine objects is BYTE-EQUAL (lost-set IDENTICAL at pin-era bytes,
 build-fixture RECEIPT6 law added), .data/.rodata sections byte-identical
 old-vs-new (FIX-7 moved .text only). Face rewritten BY NAME; face legs
 waz2+waz3+w15e 45/45 GREEN (w21c-reseal-legs-fix7.txt). TEST-ONLY commit.
+
+## M4 W21d {BOOT-4} — THE PER-CPU DOOR {N-PCPU-MAP} (MC 12404, card 13375, 2026-12-13)
+
+boot-14 died at `init_worker_pool+0x5e` writing to 0x8: workqueue_init_early
+computed the pool loop base by LOADING the per-cpu array's first word (boot
+zeros ⇒ NULL) where the gcc twin takes its ADDRESS. ROOT (type-trace on the
+kernel .i + host twin run-pair, p8/p9 fixtures): `TypeMap._ty` Unary `&`
+DECAYED the array operand — `&arr` answered `W*`, not `W(*)[2]` (C
+6.5.3.2p1) — so the per_cpu() expansion's `typeof(*(&arr))` cast resolved to
+`W**`, `*SE` typed `W*`, and the shipped _ex_unary array-decay guard (gcc
+`&(*p) == p` law) never fired: a content load rode instead of the address.
+FIX: the `&` arm's FuncType special-case widened to ArrayType — the operand
+of `&` NEVER decays; one site (blcc/types.py). Legs 4 RED-first (w21d-fix-
+red.txt at base: no-content-load, run-pair, `&arr+1` scale-pair RED; lea-
+presence pin stays green); file 35/35. Twin: post-fix workqueue loop =
+`leaq .bss; imul $0x2f0`, zero loads, `pool++` rides `add $0x2f0` — the gcc
+shape, measured.
+
+RESEAL-BY-NAME (engine change): fresh harvest 706 names-equal, rc-hist
+EXACT {0:672,3:5,2:29}; MOVED = EXACTLY 4: kernel_workqueue.c.i (the door)
++ arch_x86_kernel_{apic_vector,cpu_common,irqinit}.c.i (per-cpu addressing
+riding the law) — zero creep; witnesses: irqinit twin-EQUAL, 3 PRE-EXISTING
+lost-sets receipted IDENTICAL at pin-era bytes (RECEIPT6_DIR law reused).
+Face accepted-672-shas-w21d.json written BY NAME, pin retargeted
+(w21c SUPERSEDED in the law comment). Plain full suite 3026 passed / 248
+skipped at final bytes; k510 battery + plain re-run recipe-named
+m4w21d-suites at final bytes (battery-w21d-final.txt).
+
+MARCH r9 (m4w21r9): rc=0 ALLCLEAR, 716 objects, RED-GREP 0, UNDEF 0,
+MULTI-DEF 0, VMLINUX-SHA16 ae57f02501877f21. BOOT-15: the per-cpu wall is
+DOWN — the image now clears workqueue and dies at a NEW class,
+fpu__init_system_mxcsr+0x12: GP at `fxsave` because `static struct
+fxregs_state fxregs` (type `aligned(64)` via tag-tail attrs) rides an
+`.align 8` label — 0x82606f78, 8-aligned, misaligned for FXSAVE. NEXT DOOR
+{N-FXSAVE-ALIGN}, priced ~2h: `_aligned_of` must raise from the TYPE's
+aligned attr (tag-definition-tail rail), not just decl attrs — blast is
+data-layout WIDE (every aligned kernel object shifts) → full harvest
+re-seal + suite re-run + march + boot-16.

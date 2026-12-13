@@ -1866,8 +1866,19 @@ class TypeMap(CompatLawMixin):
                 # &-operand here ONLY — the data-side spellings are
                 # UNMOVED (af31–af34 + the `.get_time = &ktime_get`
                 # corpus idiom probe p12, PAIR at tip AND at {TF}).
+                # M4 W21d (MC 13375, {N-PCPU-MAP}): the ARRAY operand does
+                # NOT decay either — C 6.5.3.2p1: `&arr` for `W arr[2]`
+                # is `W (*)[2]`. The shipped arm decayed it to W*, which
+                # silently re-typed the per_cpu() expansion's
+                # `typeof(*(&(arr)))` cast from W(*)[2] to W**: the deref
+                # `*SE` then answered W* (not the W[2] lvalue), the
+                # _ex_unary array-decay guard (gcc `&(*p) == p`) missed,
+                # and workqueue_init_early loaded the per-cpu array's
+                # FIRST WORD as its loop base — boot-14's NULL pool.
+                # The `_decay` below stays for everything scalar/ptr
+                # (the W-AF FuncType arm above is UNMOVED).
                 _ot = self._ty(n.operand)
-                if isinstance(_ot, ast.FuncType):
+                if isinstance(_ot, (ast.FuncType, ast.ArrayType)):
                     return ast.PtrType(n.file, n.line, n.col, _ot)
                 return ast.PtrType(n.file, n.line, n.col,
                                    self._decay(_ot))

@@ -688,3 +688,144 @@ def test_w21c_no_backward_goto_fold_untouched(tmp_path):
     hits = [ln for ln in objdump_dr(o).splitlines()
             if "call" in ln and "ins" in ln]
     assert not hits, "no-goto shape must keep the fold: %s" % hits
+
+
+# ---------------------------------------------------------------------------
+# M4 W21d {BOOT-4} — the per-CPU door {N-PCPU-MAP} (MC 13375).
+#
+# FACE: blcc-built vmlinux dies at init_worker_pool+0x5e (write to 0x8):
+# kernel/workqueue.c workqueue_init_early computed the pool loop bound as
+# `*(unsigned long)&cpu_worker_pools + cpu*752` — a CONTENT LOAD of the
+# first word of the per-cpu array (boot-zero ⇒ NULL), where gcc emits the
+# address. ROOT: TypeMap._ty(Unary '&') DECAYS the array operand, so
+# `&arr` answers W* (not W(*)[2]); the per_cpu() expansion's
+# `typeof(*(&(arr)))` cast then resolves to W** (not W(*)[2]), `*SE` types
+# W* (not W[2]), and _ex_unary's shipped array-decay guard
+# (isinstance(ty, ast.ArrayType): "the dereferenced ADDRESS itself, gcc
+# &(*p) == p") misses and emits a content load.
+# LAW (C 6.5.3.2p1, gcc twin): the operand of unary `&` NEVER decays —
+# `&arr` for `W arr[2]` is W(*)[2]. The deref then types W[2], the decay
+# guard fires, the address rides, no load.
+# ---------------------------------------------------------------------------
+PCPU_LOOP = """
+struct cpumask { unsigned long bits[1]; };
+struct worker_pool { int cpu; int node; };
+#define NR_STD_WORKER_POOLS 2
+static __attribute__((section (".data" ""))) __typeof__(struct worker_pool [NR_STD_WORKER_POOLS]) cpu_worker_pools;
+struct cpumask __cpu_possible_mask;
+int std_nice[NR_STD_WORKER_POOLS];
+extern int init_worker_pool(struct worker_pool *);
+
+long probe(void)
+{
+	int i, cpu;
+	struct worker_pool *pool;
+
+	for (((cpu)) = 0; ((cpu)) < 1; ((cpu))++, (void)((const struct cpumask *)&__cpu_possible_mask)) {
+		i = 0;
+		for (((pool)) = &(*({ (void)(cpu); ({ do { const void *__vpp_verify = (typeof((&(cpu_worker_pools)) + 0))((void *)0); (void)__vpp_verify; } while (0); (typeof(*(&(cpu_worker_pools))) *)(&(cpu_worker_pools)); }); }))[0]; (pool) < &(*({ (void)(cpu); ({ do { const void *__vpp_verify = (typeof((&(cpu_worker_pools)) + 0))((void *)0); (void)__vpp_verify; } while (0); (typeof(*(&(cpu_worker_pools))) *)(&(cpu_worker_pools)); }); }))[NR_STD_WORKER_POOLS]; (pool)++) {
+			if (init_worker_pool(pool))
+				return 1;
+			pool->cpu = cpu;
+			pool->node = std_nice[i++];
+		}
+	}
+	return (long)pool;
+}
+"""
+
+
+def _fn_asm(o, name):
+    txt = objdump_dr(o)
+    lines = txt.splitlines()
+    try:
+        start = next(i for i, ln in enumerate(lines) if "<%s>:" % name in ln)
+    except StopIteration:
+        return []
+    out = []
+    for ln in lines[start + 1:]:
+        if ln and not ln.startswith((" ", "\t")):
+            break
+        out.append(ln)
+    return out
+
+
+def test_w21d_percpu_stmtexpr_deref_no_content_load(tmp_path):
+    # RED at base: `leaq cpu_worker_pools(%rip); movq (%rax),%rax` — the
+    # per-cpu array's FIRST WORD loaded as the loop base (twin gcc loads
+    # NOTHING there; &(*SE)[k] decays to the address).
+    asm = _fn_asm(_compile(tmp_path, "pc1", PCPU_LOOP, "blcc"), "probe")
+    hits = []
+    for i, ln in enumerate(asm):
+        if "lea" in ln and "(%rip)" in ln:
+            sect = any((".data" in asm[j] or ".bss" in asm[j])
+                       for j in range(i + 1, min(i + 3, len(asm))))
+            if sect and any("(%rax),%rax" in asm[j]
+                            for j in range(i + 1, min(i + 4, len(asm)))):
+                hits.append(asm[i].strip())
+    assert not hits, \
+        "per-cpu address materialized through a content load (boot-14 NULL pool): %s" % hits
+
+
+def test_w21d_percpu_stmtexpr_run_pair(tmp_path):
+    # RUN-PAIR: the loop must exit on `pool == &cpu_worker_pools[2]` on
+    # BOTH engines (gcc truth; blcc at base lands on garbage-through-NULL).
+    src = tmp_path / "pc2.c"
+    src.write_text(PCPU_LOOP + """
+int init_worker_pool(struct worker_pool *p)
+{
+	(void)p;
+	return 0;
+}
+
+int main(void)
+{
+	return probe() != (long)&cpu_worker_pools[2];
+}
+""")
+    g = gcc([str(src), "-static", "-o", str(tmp_path / "pc2g")])
+    assert g.returncode == 0, g.stderr
+    rg = subprocess.run([str(tmp_path / "pc2g")], capture_output=True)
+    b = blcc([str(src), "-o", str(tmp_path / "pc2b")])
+    assert b.returncode == 0, b.stderr
+    rb = subprocess.run([str(tmp_path / "pc2b")], capture_output=True)
+    assert rg.returncode == 0, rg.returncode
+    assert rb.returncode == 0, \
+        "blcc loop bound != &arr[2]: per-cpu address materialized through a load (gcc 0)" % rb.returncode
+
+
+def test_w21d_ptr_to_array_scale_pair(tmp_path):
+    # THE TYPE LAW leg (RUN-PAIR): `&arr + 1` advances by the WHOLE ARRAY
+    # (W(*)[2]), not the element — C 6.5.3.2p1, gcc measured. blcc at base
+    # decays the &-operand and scales by the element.
+    src = tmp_path / "pc3.c"
+    src.write_text("""
+struct W { char x[376]; };
+static struct W arr[2];
+int main(void)
+{
+	if ((char *)(&arr + 1) - (char *)(&arr) != 2 * (long)sizeof(arr[0]))
+		return 1;
+	return 0;
+}
+""")
+    g = gcc([str(src), "-static", "-o", str(tmp_path / "pc3g")])
+    assert g.returncode == 0, g.stderr
+    rg = subprocess.run([str(tmp_path / "pc3g")], capture_output=True)
+    b = blcc([str(src), "-o", str(tmp_path / "pc3b")])
+    assert b.returncode == 0, b.stderr
+    rb = subprocess.run([str(tmp_path / "pc3b")], capture_output=True)
+    assert rg.returncode == 0
+    assert rb.returncode == 0, "blcc &arr+1 scales element-wise (decayed &-operand)"
+
+
+def test_w21d_percpu_addr_still_lea(tmp_path):
+    # PRESENCE/NEGATIVE pin: the fix removes the LOAD and keeps the
+    # ADDRESS materialization of the same expression (`leaq
+    # cpu_worker_pools(%rip)` rides the loop init and bound).
+    o = _compile(tmp_path, "pc4", PCPU_LOOP, "blcc")
+    asm = _fn_asm(o, "probe")
+    leas = [i for i, ln in enumerate(asm)
+            if "lea" in ln and any(".data" in asm[j] or ".bss" in asm[j]
+                                   for j in range(i + 1, min(i + 3, len(asm))))]
+    assert leas, "loop base/bound address vanished (over-fix)"
