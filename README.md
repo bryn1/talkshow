@@ -24,8 +24,11 @@ real `make` walk drives `blcc -c` over the kernel's C units through the
 rc=0 — blcc COMPILES AND LINKS an UNMODIFIED Linux 5.10.274 x86-64: vmlinux
 26,383,016 B (ELF x86-64, statically linked), `bzImage` built, System.map
 27,262 rows, zero compile REDs and UNDEF-refs 0 (receipts: the LEDGER's
-W20c/W20d rows and their banked march and battery faces). BOOT is IN
-PROGRESS — no blcc-built kernel is claimed to boot. Machine-verified counts
+W20c/W20d rows and their banked march and battery faces). BOOT IS
+ACHIEVED: that blcc-built kernel boots in QEMU to an interactive shell —
+serial `BLCC-HARNESS-OK` plus an echoed command round-trip from the busybox
+initramfs, at the tinyconfig+virtio rung (receipts: LEDGER W21 boot-arc rows,
+card 13375 verified). Machine-verified counts
 live in LEDGER.md — this README deliberately hard-codes none beyond the
 dated, tool-reproduced snapshot of §Project scale below, the dated
 link-milestone receipt figures just named (pinned in the LEDGER), because
@@ -183,8 +186,10 @@ directory only — verifier judge calls and other harnesses are excluded.
 - The kernel LINK is CLOSED: at the current tip the pinned march compiles
   and links a blcc-built vmlinux, `bzImage` and System.map of an
   UNMODIFIED Linux 5.10.274 x86_64 (§Program above; receipts in the
-  LEDGER's W20c/W20d rows). BOOT is IN PROGRESS — no boot of a blcc-built
-  kernel is claimed. Host-side kbuild tooling (kconfig, scripts, objtool)
+  LEDGER's W20c/W20d rows). BOOT IS ACHIEVED at the tinyconfig+virtio rung:
+  the blcc-built vmlinux boots in QEMU to an interactive shell with serial
+  proofs (`BLCC-HARNESS-OK` + command round-trip; LEDGER W21 boot-arc rows).
+  Host-side kbuild tooling (kconfig, scripts, objtool)
   remains gcc's, as stated in §Program.
 - GA-era exclusions listed in `docs/ARCHITECTURE.md` §4/§5 are superseded by the
   kernel milestones; the retirement is recorded in the LEDGER rows named above,
