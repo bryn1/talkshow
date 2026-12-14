@@ -332,7 +332,23 @@ S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
 # resolution was already correct — pp4/pp6/pp9 measured GREEN at base), and
 # the 18-leg reloc lost-set receipted PRE-EXISTING IDENTICAL at pin-era
 # bytes (section-form display, SHIFT-TOLERANT TARGET law).
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w21f.json")))
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w21g.json")))
+# SUPERSEDED (M4 W21g, card 13375 / MC 12404.{next}): accepted-672-shas-w21f.json.
+# THE {N-POINTER-OBJECT-SIZE} FIX (resolve_objsize: a spine ending on a
+# POINTER lvalue answers gcc's unidentified -1, never the pointer type's
+# own 8 bytes — the boot-17 init -EFAULT wall) moved EXACTLY 55 objects
+# BY NAME — precisely the copy-to-user FAMILY (fs: exec, binfmt_elf,
+# read_write, namei, open, ioctl, pipe, splice, stat*, xattr, select,
+# seq_file, libfs, d_path, namespace, fsopen, kernfs_file, utimes;
+# kernel: fork, exit, sys, signal(s), ptrace, regset, sched_core,
+# events_core, printk, time; tty/vt: serial_core, tty_io, tty_ioctl,
+# consolemap, keyboard, selection, vc_screen, vt, vt_ioctl; mm: shmem,
+# memfd, mincore, util; lib: iov_iter, kfifo, kstrtox, seq_buf; +
+# random, bsg, ioctl(scsi), insn-eval, signal(arch), vgaarb,
+# input-compat) — every TU whose inlined check_copy_size() held the
+# poisoned sz=8; 617/672 byte-IDENTICAL; rc-hist EXACT {0:672,3:5,2:29};
+# names SET-EQUAL (logs/w21g-reseal.txt rc=0: full 55-name MOVED list,
+# the per-family receipt).
 # SUPERSEDED (M4 W21e, card 13375 / MC 12404.{next}): accepted-672-shas-w21d.json.
 # The {N-FXSAVE-ALIGN} TYPE-alignment law (_aligned_of consults the SAME
 # alignof rail as tag-tail attrs, C11 6.2.8p5) moved EXACTLY 29 objects BY

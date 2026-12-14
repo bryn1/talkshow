@@ -471,6 +471,18 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             return -1
         while isinstance(t, ast.Qualified):
             t = t.inner
+        if isinstance(t, ast.PtrType):
+            # M4 W21g (MC 13375): a spine that ENDS on a pointer lvalue
+            # answers gcc's unidentified -1 — the pointee's REMAINING
+            # size is not knowable from the pointer (measured: gcc at
+            # every -O for `void *p` params and runtime-typed locals).
+            # The old walk fell to _csize(PtrType)=8 — the size OF THE
+            # POINTER — which made kernel check_copy_size() reject every
+            # real read (`sz >= 0 && sz < bytes` with sz=8), turning
+            # every init kernel_read into a silent -EFAULT (boot-17/18
+            # wall). Array/struct endpoints keep their exact answers
+            # (the frozen M2 shapes ride those arms UNMOVED).
+            return -1
         sz = self._csize(t)
         if sz is None:
             return -1

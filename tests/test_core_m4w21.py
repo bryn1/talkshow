@@ -1146,3 +1146,78 @@ int main(void) { if (f1() == 5 && *fp == 9) return 0; return 1; }
     assert rc_g == 0, "gcc twin moved (fixture invalid)"
     assert rc_b == 0, "chain root bound the file-scope array (boot-16 " \
         "door's &-root twin)"
+
+
+# ---------------------------------------------------------------------
+# M4-W21g {BOOT-7} {N-INIT-EXECVE-EFAULT}: the kernel read path died at
+# prepare_binprm's kernel_read: shmem_file_read_iter -> copy_page_to_iter
+# -> copy_to_iter returned 0 (silent). Root cause measured (boot-dbg3 +
+# probe/red3/red8c): blcc's __builtin_object_size fold answers 8 — the
+# sizeof OF THE POINTER TYPE — for a spine that ends on a pointer lvalue
+# (check_copy_size's `const void *addr` param). gcc answers (size_t)-1.
+# sz=8 makes `sz >= 0 && sz < bytes` TRUE for every real read, so
+# check_copy_size returns false (copy_overflow's WARN is jump-label
+# silent under blcc: lib/iov_iter.o carries NO .jump_table) and every
+# kernel_read of an init candidate returns -EFAULT. objtree receipts:
+# .tmp-m4accept/m4w21g-dbg2 dbg-prints; host RED: probe/red3/red8c.c
+# (gcc exit 1 ACCEPT vs blcc exit 10 — sz low5 = 8).
+# ---------------------------------------------------------------------
+
+
+def test_w21g_objsize_pointer_param(tmp_path):
+    # THE DOOR (fs/exec.c prepare_binprm kernel_read stream, mirror):
+    # check_copy_size's shape — object-size of a POINTER param must be
+    # gcc's unidentified -1, never the pointer's own 8 bytes.
+    rc_b, rc_g = _run_twin(tmp_path, "w21g_ccs", """
+typedef unsigned long ul;
+int g_sink;
+static __inline__ int check_size(const void *addr, ul bytes)
+{
+	int sz = __builtin_object_size(addr, 0);
+	if (sz >= 0 && (ul)sz < bytes) {
+		g_sink = sz + 1;
+		return 0;
+	}
+	return 1;
+}
+ul g_vp, g_off;
+int main(void)
+{
+	char *kaddr = (char *)(ul)g_vp;
+	ul off = g_off;
+	if (!kaddr) kaddr = (char *)4096;
+	if (check_size(kaddr + off, 158) != 1) return 1;
+	if (g_sink) return 2;
+	return 0;
+}
+""")
+    assert rc_g == 0, "gcc twin moved (fixture invalid)"
+    assert rc_b == 0, \
+        "__builtin_object_size answered the POINTER's 8 for a runtime " \
+        "void* spine (kernel check_copy_size -> silent -EFAULT, boot-17 " \
+        "init wall class, MC 13375)"
+
+
+def test_w21g_objsize_shapes_hold(tmp_path):
+    # REGRESSION GUARD: the fix must NOT widen — every derivable shape
+    # keeps its exact gcc answer (mirrors the frozen M2 intrinsics legs).
+    rc_b, rc_g = _run_twin(tmp_path, "w21g_shapes", """
+typedef unsigned long ul;
+char gbuf[10];
+struct { char v[16]; } gs;
+char big[4096];
+int main(void)
+{
+	char b[32];
+	void *volatile vp = gbuf;
+	if (__builtin_object_size(gbuf, 0) != 10) return 1;
+	if (__builtin_object_size(gbuf + 3, 0) != 7) return 2;
+	if (__builtin_object_size(&gs.v[0], 0) != 16) return 3;
+	if (__builtin_object_size(b, 0) != 32) return 4;
+	if (__builtin_object_size(big, 1) != 4096) return 5;
+	if (__builtin_object_size(vp, 0) != (ul)-1) return 6;
+	return 0;
+}
+""")
+    assert rc_g == 0, "gcc twin moved (fixture invalid)"
+    assert rc_b == 0, "object-size shapes drifted (overbroad fix)"
