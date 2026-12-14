@@ -257,11 +257,14 @@ ASSERT_U = {
 ],  # W20d measured live face (== gcc-era base posture? MEASURED: base==tip),
  "mm_swapfile.c.i": [],  # W20d: face EMPTY (all items ELIMINATED at base)
  "mm_truncate.c.i": [],  # W20d: face EMPTY (all items ELIMINATED at base)
- "mm_vmscan.c.i": [
- "__compiletime_assert_331",
- "__compiletime_assert_332",
- "__compiletime_assert_333",
-],  # W20d measured live face (== gcc-era base posture? MEASURED: base==tip),
+ "mm_vmscan.c.i": [],  # W21h (card 13375): face EMPTY — the three 33x arms
+ # FOLD AWAY at the narrow-cast fix: the KEEP arm rode `zid <= zone_idx`, whose
+ # UNWRAPPED (unsigned short) enum answer wrongly folded TRUE; the TARGET-width
+ # law answers gcc's FALSE and the dead __compiletime_assert calls vanish WITH
+ # GCC PARITY (fresh gcc-twin nm: U-set == [] — NOT the greedy-fold the leg
+ # warns against: this IS the adjudicated gcc posture; safe direction, the
+ # full link never carried them, r12/r13 nm = 0). Census rows retired
+ # BY NAME same wave (receipts-44 44->41; receipt w21h-reseal.txt).  # W20d measured live face (== gcc-era base posture? MEASURED: base==tip),
 }
 
 _KG = pytest.mark.skipif(
