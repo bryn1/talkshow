@@ -160,7 +160,9 @@ WORLD_OFF = ("arch/x86/boot/", "arch/x86/entry/vdso/")
 # prior waves' K7 410 read rode a TMP cache the engine-stamp law never
 # wiped (stamp file absent -> no wipe) — named here as the gate flaw the
 # fresh harvest exposed, priced in the verdict, NOT this wave's drift.
-TOTAL_F4 = 454
+TOTAL_F4 = 451  # W21h: 454 -> 451 — the three mm_vmscan __compiletime_assert
+                    # DEAD refs fold away at the narrow-cast fix (NAMED retirement,
+                    # SUPERSEDED header above; safe direction, link never carried them)
 # SUPERSEDED W19-era (card 13216): 497 = 563 - 66 ELIMINATED dead-reference
 # pairs (58 twin receipts + 5 W8-live + 3 W15c, ALL gcc-twin-absent,
 # MEASURED on the fresh tip harvest; the 5 __init_end link-PROVIDED rows
@@ -172,11 +174,13 @@ TOTAL_F4 = 454
 # W8-live items.
 K7_COUNT = 409                # M4 W20d: 410 -> 409, the __retpoline_sites
                               #   K7-partition item ELIMINATED (header above)
-TWIN_ITEMS = 44               # M4 W20d: receipts-86 -> receipts-44 (42 rows
-                              #   ELIMINATED at the FRESH harvest; the receipts-82
-                              #   mid-ceremony draft, superseded same hour — the
-                              #   full fresh face measures 44 LIVE rows)
-TWIN_RECEIPTS = 39   # 34 twin-nm + 5 TU-outside (receipts-44 hist)
+TWIN_ITEMS = 41               # W21h: 44 -> 41 (three vmscan K3 rows retired, see
+                                # TWIN_RECEIPTS).
+TWIN_RECEIPTS = 36   # 31 twin-nm + 5 TU-outside (receipts-44 hist) — W21h:
+                    # 39 -> 36, three mm_vmscan __compiletime_assert_33x K3 rows RETIRED
+                    # BY NAME (the narrow-cast fold now answers `zid <= zone_idx` FALSE, the
+                    # dead ASSERT calls fold away — safe direction, the full link never
+                    # carried them: r12/r13 nm = 0 both; receipt w21h-reseal.txt)
 PROVIDED_ITEMS = 5            # UNMOVED: the __init_end class (4 K6 + 1 K1b,
                               #   sysmap `?`) SURVIVES the W19 laws intact
 LIVE_F4 = 0                   # W20d: 493 - 409 - 78 - 5 - 1 - 0 = EXACTLY ZERO
@@ -332,8 +336,17 @@ S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
 # resolution was already correct — pp4/pp6/pp9 measured GREEN at base), and
 # the 18-leg reloc lost-set receipted PRE-EXISTING IDENTICAL at pin-era
 # bytes (section-form display, SHIFT-TOLERANT TARGET law).
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w21g.json")))
-# SUPERSEDED (M4 W21g, card 13375 / MC 12404.{next}): accepted-672-shas-w21f.json.
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w21h.json")))
+# SUPERSEDED (M4 W21h, card 13375 / MC 12404.{next}): accepted-672-shas-w21g.json.
+# THE {N-NARROWCAST-FOLD-SYSCTL-MAX-MAP-COUNT} FIX (the fold Cast row and
+# the data Cast arm answer with the TARGET width) moved EXACTLY 4 objects
+# BY NAME (drivers/char/random, kernel/time/timer, mm/util, mm/vmscan — the
+# TUs with narrow casts in folded initializers/conditions; mm/util.c carries
+# the sysctl_max_map_count face itself, faffffff -> faff0000), shared 668
+# byte-IDENTICAL (receipt w21h-reseal.txt); census f4 454->451: the THREE
+# __compiletime_assert_33x DEAD refs mm/vmscan.c used to emit under the
+# UNWRAPPED `zid <= zone_idx` fold are GONE (safe direction; the full link
+# never carried them — r12/r13 nm = 0 both) — rows RETIRED BY NAME.
 # THE {N-POINTER-OBJECT-SIZE} FIX (resolve_objsize: a spine ending on a
 # POINTER lvalue answers gcc's unidentified -1, never the pointer type's
 # own 8 bytes — the boot-17 init -EFAULT wall) moved EXACTLY 55 objects
@@ -798,7 +811,9 @@ def test_wbz2_why_face_holders_and_class_partition_pinned():
     # tmpfs reboot -> stale W19-era harvest rode the legs — gate flaw
     # NAMED, priced in the verdict, not this wave's drift) + 4 the
     # retpoline quartet + 3 THIS wave (fxsr pair + cpu_llc_shared_map).
-    assert dict(hist) == {"K3-ASSERT-DEAD-BRANCH": 25, "K1b-DEAD-COPY-UNUSED-STATIC": 11,
+    # W21h (card 13375): K3 25 -> 22 — the three mm_vmscan
+    # __compiletime_assert_33x rows RETIRED BY NAME at the narrow-cast fold.
+    assert dict(hist) == {"K3-ASSERT-DEAD-BRANCH": 22, "K1b-DEAD-COPY-UNUSED-STATIC": 11,
                           "K6-LIVE-DATA-NO-DEFINER": 8}, dict(hist)  # W20d 44-row face
     vh = sum(1 for r in RECEIPTS if "DEAD-VIA-HOLDER" in r[4])
     assert vh == 11, vh   # W20d fresh face (W19-era 35 over the 86-row fixture)

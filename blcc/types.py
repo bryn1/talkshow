@@ -1025,22 +1025,27 @@ class TypeMap(CompatLawMixin):
             sty = self._fold_ty(n.operand, at)
             tty = (self._decay(self._untype(n.type))
                    if n.type is not None else None)
-            if is_i128(sty) or is_i128(tty):
-                # M4 W-B: a fold that CROSSES the 128-bit boundary wraps
-                # through the TARGET width (measured: (u64)((u128)1<<64)
-                # is 0; (u128)(long)-1 keeps all ones).
-                if isinstance(tty, ast.BuiltinType) \
-                        and tty.name in TYPE_SIZE and tty.name != "void":
-                    if is_i128(tty):
-                        return self._wrap128(v, is_unsigned(tty))
-                    w = 8 * TYPE_SIZE[tty.name]
-                    return self._wrapw(v, w, not is_unsigned(tty)
-                                       and tty.name not in
-                                       ("unsigned char", "unsigned short",
-                                        "unsigned int", "unsigned long",
-                                        "unsigned long long"))
-                if isinstance(tty, ast.PtrType):
-                    return self._wrapw(v, 64, False)
+            # M4 W21h COMMIT-0 (MC 12404, card 13375): a folded cast
+            # answers with the TARGET type's value — the wrap the
+            # emitter's `_convert` applies rides EVERY width, not only
+            # the 128-boundary crossing. At base `(unsigned short)~0U`
+            # answered the operand UNWRAPPED (0xFFFFFFFF), so
+            # `USHRT_MAX - 5` folded to 0xfffffffa = -6 and the kernel
+            # booted with sysctl_max_map_count = -6 — every file-backed
+            # do_mmap died at `map_count(1) > sysctl(-6)` with a silent
+            # -ENOMEM
+            # ("Failed to execute /init (error -12)", boot-18/-12; dbg9
+            # tag `DM-MAPCNT 1 -6`). The i128 law (W-B) is kept verbatim;
+            # a target the fold cannot name answers UNWRAPPED like before
+            # (the legacy law, no second guess).
+            if isinstance(tty, ast.BuiltinType) \
+                    and tty.name in TYPE_SIZE and tty.name != "void":
+                if is_i128(tty):
+                    return self._wrap128(v, is_unsigned(tty))
+                return self._wrapw(v, 8 * TYPE_SIZE[tty.name],
+                                   not is_unsigned(tty))
+            if isinstance(tty, ast.PtrType):
+                return self._wrapw(v, 64, False)
             return v
         if isinstance(n, ast.Cond):
             # §1c (MC 12486): constant `?:` folds like C's own constant

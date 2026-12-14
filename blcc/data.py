@@ -191,6 +191,22 @@ class DataEmitter:
             except _DE:
                 v = None
             if v is not None:
+                # M4 W21h COMMIT-0 (MC 12404, card 13375): the SAME
+                # target-width law the types-fold Cast arm rides, at the
+                # DATA door — a folded initializer cast answers with the
+                # TARGET type's value ((unsigned short)~0U IS 65535;
+                # gcc twin measured). Address-shaped values and pointer
+                # targets keep the shipped posture UNMOVED.
+                if isinstance(v, int):
+                    from blcc.types import TYPE_SIZE, is_unsigned, TypeMap
+                    tty = n.type
+                    while isinstance(tty, ast.Qualified):
+                        tty = tty.inner
+                    if isinstance(tty, ast.BuiltinType) \
+                            and tty.name in TYPE_SIZE \
+                            and tty.name != "void" and TYPE_SIZE[tty.name]:
+                        return TypeMap._wrapw(v, 8 * TYPE_SIZE[tty.name],
+                                              not is_unsigned(tty))
                 return v
         if isinstance(n, ast.CompoundLit):
             return self._const(n.init, ctx)  # scalar literal value

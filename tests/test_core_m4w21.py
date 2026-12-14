@@ -1221,3 +1221,77 @@ int main(void)
 """)
     assert rc_g == 0, "gcc twin moved (fixture invalid)"
     assert rc_b == 0, "object-size shapes drifted (overbroad fix)"
+
+
+# ---- M4-W21h {N-INIT-EXECVE-ENOMEM}: the folded narrow-cast width law ----
+# THE FACE AT BASE (ecfe4d4): boot-18/-12. The blcc kernel dies at
+# "Failed to execute /init (error -12)": do_mmap's
+#   if (mm->map_count > sysctl_max_map_count) return -ENOMEM;
+# fires at RUNTIME with map_count=1 vs a sysctl that booted as -6
+# (dbg9 boot tag `DM-MAPCNT 1 -6`, .tmp/m4-w21h-build/logs/boot-dbg9.log).
+# ROOT: sysctl_max_map_count = DEFAULT_MAX_MAP_COUNT = USHRT_MAX - 5,
+# USHRT_MAX = ((unsigned short)~0U). The fold kernel's ast.Cast row
+# (blcc/types.py _fold_const) wraps ONLY across the i128 boundary — a
+# plain narrow cast answers the operand UNWRAPPED (0xFFFFFFFF), so the
+# fold computes (unsigned)0xFFFFFFFF - 5 = 0xfffffffa = -6 and stores it
+# into the int global. gcc: (unsigned short)~0U promotes to int 65535;
+# 65535 - 5 = 65530. THE LAW: a folded cast answers with the TARGET
+# type's value (the wrap _wrapw already owns), narrow casts included —
+# the fold answers what the emitter's _convert would have produced.
+USHRT_SRC = """
+#define USHRT_MAX ((unsigned short)~0U)
+#define MAPCOUNT_ELF_CORE_MARGIN (5)
+#define DEFAULT_MAX_MAP_COUNT (USHRT_MAX - MAPCOUNT_ELF_CORE_MARGIN)
+int sysctl_max_map_count = DEFAULT_MAX_MAP_COUNT;
+int cast_direct = (unsigned short)~0U;
+unsigned short probe16 = USHRT_MAX;
+int s_ext = (short)~0U;
+"""
+
+
+def _sym_val(obj, name, size, signed=False):
+    """A global's VALUE BY NAME: readelf gives the section-relative offset,
+    objcopy dumps .data raw — layout is engine-specific so the twin law
+    compares VALUES BY NAME, never raw section bytes (W21h leg redesign;
+    the blcc object carries symbol size 0, so sizes are pinned here)."""
+    out = subprocess.run(["readelf", "-sW", str(obj)],
+                         capture_output=True, text=True).stdout
+    for ln in out.splitlines():
+        f = ln.split()
+        if len(f) >= 8 and f[-1] == name and f[4] == "GLOBAL":
+            val = int(f[1], 16)
+            break
+    else:
+        raise AssertionError(f"symbol {name} absent from {obj}")
+    raw = obj.with_name(obj.stem + f".{name}.data.bin")
+    r = subprocess.run(["objcopy", "-O", "binary", "-j", ".data",
+                        str(obj), str(raw)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    b = raw.read_bytes()[val:val + size]
+    return int.from_bytes(b, "little", signed=signed)
+
+
+
+def _check(tmp_path, nm, want, size, signed=False):
+    b = _compile(tmp_path, "ncv", USHRT_SRC, "blcc")
+    g = _compile(tmp_path, "ncv", USHRT_SRC, "gcc")
+    got = _sym_val(b, nm, size, signed)
+    twin = _sym_val(g, nm, size, signed)
+    assert got == twin, "%s: blcc %d != gcc twin %d" % (nm, got, twin)
+    assert got == want, "%s folded to %d, gcc-measured %d" % (nm, got, want)
+
+
+def test_narrowcast_sysctl(tmp_path):
+    _check(tmp_path, "sysctl_max_map_count", 65530, 4)
+
+
+def test_narrowcast_cast_direct(tmp_path):
+    _check(tmp_path, "cast_direct", 65535, 4)
+
+
+def test_narrowcast_probe16(tmp_path):
+    _check(tmp_path, "probe16", 65535, 2)
+
+
+def test_narrowcast_s_ext(tmp_path):
+    _check(tmp_path, "s_ext", -1, 4, signed=True)
