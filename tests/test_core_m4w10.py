@@ -232,8 +232,17 @@ def test_w10_one_home_selection_texts():
         "was authored in parser.py — the law has ONE home (Mixin)"
     assert "_untype(" not in src, "the parser side reaches the data-side " \
         "_untype walker — the mirror law is `_light_type_view`"
-    m = open(os.path.join(REPO, "blcc", "types.py"),
-             encoding="utf-8").read()
+    m = "".join(open(os.path.join(REPO, "blcc", "types", f),
+                     encoding="utf-8").read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                        "types")))
+                if f.endswith(".py"))
+    # M4 W23b {CLEAN-1} {F-01} RETARGET BY NAME (parity receipt: blcc/types.py
+    # was split into the blcc/types/ package byte-verbatim — harvest 706
+    # MOVED=EMPTY, verdict .tmp/evidence/m4-w23b-verdict.md; the SAME joined
+    # domain is scanned, so the one-home count below is UNMOVED in scope and
+    # value; the Mixin's home is now blcc/types/compat_law.py, TypeMap's
+    # blcc/types/type_map.py; precedent e2045aa).
     assert m.count("def _generic_dup_law") == 1 \
         and m.count("def _generic_match_law") == 1 \
         and m.count("def _lvalue_convert") == 1, "the selection law " \

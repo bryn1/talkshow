@@ -219,12 +219,23 @@ def test_const_store_walk_has_one_home():
     added a type-LOOKUP helper, not a second door (one-home law)."""
     import re
     hits = []
+    # M4 W23b {CLEAN-1} {F-01} RETARGET BY NAME: blcc/types.py moved into the
+    # blcc/types/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23b-verdict.md); the walk walks the package too —
+    # the old single file was IN this scan domain, dropping it would WEAKEN
+    # the one-home law. hits face UNMOVED (precedent e2045aa).
     for rel in sorted(os.listdir(os.path.join(ROOT, "blcc"))):
         if not rel.endswith(".py"):
             continue
         src = open(os.path.join(ROOT, "blcc", rel)).read()
         if re.search(r"def _ro_lval\(", src):
             hits.append(rel)
+    for rel in sorted(os.listdir(os.path.join(ROOT, "blcc", "types"))):
+        if not rel.endswith(".py"):
+            continue
+        src = open(os.path.join(ROOT, "blcc", "types", rel)).read()
+        if re.search(r"def _ro_lval\(", src):
+            hits.append("types/" + rel)
     assert hits == ["expr_codegen.py"], \
         "the read-only store walk gained a second home: %s" % hits
     src = open(os.path.join(ROOT, "blcc", "expr_codegen.py")).read()

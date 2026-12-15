@@ -299,7 +299,15 @@ def test_waq_t19_direct_void_assign_stays_named_loose():
 
 
 def test_waq_one_home_the_cond_law_has_two_sites_not_three():
-    src = open(os.path.join(REPO, "blcc", "types.py")).read()
+    # M4 W23b {CLEAN-1} {F-01} RETARGET BY NAME: blcc/types.py moved into the
+    # blcc/types/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23b-verdict.md); the joined package is the SAME scan
+    # domain — both pins below are UNMOVED in scope and value
+    # (precedent e2045aa).
+    src = "".join(open(os.path.join(REPO, "blcc", "types", f)).read()
+                  for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                          "types")))
+                  if f.endswith(".py"))
     assert "one void operand" not in src, (
         "the old one-void LOUD survived — the SHIPPED home must be EXTENDED, "
         "not re-plugged beside a second path")

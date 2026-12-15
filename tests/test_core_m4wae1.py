@@ -226,21 +226,30 @@ def test_the_width0_law_lives_in_exactly_two_homes():
     A THIRD home — even behaviorally identical — is the second mechanism
     this gate turns RED on."""
     d = os.path.join(REPO, "blcc")
-    srcs = {f: open(os.path.join(d, f)).read()
-            for f in ("parser.py", "types.py")}
+    # M4 W23b {CLEAN-1} {F-01} RETARGET BY NAME: blcc/types.py moved into the
+    # blcc/types/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23b-verdict.md). The "types" key now holds the joined
+    # package — the SAME scan domain, counts UNMOVED in scope and value
+    # (precedent e2045aa). The strays walk below keeps its domain: the old
+    # types.py exclusion rode the KEY name ("types" in the excludes covers
+    # the package dir too — os.listdir never yields a file named types.py).
+    srcs = {"parser.py": open(os.path.join(d, "parser.py")).read(),
+            "types": "".join(open(os.path.join(d, "types", f)).read()
+                             for f in sorted(os.listdir(os.path.join(
+                                 d, "types"))) if f.endswith(".py"))}
     hits = [(f, m.start()) for f, s in srcs.items()
             for m in re.finditer(r'getattr\(m, "width", None\) == 0', s)]
     assert len(hits) == 1 and hits[0][0] == "parser.py" \
         and _enclosing_def(srcs["parser.py"], hits[0][1]) == "_init_slots", \
         "parser-side width-0 skip must live ONCE inside _init_slots: %s" % (
             hits,)
-    hits = [(m.start()) for m in re.finditer(r"if w == 0:", srcs["types.py"])]
+    hits = [(m.start()) for m in re.finditer(r"if w == 0:", srcs["types"])]
     # M4 W8 (card 12976): the §2.13 cycle guard wrapped _struct_layout as
     # a thin wrapper; the LAW arms ride `_struct_layout_impl` (the same
     # single home under its guard). The pin follows the name, the count
     # and the ONE-laws-ness are UNMOVED — exactly two arms, no third.
     assert len(hits) == 2 and all(
-        _enclosing_def(srcs["types.py"], i) == "_struct_layout_impl" for i in
+        _enclosing_def(srcs["types"], i) == "_struct_layout_impl" for i in
         hits), "data-side w==0 arms must be the two _struct_layout arms: %s" \
         % (hits,)
     others = [f for f in sorted(os.listdir(d))

@@ -496,7 +496,15 @@ def test_w15e_one_home_guards():
     # the arithmetic scale is ONE helper, both _ptr_add arms; the LIT
     # typeof view and the parse completion each live at exactly ONE
     # home. The shapes, not a grep habit.
-    t = open(os.path.join(REPO, "blcc", "types.py")).read()
+    # M4 W23b {CLEAN-1} {F-01} RETARGET BY NAME: blcc/types.py moved into the
+    # blcc/types/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23b-verdict.md); the joined package is the SAME scan
+    # domain — these three counts are UNMOVED in scope and value
+    # (precedent e2045aa).
+    t = "".join(open(os.path.join(REPO, "blcc", "types", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                        "types")))
+                if f.endswith(".py"))
     assert t.count("self._untype(self.sigs[name][1])") == 1, \
         "the Call arm must materialize the sigs ret at exactly one home"
     assert t.count("def _null_ptr_arm") == 1, \

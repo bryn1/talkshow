@@ -215,13 +215,26 @@ def test_w2_fold_entry_consults_the_one_home():
     # compatible` — the SAME oracle the two existing doors call. The FOLD-
     # 4TH-HOME plant (authoring a private evaluator in the fold, or a
     # second identity law) moves one of these pins RED.
-    types = open(os.path.join(REPO, "blcc", "types.py")).read()
+    # M4 W23b {CLEAN-1} {F-01} RETARGET BY NAME: blcc/types.py moved into the
+    # blcc/types/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23b-verdict.md). The package is now part of the ONE
+    # scan domain below (precedent e2045aa): the old single file was IN the
+    # walk; dropping it out would WEAKEN the one-home law, so the walk walks
+    # blcc/types/ too. Counts UNMOVED in scope and value.
+    types = ""
+    for f in sorted(os.listdir(os.path.join(REPO, "blcc", "types"))):
+        if f.endswith(".py"):
+            types += open(os.path.join(REPO, "blcc", "types", f)).read()
     # exactly ONE identity-law def in the whole package…
     pkg = ""
     for f in os.listdir(os.path.join(REPO, "blcc")):
         if f.endswith(".py"):
             pkg += "\n//%s\n" % f
             pkg += open(os.path.join(REPO, "blcc", f)).read()
+    for f in sorted(os.listdir(os.path.join(REPO, "blcc", "types"))):
+        if f.endswith(".py"):
+            pkg += "\n//types/%s\n" % f
+            pkg += open(os.path.join(REPO, "blcc", "types", f)).read()
     assert pkg.count("def _types_compatible") == 1, (
         "a SECOND identity-law evaluator was authored — the §2.12 law has "
         "ONE home (CompatLawMixin._types_compatible)")

@@ -314,14 +314,30 @@ def test_tf_eight_homes_are_six_and_the_twin_tag_rides_two():
         if n:
             tagged.append((f, src.count(norm(_TAG))))
             scoped.append((f, src.count(norm(_BLCC_ONLY))))
+    # M4 W23b {CLEAN-1} {F-01} RETARGET BY NAME: blcc/types.py moved into the
+    # blcc/types/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23b-verdict.md) — the package joins the walk under
+    # the name "types/<module>.py"; its ONE sentence home is
+    # types/type_map.py (the `_ind_call_ty` twin, formerly types.py line
+    # 2017, moved VERBATIM). homes and every per-file count are UNMOVED in
+    # scope and value (precedent e2045aa).
+    for f in sorted(os.listdir(os.path.join(BLCC_DIR, "types"))):
+        if not f.endswith(".py"):
+            continue
+        src = norm(open(os.path.join(BLCC_DIR, "types", f)).read())
+        n = src.count(norm("is not a 'function' or a 'function"))
+        homes += n
+        if n:
+            tagged.append(("types/%s" % f, src.count(norm(_TAG))))
+            scoped.append(("types/%s" % f, src.count(norm(_BLCC_ONLY))))
     assert homes == 6, "the §8 sentence moved homes: %d emission sites " \
         "(expected 6: 4 parser + 1 codegen + 1 types — W-AG COMMIT-0 " \
         "gave the name arm its scoped face)" % homes
     assert tagged == [("expr_codegen.py", 0), ("expr_parser.py", 2),
-                      ("types.py", 0)], \
+                      ("types/type_map.py", 0)], \
         "the oracle tag drifted off its measured arms: %r" % tagged
     assert dict(scoped) == {"expr_codegen.py": 1, "expr_parser.py": 2,
-                            "types.py": 1}, \
+                            "types/type_map.py": 1}, \
         "the scoped blcc-only sentence must ride every unmeasured " \
         "arm: %r" % scoped
 

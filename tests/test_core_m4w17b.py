@@ -240,9 +240,20 @@ def test_w17b_refusal_faces(name, tmp_path):
 # DEFINED at the one define site and read by ONE reader. RED at base:
 # the tip texts do not exist yet (counts 0 != 1).
 def _blcc_sources():
+    # M4 W23b {F-01} RETARGET BY NAME: blcc/types.py moved into the
+    # blcc/types/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23b-verdict.md). The package is the SAME ONE HOME
+    # the old single file was: joined under key "types" in module-name
+    # order == the original file's content domain. Law UNMOVED, never
+    # weakened (precedent e2045aa).
     d = os.path.join(REPO, "blcc")
-    return {f: open(os.path.join(d, f)).read()
-            for f in sorted(os.listdir(d)) if f.endswith(".py")}
+    src = {f: open(os.path.join(d, f)).read()
+           for f in sorted(os.listdir(d)) if f.endswith(".py")}
+    td = os.path.join(d, "types")
+    src["types"] = "".join(
+        open(os.path.join(td, f)).read()
+        for f in sorted(os.listdir(td)) if f.endswith(".py"))
+    return src
 
 
 def test_w17b_one_home_view_helper():
@@ -261,8 +272,8 @@ def test_w17b_one_home_view_helper():
         "the mirror-side Ptr(FuncType) mint text is UNIQUE in parser.py " \
         "(the param-position decay at the declarator home ASSIGNS, it " \
         "does not RETURN — the texts stay distinct)"
-    assert src["types.py"].count("def _decay(") == 1, \
-        "the ENGINE decay law is one home and UNMOVED (types.py)"
+    assert src["types"].count("def _decay(") == 1, \
+        "the ENGINE decay law is one home and UNMOVED (the types home)"
 
 
 def test_w17b_one_home_symbol_slot():

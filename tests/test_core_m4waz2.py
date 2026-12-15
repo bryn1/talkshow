@@ -491,11 +491,20 @@ def _corpus_sha():
 
 
 def _engine_sha():
+    # M4 W23b {CLEAN-1} {F-01}: blcc/types.py became the blcc/types/ package
+    # (verdict .tmp/evidence/m4-w23b-verdict.md). The engine universe is all
+    # blcc .py files, so the identity hash now walks the tree recursively.
+    # Same universe, same law (engine bytes ⇒ cache identity) — the value is
+    # not pinned anywhere; only the wipe/rebuild behaviour is, and it rides.
     h = hashlib.sha256()
-    for f in sorted(os.listdir(os.path.join(REPO, "blcc"))):
-        if f.endswith(".py"):
-            h.update(f.encode())
-            h.update(open(os.path.join(REPO, "blcc", f), "rb").read())
+    base = os.path.join(REPO, "blcc")
+    for root, dirs, files in os.walk(base):
+        dirs.sort()
+        for f in sorted(files):
+            if f.endswith(".py"):
+                p = os.path.join(root, f)
+                h.update(os.path.relpath(p, base).encode())
+                h.update(open(p, "rb").read())
     return h.hexdigest()[:16]
 
 

@@ -514,7 +514,8 @@ def test_call_arm_law_run_pairs(name):
 
 # ------------------------------------------------------------------ ONE HOME
 # The sims' §6 law as a TEXT gate: "what does a call return" is answered
-# by ONE text (`call_target_ret` in blcc/types.py); the engine arm and the
+# by ONE text (`call_target_ret` in the blcc/types/ package — wave-1
+# moved blcc/types.py into it byte-verbatim); the engine arm and the
 # light mirror arm both DELEGATE. A restated decay law in the mirror arm —
 # exactly the sim-stub shape the P2/P3 plants encode — is a SECOND home:
 # two texts drift (the sims measured which row each home misses), and this
@@ -523,18 +524,29 @@ LAW_TEXT = re.compile(r"(?:tgt|ty|base|v)\w*\.inner\.ret")
 
 
 def _blcc_sources():
+    # M4 W23b {F-01} RETARGET BY NAME: blcc/types.py moved into the
+    # blcc/types/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23b-verdict.md). The package is the SAME ONE HOME
+    # as the old single file: joined under key "types" in module-name
+    # order == the original file's content domain. Law UNMOVED, never
+    # weakened (precedent e2045aa).
     d = os.path.join(REPO, "blcc")
-    return {f: open(os.path.join(d, f)).read()
-            for f in sorted(os.listdir(d)) if f.endswith(".py")}
+    src = {f: open(os.path.join(d, f)).read()
+           for f in sorted(os.listdir(d)) if f.endswith(".py")}
+    td = os.path.join(d, "types")
+    src["types"] = "".join(
+        open(os.path.join(td, f)).read()
+        for f in sorted(os.listdir(td)) if f.endswith(".py"))
+    return src
 
 
 def test_call_law_has_exactly_one_home():
     src = _blcc_sources()
     homes = [f for f, txt in src.items() if LAW_TEXT.search(txt)]
-    assert homes == ["types.py"], \
+    assert homes == ["types"], \
         "the call-return law text lives in %s — ONE home only " \
         "(MC 12780): delegate to call_target_ret, never restate" % homes
-    types_src = src["types.py"]
+    types_src = src["types"]
     assert types_src.count("def call_target_ret(") == 1
     body = types_src.split("def call_target_ret(", 1)[1]
     body = body.split("\nwalk_fields", 1)[0]
