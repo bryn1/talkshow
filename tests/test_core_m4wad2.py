@@ -262,7 +262,12 @@ def _blcc_sources():
     d = os.path.join(REPO, "blcc")
     src = [(f, open(os.path.join(d, f)).read())
            for f in sorted(os.listdir(d)) if f.endswith(".py")]
-    for p in ("inliner", "pp_tok"):
+    # M4 W23d {CLEAN-3} {F-03} RETARGET BY NAME: blcc/codegen.py became the
+    # blcc/codegen/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23d-verdict.md); the walk walks it too — the old
+    # single file was IN this scan domain, dropping it would WEAKEN the
+    # one-home law. hits/counts face UNMOVED (precedent e2045aa, w23c).
+    for p in ("inliner", "pp_tok", "codegen"):
         pd = os.path.join(d, p)
         src += [("%s/%s" % (p, f), open(os.path.join(pd, f)).read())
                 for f in sorted(os.listdir(pd)) if f.endswith(".py")]

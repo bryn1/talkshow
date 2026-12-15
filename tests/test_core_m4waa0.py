@@ -543,7 +543,12 @@ def _blcc_sources():
     # .tmp/evidence/m4-w23c-verdict.md); each package joins under its key in
     # module-name order == the original single file's content domain. Law
     # UNMOVED, never weakened (precedent e2045aa).
-    for p in ("inliner", "pp_tok"):
+    # M4 W23d {CLEAN-3} {F-03} RETARGET BY NAME: blcc/codegen.py became the
+    # blcc/codegen/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23d-verdict.md); the package joins under its key in
+    # module-name order == the original single file's content domain (w23c
+    # shape). Law UNMOVED, never weakened (precedent e2045aa).
+    for p in ("inliner", "pp_tok", "codegen"):
         pd = os.path.join(d, p)
         src[p] = "".join(
             open(os.path.join(pd, f)).read()

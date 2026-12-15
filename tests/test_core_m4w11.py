@@ -231,7 +231,15 @@ def test_w11_one_home_guard():
     # refusal arm included — the W11 law did NOT author a second path),
     # §1c keeps its single speaker at `_ex_cond`, and `discard_value`
     # exists ONLY as the shipped `_se_run` arm + its one caller.
-    cg = open(os.path.join(REPO, "blcc", "codegen.py")).read()
+    # M4 W23d {CLEAN-3} {F-03} RETARGET BY NAME: blcc/codegen.py moved into
+    # the blcc/codegen/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23d-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c m4w16 join).
+    cg = "".join(open(os.path.join(REPO, "blcc", "codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                        "codegen")))
+                if f.endswith(".py"))
     ec = open(os.path.join(REPO, "blcc", "expr_codegen.py")).read()
     assert cg.count("void value not ignored as it ought to be") == 2, \
         "§2.4c text grew a second home in codegen.py"

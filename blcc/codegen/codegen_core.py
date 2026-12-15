@@ -1,39 +1,24 @@
-# LINES reason: the function/statement tree walk also binds frames, temps and
-# local inits; splitting it further would duplicate the walk (§3 concern
-# boundary).
-"""Module-level emission of blcc's x86-64 emitter (ARCHITECTURE.md §3/§4/§6):
-collection pass, per-function frames, statements, the switch compare chain,
-and global .rodata/.data/.bss (§4: zero -> .bss, non-zero -> .data).
+# LINES reason: THE function/statement tree walk is ONE seam — the
+# retired blcc/codegen.py law rides this class: the walk also binds
+# frames, temps and local inits; splitting it further would duplicate
+# the walk (§3 concern boundary). The audit row F-03 ships the class
+# UNTOUCHED at one home; splitting a class across files is NOT a
+# mechanical move (method extraction rides the mixin precedent — w23b
+# type_map.py / w23c inliner_mixin.py law).
 
-Frame: pushq %rbp; movq %rsp,%rbp; subq $FRAME,%rsp, FRAME % 16 == 0, and
-expressions never push — so rsp is 16-byte aligned at every call (§6).
-Locals/params sit at fixed rbp offsets (§4); expression temporaries live at
-fixed 8,16,...(%rsp) slots, LIFO, the frame reserving the high-water mark
-(plus an 8-byte gap) once the body is done. Interning widths (§4) are the
-movsbq/movswq/movl+movslq/movq and movb/movw/movl/movq tables below.
-Expression emission: blcc/expr_codegen.py; type sizing/layout: blcc/types.py.
-"""
 from __future__ import annotations
 
 import dataclasses
+
 from typing import Dict, List, Optional, Tuple
 
 from blcc import ast
 from blcc.data import DataEmitter
 from blcc.expr_codegen import REG_ARGS, ExprEmitter, _fp
-# M4 W20d D-E3 (narrowed at the plain-suite measurement): the PURE-VALUE
-# builtin family — evaluate operands, write nothing. ONLY these may the
-# effect walk pass through; memory/IO builtins keep the base refusal.
-_W20D_PURE_BUILTINS = frozenset(
-    "__builtin_" + n + sfx
-    for n in ("popcount", "parity", "clz", "ctz", "ffs", "clrsb")
-    for sfx in ("", "l", "ll")) | frozenset((
-    "__builtin_bswap16", "__builtin_bswap32", "__builtin_bswap64",
-    "__builtin_expect", "__builtin_expect_with_pragma"))
 from blcc.i128 import mem8   # W-B: hi-limb address form (i128.py law)
 from blcc.inliner import InlinerMixin   # M4 W-P (MC 12705): THE inline pass
 from blcc.types import stmtexprs_in_expr, TypeMap, _roundup8, is_i128, is_unsigned, stmt_children
-from blcc.types import _FOLD_BARE_DECL, _fold_unsafe, _collect_idents  # W20 DCE-1: the
+from blcc.types import _fold_unsafe, _collect_idents  # W20 DCE-1: the
 #   dead-arm guard trio MOVED to types.py, the module both blcc.codegen and
 #   blcc.expr_codegen import (expr_codegen's own header law forbids it from
 #   importing this one) — ONE guard, consulted now by the statement `if`
@@ -42,43 +27,13 @@ from blcc.types import _FOLD_BARE_DECL, _fold_unsafe, _collect_idents  # W20 DCE
 from blcc.asmgen import AsmGenMixin
 from blcc import predef
 
-_STORE_OP = {1: "movb", 2: "movw", 4: "movl", 8: "movq"}
-_REG = {1: {"a": "%al", "c": "%cl", "d": "%dl"},
-        2: {"a": "%ax", "c": "%cx", "d": "%dx"},
-        4: {"a": "%eax", "c": "%ecx", "d": "%edx"},
-        8: {"a": "%rax", "c": "%rcx", "d": "%rdx"}}
-
-
-
-
-class _FnState:
-    def __init__(self, name: str):
-        self.name = name
-        self.lines: List[str] = []
-        # M4 W-AB COMMIT-0 (MC 12783): the entry CARRIES its raw declared
-        # type (slot 2, and slot 3 = "param" for parameters) so the
-        # const-store door resolves a store root without a parallel
-        # registry to drift — the block save/restore snapshots below
-        # move the WHOLE dict, and the raw type rides with the object.
-        # Layout/emission keep reading [0]/[1] exactly as before.
-        self.locals: Dict[str, tuple] = {}
-        # §1c (MC 12486): function-scope `static` locals — name to
-        # (asm-symbol, type, init, raw declared type). Checked BEFORE
-        # locals/globals everywhere: the static local SHADOWS the
-        # same-name global (gcc w4 law).
-        self.statics: Dict[str, tuple] = {}
-        self.frame = 0
-        self.temp_top = 0
-        self.temp_high = 0
-        self.epilogue = ".Lep"
-        self.var_save = None      # §2.7: rbp offset of the 48-byte area
-        # M3 §3.10 (L10): name → (shadow-slot rbp off, reg, STABLE?, type)
-        # for `register … asm("reg")` bind vars declared in THIS function
-        # (shadow slots are hidden locals — never .bss); reg → hidden
-        # callee-saved save slot for the §3.6-T bracket of this function.
-        self.regasms: Dict[str, tuple] = {}
-        self.asm_t: Dict[str, int] = {}
-
+from blcc.codegen.cg_tables import _W20D_PURE_BUILTINS, _STORE_OP, _REG, _W20D_MISS
+from blcc.codegen.fnstate import _FnState
+from blcc.codegen.fold_ok import _fold_ok
+from blcc.codegen.tail_reachable import _tail_reachable
+from blcc.codegen.w20_written import _w20_written
+from blcc.codegen.w20_qualified import _w20_qualified
+from blcc.codegen.switch_fallback import _SwitchFallback
 
 class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
     def __init__(self, tu: ast.TranslationUnit):
@@ -3189,111 +3144,7 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             elif isinstance(s, (ast.While, ast.DoWhile, ast.For)):
                 self._collect_cases([s.body], order, default)
 
-
-class _SwitchFallback(Exception):
-    """internal signal: case markers nested under if/loop bodies
-    (see _switch_marks) — constant dispatch falls back to the shipped
-    chain; never escapes _stmt_switch."""
-
-
 def compile_tu(tu: ast.TranslationUnit) -> str:
     """Translation unit -> module asm text (runtime blob is the driver's
     prefix; §3: runtime.py feeds codegen, codegen never imports it back)."""
     return Codegen(tu).compile()
-
-
-# ---------------------------------------------------------------------------
-def _fold_ok(n, k) -> bool:
-    """May the constant control `k` (non-None) fold the `ast.If` `n` away —
-    i.e. emit ONLY the arm `k` selects and discard the other? NAMED
-    conservative refusals, all of them: the shipped emission rides."""
-    keep = n.then if k != 0 else n.orelse
-    drop = n.orelse if k != 0 else n.then
-    if isinstance(keep, _FOLD_BARE_DECL) or isinstance(drop, _FOLD_BARE_DECL):
-        return False
-    return not _fold_unsafe(drop)
-
-
-def _tail_reachable(stmts):
-    """CL-6 guard: does a statement tail carry ANY re-entry surface —
-    a `Label:` statement (goto target), a `&&label` address node, or a
-    `case/default:` MARKER (the enclosing switch's compare chain jumps
-    to it by label — dropping the marker dangles the chain's `je`;
-    measured by the g02 W16 pin going RED, the W16 battery's teeth).
-    Dataclass-generic; True = keep the shipped emission UNMOVED."""
-    def walk(n):
-        if isinstance(n, (ast.Label, ast.LabelAddr, ast.LabelDecl,
-                          ast.Case, ast.CaseRange, ast.Default)):
-            return True
-        if dataclasses.is_dataclass(n) and not isinstance(n, type):
-            for f in dataclasses.fields(n):
-                v = getattr(n, f.name)
-                if isinstance(v, (list, tuple)):
-                    for x in v:
-                        if (dataclasses.is_dataclass(x)
-                                and not isinstance(x, type) and walk(x)):
-                            return True
-                elif (dataclasses.is_dataclass(v)
-                        and not isinstance(v, type) and walk(v)):
-                    return True
-        return False
-    return any(walk(s) for s in stmts)
-
-
-_W20D_MISS = object()          # M4 W20d D-E1 join: "edge carries no record"
-
-
-def _w20_written(node):
-    """Every name a statement subtree WRITES or lets escape (M4 W20 DCE-1
-    ROOT-3): plain and compound assignment, ++/--, an `&name` address
-    (the oracle may write through it, and it is how `va_start` reaches a
-    named parameter) and a nested declaration (its name SHADOWS the old
-    one, whose recorded value must not answer past the shadow). Dataclass-
-    generic like `_tail_reachable`; expression nodes are walked too, so a
-    write buried in a condition or a loop step is collected."""
-    out = set()
-
-    def walk(n):
-        if isinstance(n, (list, tuple)):
-            for x in n:
-                walk(x)
-            return
-        if not isinstance(n, ast.Node):
-            return
-        if isinstance(n, (ast.Assign, ast.AssignOp)) \
-                and isinstance(n.target, ast.Ident):
-            out.add(n.target.name)
-        elif isinstance(n, ast.IncDec) and isinstance(n.operand, ast.Ident):
-            out.add(n.operand.name)
-        elif isinstance(n, ast.Unary) and n.op == "&" \
-                and isinstance(n.operand, ast.Ident):
-            out.add(n.operand.name)
-        elif isinstance(n, ast.VarDecl):
-            out.add(n.name)
-        for f in n.__dataclass_fields__:
-            v = getattr(n, f, None)
-            if v is not None and v is not n:
-                walk(v)
-    walk(node)
-    return out
-
-
-def _w20_qualified(ty, qual) -> bool:
-    """Does a declared type carry `qual` anywhere (M4 W20 DCE-1 ROOT-3)?
-    Conservative on purpose: the emitter folds a READ of the local, and a
-    `volatile` read must never be answered from a map no matter where the
-    qualifier sits in the type."""
-    stack = [ty]
-    while stack:
-        cur = stack.pop()
-        if isinstance(cur, (list, tuple)):
-            stack.extend(cur)
-            continue
-        if isinstance(cur, ast.Qualified) and cur.qual == qual:
-            return True
-        if dataclasses.is_dataclass(cur) and not isinstance(cur, type):
-            for f in cur.__dataclass_fields__:
-                v = getattr(cur, f, None)
-                if v is not None and v is not cur:
-                    stack.append(v)
-    return False

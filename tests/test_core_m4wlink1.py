@@ -454,7 +454,15 @@ def test_wlink1_oh2_three_binding_homes():
     # else: exactly three `.weak {}` format sites in codegen (fn head,
     # object, alias), ZERO directive emission in the parser (the parser
     # only CAPTURES; binding is codegen's).
-    cg = open(os.path.join(REPO, "blcc", "codegen.py")).read()
+    # M4 W23d {CLEAN-3} {F-03} RETARGET BY NAME: blcc/codegen.py moved into
+    # the blcc/codegen/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23d-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c m4w16 join).
+    cg = "".join(open(os.path.join(REPO, "blcc", "codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                        "codegen")))
+                if f.endswith(".py"))
     assert cg.count('"    .weak {}"') == 3
     ps = open(os.path.join(REPO, "blcc", "parser.py")).read()
     assert '.weak {}' not in ps and '.globl {}' not in ps

@@ -514,7 +514,15 @@ def test_w18_oh1_one_home_guards():
     # homes; the D2 ')' terminators live ONLY in asmstmt's guards; the D3
     # designator-completion arm lives at the ONE fold home.
     ec = open(os.path.join(REPO, "blcc", "expr_codegen.py")).read()
-    cg = open(os.path.join(REPO, "blcc", "codegen.py")).read()
+    # M4 W23d {CLEAN-3} {F-03} RETARGET BY NAME: blcc/codegen.py moved into
+    # the blcc/codegen/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23d-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c m4w16 join).
+    cg = "".join(open(os.path.join(REPO, "blcc", "codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                        "codegen")))
+                if f.endswith(".py"))
     asm = open(os.path.join(REPO, "blcc", "asmstmt.py")).read()
     pr = open(os.path.join(REPO, "blcc", "parser.py")).read()
     assert "aty.is_union or" not in ec, "union exclusion still at the " \

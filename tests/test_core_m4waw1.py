@@ -241,7 +241,12 @@ def test_w2_fold_entry_consults_the_one_home():
     # .tmp/evidence/m4-w23c-verdict.md); the walk walks them too — dropping
     # the old files out would WEAKEN the one-home law. Counts UNMOVED in
     # scope and value (precedent e2045aa).
-    for p in ("inliner", "pp_tok"):
+    # M4 W23d {CLEAN-3} {F-03} RETARGET BY NAME: blcc/codegen.py became the
+    # blcc/codegen/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23d-verdict.md); the walk walks it too — the old
+    # single file was IN this scan domain, dropping it would WEAKEN the
+    # one-home law. hits/counts face UNMOVED (precedent e2045aa, w23c).
+    for p in ("inliner", "pp_tok", "codegen"):
         for f in sorted(os.listdir(os.path.join(REPO, "blcc", p))):
             if f.endswith(".py"):
                 pkg += "\n//%s/%s\n" % (p, f)

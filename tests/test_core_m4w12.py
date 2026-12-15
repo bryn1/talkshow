@@ -262,7 +262,15 @@ def test_w12_one_home_guard():
     # The §4 load sentence keeps its ONE speaker; the copy law stays in
     # its ONE home `_copy_block`; the init arm is the ONLY aggregate branch
     # in `_init_item` (no second copy path, no width table forked).
-    cg = open(os.path.join(REPO, "blcc", "codegen.py")).read()
+    # M4 W23d {CLEAN-3} {F-03} RETARGET BY NAME: blcc/codegen.py moved into
+    # the blcc/codegen/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23d-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c m4w16 join).
+    cg = "".join(open(os.path.join(REPO, "blcc", "codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                        "codegen")))
+                if f.endswith(".py"))
     assert cg.count('"cannot load a {}-byte value (§4)".format(sz)') == 1, \
         "the §4 load sentence grew a second home"
     seg = cg[cg.index("def _init_item"):cg.index("def _init_item") + 3000]
@@ -280,7 +288,15 @@ def test_w12_f2_witness_guard():
     # alone cannot see (the gate measured NO miscompile: "the
     # DISCRIMINATOR'S VOIDNESS ARM + INIT ARM are simply unwitnessed" —
     # this leg + x01/x03 close that hole deterministically).
-    cg = open(os.path.join(REPO, "blcc", "codegen.py")).read()
+    # M4 W23d {CLEAN-3} {F-03} RETARGET BY NAME: blcc/codegen.py moved into
+    # the blcc/codegen/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23d-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c m4w16 join).
+    cg = "".join(open(os.path.join(REPO, "blcc", "codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                        "codegen")))
+                if f.endswith(".py"))
     assert cg.count("if discard_value and self._se_void_value(n.value):") \
         == 1, "the voidness adjudication (m2 anchor) moved"
     assert cg.count("self._discarding = True\n            "

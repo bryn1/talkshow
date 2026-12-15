@@ -370,6 +370,14 @@ def test_w15_one_home_guard():
         "the NULL-chain arm is not entered from the one shipped door"
     assert p.count('"_fold_siblings"') == 1, \
         "the sibling door must sit in _const only"
-    c = open(os.path.join(REPO, "blcc", "codegen.py")).read()
+    # M4 W23d {CLEAN-3} {F-03} RETARGET BY NAME: blcc/codegen.py moved into
+    # the blcc/codegen/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23d-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c m4w16 join).
+    c = "".join(open(os.path.join(REPO, "blcc", "codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                        "codegen")))
+                if f.endswith(".py"))
     assert c.count("self._fold_siblings = ") == 2, \
         "the emit anchor must be ONE set + ONE clear"

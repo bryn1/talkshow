@@ -254,7 +254,12 @@ def _blcc_sources():
     d = os.path.join(REPO, "blcc")
     src = [(f, open(os.path.join(d, f)).read())
            for f in sorted(os.listdir(d)) if f.endswith(".py")]
-    for p in ("inliner", "pp_tok"):
+    # M4 W23d {CLEAN-3} {F-03} RETARGET BY NAME: blcc/codegen.py became the
+    # blcc/codegen/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23d-verdict.md); the walk walks it too — the old
+    # single file was IN this scan domain, dropping it would WEAKEN the
+    # one-home law. hits/counts face UNMOVED (precedent e2045aa, w23c).
+    for p in ("inliner", "pp_tok", "codegen"):
         pd = os.path.join(d, p)
         src += [("%s/%s" % (p, f), open(os.path.join(pd, f)).read())
                 for f in sorted(os.listdir(pd)) if f.endswith(".py")]
@@ -287,7 +292,15 @@ def test_both_doors_delegate_not_restate():
         "the DATA door must delegate to _scalar_brace (MC 12787)"
     assert not re.search(r"init\s*=\s*init\.items", code), \
         "the DATA door restates the collapse — second home (MC 12787)"
-    cg = open(os.path.join(REPO, "blcc", "codegen.py")).read()
+    # M4 W23d {CLEAN-3} {F-03} RETARGET BY NAME: blcc/codegen.py moved into
+    # the blcc/codegen/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23d-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c m4w16 join).
+    cg = "".join(open(os.path.join(REPO, "blcc", "codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                        "codegen")))
+                if f.endswith(".py"))
     arm = cg.split("def _init_local", 1)[1].split("def _zero_local", 1)[0]
     code = "\n".join(ln for ln in arm.splitlines()
                      if not ln.strip().startswith("#"))

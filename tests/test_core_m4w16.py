@@ -586,7 +586,15 @@ int main(void)
 
 def test_w16_one_home_guards():
     # ONE home per law (RED at base — the tip forms do not exist yet).
-    c = open(os.path.join(REPO, "blcc", "codegen.py")).read()
+    # M4 W23d {CLEAN-3} {F-03} RETARGET BY NAME: blcc/codegen.py moved into
+    # the blcc/codegen/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23d-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c m4w16 join).
+    c = "".join(open(os.path.join(REPO, "blcc", "codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                        "codegen")))
+                if f.endswith(".py"))
     assert c.count("jmp *%rax") == 1, "the indirect jump is ONE emission home"
     assert c.count("elif isinstance(n, ast.ComputedGoto)") == 1, \
         "the ComputedGoto statement arm is ONE home"

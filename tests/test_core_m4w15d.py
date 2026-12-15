@@ -371,7 +371,15 @@ def test_w15d_one_home_guard():
     assert p.count('"a flexible array member initializer is "') == 1, \
         "the supplied-flex refusal must enter the normalization home " \
         "exactly once"
-    c = open(os.path.join(REPO, "blcc", "codegen.py")).read()
+    # M4 W23d {CLEAN-3} {F-03} RETARGET BY NAME: blcc/codegen.py moved into
+    # the blcc/codegen/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23d-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c m4w16 join).
+    c = "".join(open(os.path.join(REPO, "blcc", "codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                        "codegen")))
+                if f.endswith(".py"))
     assert c.count("prev.is_static and d.is_static") == 1, \
         "the internal tentative arm is not the ONE shipped _collect door"
 
