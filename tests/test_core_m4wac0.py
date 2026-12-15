@@ -236,6 +236,19 @@ def test_const_store_walk_has_one_home():
         src = open(os.path.join(ROOT, "blcc", "types", rel)).read()
         if re.search(r"def _ro_lval\(", src):
             hits.append("types/" + rel)
+    # M4 W23c {CLEAN-2} {F-02}+{F-19} RETARGET BY NAME: blcc/inliner.py and
+    # blcc/pp_tok.py became the blcc/inliner/ and blcc/pp_tok/ packages
+    # byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23c-verdict.md); the walk walks them too — the old
+    # single files were IN this scan domain, dropping them would WEAKEN the
+    # one-home law. hits face UNMOVED (precedent e2045aa).
+    for p in ("inliner", "pp_tok"):
+        for rel in sorted(os.listdir(os.path.join(ROOT, "blcc", p))):
+            if not rel.endswith(".py"):
+                continue
+            src = open(os.path.join(ROOT, "blcc", p, rel)).read()
+            if re.search(r"def _ro_lval\(", src):
+                hits.append("%s/%s" % (p, rel))
     assert hits == ["expr_codegen.py"], \
         "the read-only store walk gained a second home: %s" % hits
     src = open(os.path.join(ROOT, "blcc", "expr_codegen.py")).read()

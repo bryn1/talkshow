@@ -603,7 +603,15 @@ def test_w16_one_home_guards():
     assert p.count("returning a 'function' is a ") == 1 and \
         p.count("returning an 'array' is a ") == 1, \
         "the §4 fn-return twin arms UNMOVED"
-    i = open(os.path.join(REPO, "blcc", "inliner.py")).read()
+    # M4 W23c {CLEAN-2} {F-02} RETARGET BY NAME: blcc/inliner.py moved into
+    # the blcc/inliner/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23c-verdict.md); the joined package is the
+    # SAME scan domain — the refuse sentence's count of 1 is UNMOVED in
+    # scope and value (precedent e2045aa).
+    i = "".join(open(os.path.join(REPO, "blcc", "inliner", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                        "inliner")))
+                if f.endswith(".py"))
     assert i.count("computed goto in the body stays the CALL law") == 1, \
         "the inline refuse is ONE home"
 

@@ -252,9 +252,21 @@ def test_named_residuals_keep_the_wall(name):
 # anywhere — even behaviorally identical — is the second-home the wave's
 # one-home plant writes and this gate turns RED.
 def _blcc_sources():
+    # M4 W23c {CLEAN-2} {F-02}+{F-19} RETARGET BY NAME: blcc/inliner.py and
+    # blcc/pp_tok.py moved into the blcc/inliner/ and blcc/pp_tok/ packages
+    # byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23c-verdict.md); the packages join the walk under
+    # "pkg/module.py" names — the old single files were IN this scan domain,
+    # dropping them would WEAKEN the one-home law. hits face UNMOVED
+    # (precedent e2045aa).
     d = os.path.join(REPO, "blcc")
-    return [(f, open(os.path.join(d, f)).read())
-            for f in sorted(os.listdir(d)) if f.endswith(".py")]
+    src = [(f, open(os.path.join(d, f)).read())
+           for f in sorted(os.listdir(d)) if f.endswith(".py")]
+    for p in ("inliner", "pp_tok"):
+        pd = os.path.join(d, p)
+        src += [("%s/%s" % (p, f), open(os.path.join(pd, f)).read())
+                for f in sorted(os.listdir(pd)) if f.endswith(".py")]
+    return src
 
 
 def test_static_root_law_has_one_home():

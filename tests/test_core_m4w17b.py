@@ -253,6 +253,17 @@ def _blcc_sources():
     src["types"] = "".join(
         open(os.path.join(td, f)).read()
         for f in sorted(os.listdir(td)) if f.endswith(".py"))
+    # M4 W23c {CLEAN-2} {F-02}+{F-19} RETARGET BY NAME: blcc/inliner.py and
+    # blcc/pp_tok.py moved into the blcc/inliner/ and blcc/pp_tok/ packages
+    # byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23c-verdict.md); each package joins under its key in
+    # module-name order == the original single file's content domain. Law
+    # UNMOVED, never weakened (precedent e2045aa).
+    for p in ("inliner", "pp_tok"):
+        pd = os.path.join(d, p)
+        src[p] = "".join(
+            open(os.path.join(pd, f)).read()
+            for f in sorted(os.listdir(pd)) if f.endswith(".py"))
     return src
 
 

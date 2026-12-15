@@ -235,6 +235,17 @@ def test_w2_fold_entry_consults_the_one_home():
         if f.endswith(".py"):
             pkg += "\n//types/%s\n" % f
             pkg += open(os.path.join(REPO, "blcc", "types", f)).read()
+    # M4 W23c {CLEAN-2} {F-02}+{F-19} RETARGET BY NAME: blcc/inliner.py and
+    # blcc/pp_tok.py became the blcc/inliner/ and blcc/pp_tok/ packages
+    # byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23c-verdict.md); the walk walks them too — dropping
+    # the old files out would WEAKEN the one-home law. Counts UNMOVED in
+    # scope and value (precedent e2045aa).
+    for p in ("inliner", "pp_tok"):
+        for f in sorted(os.listdir(os.path.join(REPO, "blcc", p))):
+            if f.endswith(".py"):
+                pkg += "\n//%s/%s\n" % (p, f)
+                pkg += open(os.path.join(REPO, "blcc", p, f)).read()
     assert pkg.count("def _types_compatible") == 1, (
         "a SECOND identity-law evaluator was authored — the §2.12 law has "
         "ONE home (CompatLawMixin._types_compatible)")
