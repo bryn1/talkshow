@@ -56,7 +56,7 @@ rule as applied, wave by wave, is:
   each split **behavior-neutral at the import site**: every existing
   `from blcc.types import X`, `blcc.types.X`, `from blcc.parser import …`
   (etc.) keeps working verbatim, including the lazy method-body imports that
-  carry the existing `codegen ↔ types` cycle. `docs/ARCHITECTURE.md` §4 still
+  carry the existing `codegen ↔ types` cycle. `docs/ARCHITECTURE.md` §3 still
   names the modules by their old `blcc/parser.py` / `blcc/types.py` paths — and
   those references keep resolving, because the package face re-exposes the same
   names. (A handful of *test* files that opened the old paths as text had their
@@ -105,7 +105,7 @@ sealed face `tests/fixtures/m4waz2/accepted-672-shas-w21h.json`:
 
 - **names SET-EQUAL** — the set of accepted compile units is unchanged;
 - **rc-hist EXACT `{0:672, 3:5, 2:29}`** — the per-stream exit-code histogram is
-  bit-for-bit the same (672 accepted, 5 link-stage `rc=3`, 29 loud `rc=2`
+  bit-for-bit the same (672 accepted, 5 `as`-stage (`as`-reject) `rc=3`, 29 loud `rc=2`
   rejects);
 - **MOVED=EMPTY** — of all the accepted kernel objects, the set whose bytes
   *differed* from the accepted face is **empty**. In plain terms: after the
