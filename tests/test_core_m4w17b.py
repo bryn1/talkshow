@@ -269,7 +269,14 @@ def _blcc_sources():
     # .tmp/evidence/m4-w23e-verdict.md); the package joins under its key in
     # module-name order == the original single file's content domain (w23c/
     # w23d shape). Law UNMOVED, never weakened (precedent e2045aa).
-    for p in ("inliner", "pp_tok", "codegen", "parser"):
+    # M4 W23g {CLEAN-6} {F-06} RETARGET BY NAME: blcc/pp_expand.py became the
+    # blcc/pp_expand/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23g-verdict.md); the package joins this walk — the old
+    # single file was IN this scan domain, dropping it would WEAKEN the
+    # one-home law. hits/counts face UNMOVED (precedent e2045aa + w23c/
+    # w23d/w23e/w23f joins).
+    for p in ("inliner", "pp_tok", "codegen", "parser",
+               "pp_expand"):
         pd = os.path.join(d, p)
         src[p] = "".join(
             open(os.path.join(pd, f)).read()

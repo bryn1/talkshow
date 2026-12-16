@@ -241,9 +241,19 @@ def test_the_width0_law_lives_in_exactly_two_homes():
     # domain: the old parser.py exclusion rode the KEY name ("parser" in
     # the excludes covers the package dir too — os.listdir never yields a
     # file named parser.py).
+    # M4 W23g {CLEAN-6} {F-06} RETARGET BY NAME: blcc/pp_expand.py moved
+    # into the blcc/pp_expand/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23g-verdict.md). The "pp_expand" key now holds
+    # the joined package — the SAME scan domain, counts UNMOVED in scope and
+    # value (the w23b "types" / w23e "parser" precedent above). The strays
+    # walk below keeps its w23b-accepted listdir domain (disclosed, same as
+    # waves 1-5): the old pp_expand.py was OUTSIDE this srcs pair at base too.
     srcs = {"parser": "".join(open(os.path.join(d, "parser", f)).read()
                               for f in sorted(os.listdir(os.path.join(
                                   d, "parser"))) if f.endswith(".py")),
+            "pp_expand": "".join(open(os.path.join(d, "pp_expand", f)).read()
+                                 for f in sorted(os.listdir(os.path.join(
+                                     d, "pp_expand"))) if f.endswith(".py")),
             "types": "".join(open(os.path.join(d, "types", f)).read()
                              for f in sorted(os.listdir(os.path.join(
                                  d, "types"))) if f.endswith(".py"))}

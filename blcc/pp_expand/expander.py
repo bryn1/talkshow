@@ -1,50 +1,35 @@
-"""Token-stream macro expansion for the M1 preprocessor (plan R7–R9, R14,
-R15, R18, R19).
+# LINES reason: the expansion recursion, prescan, substitution and
+# paste pass tokens through ONE cursor chain — the retired
+# blcc/pp_expand.py law rides this class: splitting the cursor
+# further would thread it through two files. MC 12775 split the
+# argument-collection/prescan law out to blcc/pp_args.py
+# (PpArgsMixin) and the stream-item primitives to blcc/pp_tok.py
+# (re-exported through this package's __init__) — both MOVED
+# VERBATIM; dead item_ws deleted (D8, zero callers). The audit row
+# F-06 ships the class UNTOUCHED at ONE home (its PpArgsMixin base
+# IS behavior; the class is not the doctrine violation — the eight
+# top-level funcs are); splitting a class across files is NOT a
+# mechanical move (method extraction rides the mixin precedent —
+# w23b type_map.py / w23c inliner_mixin.py / w23d codegen_core.py /
+# w23e parser_core.py / w23f expr_emitter.py law).
 
-LINES reason (466 > 400): the expansion recursion, prescan,
-substitution and paste pass tokens through ONE cursor chain; splitting
-would thread the same cursor through two files. MC 12775 split the
-argument-collection/prescan law out to blcc/pp_args.py (PpArgsMixin) and
-the stream-item primitives to blcc/pp_tok.py (re-exported here) — both
-MOVED VERBATIM; dead item_ws deleted (D8, zero callers).
-
-Concern: given pre-tokenized tokens + the macro table,
-produce the fully expanded token list — `##` paste (result rescanned), `#`
-stringify (prescan-exempt operand, whitespace runs collapse), GNU variadic
-`...` spellings with `, ## __VA_ARGS__` comma-swallow, blue-paint self-
-reference hiding, and the __LINE__/__FILE__/__COUNTER__/_Pragma/__has_attribute
-builtin hooks fired at the USE SITE inside the rescan. No directives, no
-files, no expression grammar. stdlib-only.
-
-Oracle posture (gcc 11.4, probed this card): arguments of a plain parameter
-are prescanned with a FRESH hidden set (F(F(1)) → 1+1+1); the replacement
-list is spliced into the stream and rescanned IN PLACE, blue paint carried
-PER TOKEN (mutual cycles stop silently, the identifier survives, exit 0 —
-test_paste/ga rows pin it; a name PRODUCED by an expansion is a fresh token
-with the producing chain's extras, never painted by them — F-3/MC 12436);
-a paste operand is used RAW (no prescan). A runaway (non-cyclic, doubling)
-expansion still raises the §8 pp diagnostic.
-"""
 from __future__ import annotations
 
 import re
-from typing import Callable, Dict, FrozenSet, List, Optional, Set, Tuple, Union
+from typing import Callable, Dict, List, Optional, Set
 
 from blcc.lexer import DiagError
 from blcc.pp_args import PpArgsMixin
 from blcc.pp_tok import Item, is_ws, plain
+from blcc.pp_expand.canon_attr import canon_attr
+from blcc.pp_expand.decode_string import decode_string
+from blcc.pp_expand.escape_string import escape_string
+from blcc.pp_expand.is_id import is_id
+from blcc.pp_expand.macro import Macro
+from blcc.pp_expand.tokenize import tokenize
+from blcc.pp_expand._stringify import _stringify
+from blcc.pp_expand._wrap import _wrap
 
-# One chunk: string | char | identifier | pp-number-ish | multi-char operator
-# | whitespace | other. Multi-char operators stay ONE token so pp_eval sees
-# '=='/'<<'/'&&' whole. Comments never reach here (pp strips them in pass 1,
-# R21).
-_CHUNK_RE = re.compile(
-    r'"(?:\\.|[^"\\])*"?|\'(?:\\.|[^\'\\])*\'?'
-    r"|[A-Za-z_][A-Za-z0-9_]*|[0-9][0-9A-Za-z_.]*|\s+"
-    r"|<<=|>>=|\.\.\.|->|\+\+|--|<<|>>|&&|\|\||==|!=|<=|>=|\+=|-=|\*=|/="
-    r"|%=|&=|\^=|\|=|##|.", re.S)
-
-_ID_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*$")
 _MAX_EXPANSIONS = 4000000      # runaway (doubling) guard, not a depth cap
 _PASTE_ONE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[0-9][0-9A-Za-z_.]*")
 # A paste join that is ONE valid token without being an identifier/pp-number:
@@ -55,78 +40,6 @@ _PASTE_ONE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*|[0-9][0-9A-Za-z_.]*")
 _PASTE_JOIN = re.compile(
     r"<<=|>>=|\.\.\.|->|\+\+|--|<<|>>|&&|\|\||==|!=|<=|>=|\+=|-=|\*=|/="
     r"|\.[0-9][0-9A-Za-z_.]*", re.S)
-
-
-def tokenize(text: str) -> List[str]:
-    return _CHUNK_RE.findall(text) or []
-
-
-def is_id(tok: str) -> bool:
-    return bool(_ID_RE.match(tok))
-
-
-class Macro:
-    """One macro. kind: std | line | file | base | counter | date | time |
-    hasattr | pragma. params None = object-like; variadic = tail exists;
-    var_name = the name the tail tokens answer to (R15: `x...` names it,
-    `...` spells it __VA_ARGS__)."""
-
-    def __init__(self, name: str, body: List[str],
-                 params: Optional[List[str]], variadic: bool = False,
-                 kind: str = "std", builtin: bool = False,
-                 var_name: str = "__VA_ARGS__"):
-        self.name = name
-        self.body = body
-        self.params = params
-        self.variadic = variadic
-        self.var_name = var_name
-        self.kind = kind
-        self.builtin = builtin
-
-
-def canon_attr(name: str) -> str:
-    """gcc normalizes __x__, _x_, x to the same attribute name."""
-    n = name
-    while n.startswith("_") and n.endswith("_") and len(n) > 2:
-        n = n[1:-1]
-    return n
-
-
-_EMPTY = frozenset()
-
-def _wrap(items: List[Item], extras: Set[str]) -> List[Item]:
-    """Blue-paint the produced tokens: every token of a replacement list
-    becomes (token, extras), hidden ONLY against those macro names — the
-    macro being expanded plus everything already hidden at its use site.
-    The OUTER continuation is never wrapped (F-3/MC 12436: the old
-    set-scoped hiding is exactly what made the hide-then-emit boundary
-    swallow invocations of expansion-produced names)."""
-    ex = frozenset(extras)
-    return [(plain(it), (it[1] if isinstance(it, tuple) else _EMPTY) | ex)
-            for it in items]
-
-
-def escape_string(s: str) -> str:
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-def decode_string(tok: str) -> str:
-    """Decoded content of a str token: only \" \\ escapes decoded (the
-    pragma text is re-emitted as bytes, not as C string values)."""
-    body = tok[1:-1] if tok.startswith('"') and tok.endswith('"') else tok
-    out: List[str] = []
-    i = 0
-    while i < len(body):
-        c = body[i]
-        if c == "\\" and i + 1 < len(body):
-            e = body[i + 1]
-            out.append({"n": "\n", "t": "\t", "\\": "\\", '"': '"'}.get(e,
-                                                                  "\\" + e))
-            i += 2
-            continue
-        out.append(c)
-        i += 1
-    return "".join(out)
 
 
 class Expander(PpArgsMixin):
@@ -450,32 +363,3 @@ class Expander(PpArgsMixin):
         if tail:
             out.extend(tail)               # raw argument remainder (above)
         return j
-
-
-def _stringify(arg: List[Item]) -> str:
-    parts: List[str] = []
-    ws = False
-    for item in arg:
-        t = plain(item)
-        if is_ws(t):
-            ws = parts
-            continue
-        if parts and ws:
-            parts.append(" ")
-        if t.startswith('"'):
-            parts.append(decode_string_raw(t))   # quotes escaped, not re-wrapped
-        else:
-            parts.append(t)
-        ws = False
-    return '"' + "".join(parts) + '"'
-
-
-def decode_string_raw(tok: str) -> str:
-    """Stringify keeps the operand's bytes but escapes quote/backslash — the
-    WHOLE token including its own quotes (gcc: `"a"` stringifies to `"\"a\""`)."""
-    out: List[str] = []
-    for c in tok:
-        if c in '"\\':
-            out.append("\\")
-        out.append(c)
-    return "".join(out)

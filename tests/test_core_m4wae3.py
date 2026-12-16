@@ -192,6 +192,16 @@ def test_ext_refs_is_the_one_deferral_home():
     srcs["parser"] = "".join(
         open(os.path.join(pd, f)).read()
         for f in sorted(os.listdir(pd)) if f.endswith(".py"))
+    # M4 W23g {CLEAN-6} {F-06} RETARGET BY NAME: blcc/pp_expand.py became the
+    # blcc/pp_expand/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23g-verdict.md); the walk walks it too — the old
+    # single file was IN this scan domain, dropping it would WEAKEN the
+    # one-home law. hits/counts face UNMOVED (precedent e2045aa, w23c/d/e/f
+    # joins; the w23e parser join above).
+    pd = os.path.join(d, "pp_expand")
+    srcs["pp_expand"] = "".join(
+        open(os.path.join(pd, f)).read()
+        for f in sorted(os.listdir(pd)) if f.endswith(".py"))
     anchors = [(f, m.start()) for f, s in srcs.items()
                for m in re.finditer(r"self\._ext_refs\.setdefault\(", s)]
     assert len(anchors) == 2 and all(f == "parser" for f, _ in anchors), \

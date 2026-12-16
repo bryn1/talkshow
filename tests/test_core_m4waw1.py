@@ -259,7 +259,14 @@ def test_w2_fold_entry_consults_the_one_home():
     # `_types_compatible` consult, now expr_emitter.py), dropping it would
     # WEAKEN the one-home law. hits/counts face UNMOVED (precedent e2045aa,
     # w23c/w23d/w23e).
-    for p in ("inliner", "pp_tok", "codegen", "parser", "expr_codegen"):
+    # M4 W23g {CLEAN-6} {F-06} RETARGET BY NAME: blcc/pp_expand.py became the
+    # blcc/pp_expand/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23g-verdict.md); the package joins this walk — the old
+    # single file was IN this scan domain, dropping it would WEAKEN the
+    # one-home law. hits/counts face UNMOVED (precedent e2045aa + w23c/
+    # w23d/w23e/w23f joins).
+    for p in ("inliner", "pp_tok", "codegen", "parser",
+               "expr_codegen", "pp_expand"):
         for f in sorted(os.listdir(os.path.join(REPO, "blcc", p))):
             if f.endswith(".py"):
                 pkg += "\n//%s/%s\n" % (p, f)

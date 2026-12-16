@@ -324,6 +324,25 @@ def test_tf_eight_homes_are_six_and_the_twin_tag_rides_two():
                            src.count(norm(_TAG))))
             scoped.append(("expr_codegen/%s" % f,
                            src.count(norm(_BLCC_ONLY))))
+    # M4 W23g {CLEAN-6} {F-06} RETARGET BY NAME: blcc/pp_expand.py moved
+    # into the blcc/pp_expand/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23g-verdict.md) — the package joins the walk
+    # BEFORE the top-level files (precedent w23f expr_codegen join above).
+    # Census contribution of the pp_expand family VERIFIED ZERO (grep at the
+    # original: 0 "is not a 'function'…" sentences, 0 twin tags, 0 blcc-only
+    # scoping) — homes == 6 and both lists UNMOVED in scope, order and value.
+    for f in sorted(os.listdir(os.path.join(BLCC_DIR, "pp_expand"))):
+        if not f.endswith(".py"):
+            continue
+        src = norm(open(os.path.join(BLCC_DIR, "pp_expand",
+                                   f)).read())
+        n = src.count(norm("is not a 'function' or a 'function"))
+        homes += n
+        if n:
+            tagged.append(("pp_expand/%s" % f,
+                           src.count(norm(_TAG))))
+            scoped.append(("pp_expand/%s" % f,
+                           src.count(norm(_BLCC_ONLY))))
     for f in sorted(os.listdir(BLCC_DIR)):
         if not f.endswith(".py"):
             continue
