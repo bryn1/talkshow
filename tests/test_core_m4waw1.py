@@ -265,7 +265,13 @@ def test_w2_fold_entry_consults_the_one_home():
     # single file was IN this scan domain, dropping it would WEAKEN the
     # one-home law. hits/counts face UNMOVED (precedent e2045aa + w23c/
     # w23d/w23e/w23f joins).
-    for p in ("inliner", "pp_tok", "codegen", "parser",
+    # M4 W23h {CLEAN-7} {F-07} RETARGET BY NAME: blcc/asmstmt.py became the
+    # blcc/asmstmt/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23h-verdict.md); the package joins this walk — the
+    # old single file was IN this scan domain, dropping it would WEAKEN the
+    # one-home law. hits/counts face UNMOVED (precedent e2045aa + w23c/
+    # w23d/w23e/w23f/w23g joins).
+    for p in ("asmstmt", "inliner", "pp_tok", "codegen", "parser",
                "expr_codegen", "pp_expand"):
         for f in sorted(os.listdir(os.path.join(REPO, "blcc", p))):
             if f.endswith(".py"):

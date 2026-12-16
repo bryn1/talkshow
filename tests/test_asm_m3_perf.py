@@ -69,7 +69,15 @@ def test_asm_tu_tokenizes_exactly_once():
 
 
 def test_asm_modules_introduce_no_second_pass():
-    for mod in ("asmstmt.py", "asmgen.py", "asmsub.py"):
+    # M4 W23h {CLEAN-7} {F-07} RETARGET BY NAME: blcc/asmstmt.py became the
+    # blcc/asmstmt/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23h-verdict.md); the whole-domain walk now walks
+    # EVERY package file — never weakened; per-file assertions UNMOVED
+    # (precedent e2045aa, w23c-w23g joins).
+    asmmods = ["asmstmt/" + f for f in
+               sorted(os.listdir(os.path.join(ROOT, "blcc", "asmstmt")))
+               if f.endswith(".py")]
+    for mod in asmmods + ["asmgen.py", "asmsub.py"]:
         text = open(os.path.join(ROOT, "blcc", mod),
                     encoding="utf-8").read()
         assert ".tokenize()" not in text, mod
@@ -78,8 +86,13 @@ def test_asm_modules_introduce_no_second_pass():
     # the ONE expression entry the asm engine uses is the shared parser
     # seam already owned by the expression emitter (operands are parsed
     # exactly once, in the grammar module):
-    text = open(os.path.join(ROOT, "blcc", "asmstmt.py"),
-                encoding="utf-8").read()
+    # M4 W23h {CLEAN-7} {F-07} RETARGET BY NAME: the joined package is the
+    # SAME scan domain — the ONE parse_expression( seam is UNMOVED in scope
+    # and value (it rides asmstmt/asm_parse_mixin.py).
+    text = "".join(open(os.path.join(ROOT, "blcc", "asmstmt", f),
+                        encoding="utf-8").read()
+                   for f in sorted(os.listdir(os.path.join(
+                       ROOT, "blcc", "asmstmt"))) if f.endswith(".py"))
     assert text.count("parse_expression(") == 1
 
 

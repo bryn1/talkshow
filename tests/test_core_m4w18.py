@@ -531,7 +531,15 @@ def test_w18_oh1_one_home_guards():
                 for f in sorted(os.listdir(os.path.join(REPO, "blcc",
                                                         "codegen")))
                 if f.endswith(".py"))
-    asm = open(os.path.join(REPO, "blcc", "asmstmt.py")).read()
+    # M4 W23h {CLEAN-7} {F-07} RETARGET BY NAME: blcc/asmstmt.py moved into
+    # the blcc/asmstmt/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23h-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c/w23d/w23e/w23f joins).
+    asm = "".join(open(os.path.join(REPO, "blcc", "asmstmt", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                    "asmstmt")))
+                if f.endswith(".py"))
     # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py moved into
     # the blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY,
     # verdict .tmp/evidence/m4-w23e-verdict.md); the joined package is the
