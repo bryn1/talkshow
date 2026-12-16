@@ -150,11 +150,29 @@ every wave — machine-verified counts live in LEDGER.md.
   current first wall, and every live count.
 - `docs/ARCHITECTURE.md` — the pinned executable contract, versioned in git
   history (repo history is the version store).
+- `docs/CODELAYOUT.md` — the engine's file-layout doctrine (1 function per
+  file) as applied, the current package map, and what each wave's proof means.
 - `docs/KERNEL-GAPS.md` — the M0b corpus gap-sweep report;
   `scripts/kernel-harness/HARNESS.md` — harness legs, hashes, boot proof.
 - Per-wave evidence transcripts and verdict files live outside the repo
   (host evidence dirs referenced by the Mission Control card named in each
   LEDGER row); sealed expectations ride as fixtures under `tests/fixtures/`.
+
+## Clean code: one function per file (owner doctrine)
+
+The engine tree is laid out to an owner rule, verbatim: *"Clean code audit with
+1 function per file doctrine, tech writer for documentation and readme/about and
+then defconfig."* — **owner ruling 2026-12-15**. As applied: at most one
+top-level function per module; a class stays whole in a module of its own (a
+class is not a function); module data tables live in one home every reader
+imports; and each package's `__init__.py` re-exports the full old surface so no
+import site changes. The splits are mechanical and **proved** behavior-neutral:
+after every wave the kernel-object harvest is byte-identical to the sealed
+accepted face (the harvest's `MOVED` set is empty — the compiler emits exactly
+the same machine-code bytes as before the split). See
+[`docs/CODELAYOUT.md`](docs/CODELAYOUT.md) for the rule in full, the current
+package map, and the program's wave status; the per-wave receipts live in
+`LEDGER.md`.
 
 ## Project scale (measured 2026-12-11T23:03Z)
 
