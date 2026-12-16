@@ -312,7 +312,15 @@ def test_waq_one_home_the_cond_law_has_two_sites_not_three():
         "the old one-void LOUD survived — the SHIPPED home must be EXTENDED, "
         "not re-plugged beside a second path")
     assert src.count("def _cond_ty") == 1, "two cond-type homes"
-    xsrc = open(os.path.join(REPO, "blcc", "expr_codegen.py")).read()
+    # M4 W23f {CLEAN-5} {F-05} RETARGET BY NAME: blcc/expr_codegen.py moved
+    # into the blcc/expr_codegen/ package byte-verbatim (harvest 706
+    # MOVED=EMPTY, verdict .tmp/evidence/m4-w23f-verdict.md); the joined
+    # package is the SAME scan domain — every count below is UNMOVED in
+    # scope and value (precedent e2045aa + w23c/w23d/w23e joins).
+    xsrc = "".join(open(os.path.join(REPO, "blcc", "expr_codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                    "expr_codegen")))
+                if f.endswith(".py"))
     assert xsrc.count("def _ex_cond") == 1, "two conditional emitters"
     assert xsrc.count("void value not ignored as it ought to be") == 1, (
         "the §2.4c sentence must be spoken by ONE cond use-home — a second "

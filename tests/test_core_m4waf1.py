@@ -305,6 +305,25 @@ def test_tf_eight_homes_are_six_and_the_twin_tag_rides_two():
     homes = 0
     tagged = []
     scoped = []
+    # M4 W23f {CLEAN-5} {F-05} RETARGET BY NAME: blcc/expr_codegen.py moved
+    # into the blcc/expr_codegen/ package byte-verbatim (harvest 706
+    # MOVED=EMPTY, verdict .tmp/evidence/m4-w23f-verdict.md) — the package
+    # joins the walk BEFORE the top-level files, so the §8 census keeps
+    # the original alphabetical position of the former expr_codegen.py
+    # (precedent w23b types/type_map.py join). homes and every per-file
+    # count UNMOVED in scope and value (precedent e2045aa).
+    for f in sorted(os.listdir(os.path.join(BLCC_DIR, "expr_codegen"))):
+        if not f.endswith(".py"):
+            continue
+        src = norm(open(os.path.join(BLCC_DIR, "expr_codegen",
+                                   f)).read())
+        n = src.count(norm("is not a 'function' or a 'function"))
+        homes += n
+        if n:
+            tagged.append(("expr_codegen/%s" % f,
+                           src.count(norm(_TAG))))
+            scoped.append(("expr_codegen/%s" % f,
+                           src.count(norm(_BLCC_ONLY))))
     for f in sorted(os.listdir(BLCC_DIR)):
         if not f.endswith(".py"):
             continue
@@ -333,10 +352,12 @@ def test_tf_eight_homes_are_six_and_the_twin_tag_rides_two():
     assert homes == 6, "the §8 sentence moved homes: %d emission sites " \
         "(expected 6: 4 parser + 1 codegen + 1 types — W-AG COMMIT-0 " \
         "gave the name arm its scoped face)" % homes
-    assert tagged == [("expr_codegen.py", 0), ("expr_parser.py", 2),
+    assert tagged == [("expr_codegen/expr_emitter.py", 0),
+                      ("expr_parser.py", 2),
                       ("types/type_map.py", 0)], \
         "the oracle tag drifted off its measured arms: %r" % tagged
-    assert dict(scoped) == {"expr_codegen.py": 1, "expr_parser.py": 2,
+    assert dict(scoped) == {"expr_codegen/expr_emitter.py": 1,
+                            "expr_parser.py": 2,
                             "types/type_map.py": 1}, \
         "the scoped blcc-only sentence must ride every unmeasured " \
         "arm: %r" % scoped

@@ -142,8 +142,15 @@ def test_f2_codegen_home_carries_no_oracle_tag():
     # blcc/parser/ package, so parser_mod.__file__ is the package __init__ —
     # one more dirname to reach the blcc/ home the probe walks (the file
     # OPENED and both assertions below are UNMOVED).
-    src = open(os.path.join(os.path.dirname(
-        os.path.dirname(parser_mod.__file__)), "expr_codegen.py")).read()
+    # M4 W23f {CLEAN-5} {F-05} RETARGET BY NAME: blcc/expr_codegen.py became
+    # the blcc/expr_codegen/ package (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23f-verdict.md); the blcc home is derived the SAME
+    # way from parser_mod.__file__, and the joined package is the SAME scan
+    # domain — both assertions below are UNMOVED (precedent w23e, e2045aa).
+    _d = os.path.join(os.path.dirname(
+        os.path.dirname(parser_mod.__file__)), "expr_codegen")
+    src = "".join(open(os.path.join(_d, f)).read()
+                  for f in sorted(os.listdir(_d)) if f.endswith(".py"))
     assert "§8 — blcc-only: parse-mirror and codegen" in src, \
         "the scoped codegen sentence is gone — what replaced it?"
     assert "\"pointer' (§8 — gcc rc1 twin)\"" not in src, \

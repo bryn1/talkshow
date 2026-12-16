@@ -171,7 +171,15 @@ def test_wam_value_conv_one_home():
     assert ag.count('if o.vslot is not None and o.reg != "rax":') == 1, (
         "the placement value-restoration is not ONE site — a second "
         "park-place is the second mechanism this law forbids")
-    ec = open(os.path.join(REPO, "blcc", "expr_codegen.py")).read()
+    # M4 W23f {CLEAN-5} {F-05} RETARGET BY NAME: blcc/expr_codegen.py moved
+    # into the blcc/expr_codegen/ package byte-verbatim (harvest 706
+    # MOVED=EMPTY, verdict .tmp/evidence/m4-w23f-verdict.md); the joined
+    # package is the SAME scan domain — every count below is UNMOVED in
+    # scope and value (precedent e2045aa + w23c/w23d/w23e joins).
+    ec = "".join(open(os.path.join(REPO, "blcc", "expr_codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                    "expr_codegen")))
+                if f.endswith(".py"))
     assert "def _asm_value_conv" not in ec, (
         "the mode-test was smuggled into the value-as-address family — "
         "wl06 pins that home LOOSE by the gcc oracle")

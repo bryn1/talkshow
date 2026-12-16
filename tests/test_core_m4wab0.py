@@ -337,7 +337,15 @@ def test_store_door_rides_all_three_homes():
     """One law, one helper: `=`, compound `op=` and `++/--` all route
     through `_ro_lval` — a door removed from any store home is the plant
     the battery rows answer, and this text leg names the three doors."""
-    src = open(os.path.join(REPO, "blcc", "expr_codegen.py")).read()
+    # M4 W23f {CLEAN-5} {F-05} RETARGET BY NAME: blcc/expr_codegen.py moved
+    # into the blcc/expr_codegen/ package byte-verbatim (harvest 706
+    # MOVED=EMPTY, verdict .tmp/evidence/m4-w23f-verdict.md); the joined
+    # package is the SAME scan domain — every count below is UNMOVED in
+    # scope and value (precedent e2045aa + w23c/w23d/w23e joins).
+    src = "".join(open(os.path.join(REPO, "blcc", "expr_codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                    "expr_codegen")))
+                if f.endswith(".py"))
     for door in ("def _ex_assign(self", "def _ex_assignop(self",
                  "def _ex_incdec(self"):
         arm = src.split(door, 1)

@@ -516,7 +516,15 @@ def test_wam_door_home_is_one_site():
     # there is LOOSE by the oracle). The HOME plant (fix smuggled into
     # _emit_addr) lands on this leg RED.
     ag = open(os.path.join(REPO, "blcc", "asmgen.py")).read()
-    ec = open(os.path.join(REPO, "blcc", "expr_codegen.py")).read()
+    # M4 W23f {CLEAN-5} {F-05} RETARGET BY NAME: blcc/expr_codegen.py moved
+    # into the blcc/expr_codegen/ package byte-verbatim (harvest 706
+    # MOVED=EMPTY, verdict .tmp/evidence/m4-w23f-verdict.md); the joined
+    # package is the SAME scan domain — every count below is UNMOVED in
+    # scope and value (precedent e2045aa + w23c/w23d/w23e joins).
+    ec = "".join(open(os.path.join(REPO, "blcc", "expr_codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                    "expr_codegen")))
+                if f.endswith(".py"))
     assert ag.count("def _asm_matable") == 1, "the matable law is not ONE home"
     body = ec[ec.index("def _emit_addr"):]
     nxt = body.find("\n    def ", 1)

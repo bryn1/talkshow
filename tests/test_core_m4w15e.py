@@ -512,7 +512,15 @@ def test_w15e_one_home_guards():
     assert t.count("self._null_ptr_arm(") == 2, \
         "the conditional's pointer arm answers NPC through the ONE " \
         "predicate, both spellings"
-    e = open(os.path.join(REPO, "blcc", "expr_codegen.py")).read()
+    # M4 W23f {CLEAN-5} {F-05} RETARGET BY NAME: blcc/expr_codegen.py moved
+    # into the blcc/expr_codegen/ package byte-verbatim (harvest 706
+    # MOVED=EMPTY, verdict .tmp/evidence/m4-w23f-verdict.md); the joined
+    # package is the SAME scan domain — every count below is UNMOVED in
+    # scope and value (precedent e2045aa + w23c/w23d/w23e joins).
+    e = "".join(open(os.path.join(REPO, "blcc", "expr_codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                    "expr_codegen")))
+                if f.endswith(".py"))
     assert e.count("def _arith_scale") == 1, \
         "the arithmetic scale is ONE helper"
     assert e.count("self._arith_scale(") == 3, \

@@ -1,19 +1,12 @@
 # LINES reason: expression EMISSION dispatches on node class with the shared
 # intern-in-%rax convention; splitting emitters would duplicate the frame/temp
-# and _convert discipline across files.
-"""Expression emission of blcc's x86-64 emitter (ARCHITECTURE.md §3/§4/§6).
+# and _convert discipline across files. The audit row F-05 ships the class
+# UNTOUCHED at ONE home (its MemFoldMixin/I128Mixin MRO IS behavior; the 65-
+# method class is not the doctrine violation — the two top-level funcs are);
+# splitting a class across files is NOT a mechanical move (method extraction
+# rides the mixin precedent — w23b type_map.py / w23c inliner_mixin.py / w23d
+# codegen_core.py / w23e parser_core.py law).
 
-Split from blcc/codegen.py the way blcc/expr_parser.py was split from
-blcc/parser.py — the expression half alone would push one file past 400
-lines. ExprEmitter never imports blcc.codegen (same idiom: expr_parser never
-imports parser.py); everything it touches on self is provided by
-blcc.codegen.Codegen: emit helpers (_e/_imm/_load/_store/_label/_t/_unt/
-_str_label, fn.locals) and the TypeMap tables (_ty/_size/_decay, sigs,
-globals, enums).
-
-Convention: an expression leaves its interned 64-bit value in %rax;
-temporaries are self._t() slots (rsp-relative, LIFO). `_emit_addr` leaves the
-ADDRESS of an l-value in %rax (§4 lvalues: idents, *p, [], . and ->)."""
 from __future__ import annotations
 
 from blcc import ast, predef
@@ -26,46 +19,9 @@ from blcc.types import _fold_unsafe   # M4 W20 DCE-1: the shared dead-arm
 #   keeps blcc.codegen out of reach). ONE guard for the statement `if` fold
 #   AND the conditional-expression fold; no second copy.
 
-# §6 call ABI: the first six args; beyond them codegen raises (§6 pin).
-REG_ARGS = ("%rdi", "%rsi", "%rdx", "%rcx", "%r8", "%r9")
-_SETCC = {"==": "sete", "!=": "setne", "<": "setl", "<=": "setle",
-          ">": "setg", ">=": "setge"}
-_SETCC_U = {"==": "sete", "!=": "setne", "<": "setb", "<=": "setbe",
-            ">": "seta", ">=": "setae"}       # §2.2: unsigned compare flavors
-_ARITH = {"+": "addq", "-": "subq", "&": "andq", "|": "orq", "^": "xorq"}
-# §2.2 re-intern templates: the width+sign wrap turning a raw 64-bit slot
-# into the value of the named type ({r}{e}{b}{w} = the register family).
-_CONV = {
-    "int": ("movl {e}, {e}", "movslq {e}, {r}"),
-    "unsigned int": ("movl {e}, {e}",),
-    "char": ("movsbq {b}, {r}",), "signed char": ("movsbq {b}, {r}",),
-    "unsigned char": ("movzbq {b}, {r}",),
-    "short": ("movswq {w}, {r}",), "unsigned short": ("movzwq {w}, {r}",),
-    # M4 W2 COMMIT-0 (MC 12545): the _Bool conversion IS the 0/1
-    # normalization — same measured law as _store (test*; setne), and the
-    # canonical internment of a _Bool VALUE is the byte 0/1 zero-filled.
-    "_Bool": ("testq {r}, {r}", "setne {b}", "movzbl {b}, {e}"),
-    "long": (), "unsigned long": (), "long long": (),
-    "unsigned long long": (), "void": (),        # (void)expr: value dropped
-}
-_REGFAM = {"%rax": ("%rax", "%eax", "%al", "%ax"),
-           "%rcx": ("%rcx", "%ecx", "%cl", "%cx"),
-           "%rdx": ("%rdx", "%edx", "%dl", "%dx")}
-
-
-def _fp(ty) -> bool:
-    return isinstance(ty, ast.BuiltinType) and ty.name in ("float", "double")
-
-
-def _rsp_slot(slot: str):
-    """Split a temp-slot operand "N(%rsp)" into (N, "(%rsp)"): the
-    MEMORY-class tail bytes address N+1..N+7 INSIDE one staged temp word
-    (m4-wx-sims l16 byte-exact-through-the-stack law, M4 W-X MC 12756).
-    codegen._t owns the format; this is its ONE reader (parse, never a
-    blind re-format)."""
-    cut = slot.index("(")
-    return int(slot[:cut]), slot[cut:]
-
+from blcc.expr_codegen.expr_tables import (REG_ARGS, _SETCC, _SETCC_U, _ARITH, _CONV, _REGFAM)
+from blcc.expr_codegen.fp import _fp
+from blcc.expr_codegen.rsp_slot import _rsp_slot
 
 class ExprEmitter(MemFoldMixin, I128Mixin):
     # M4 W-V COMMIT-V (MC 12747): the VOID-DISCARD context. `_discarding`

@@ -513,7 +513,15 @@ def test_w18_oh1_one_home_guards():
     # by-value homes; the §5 by-value refusal keeps EXACTLY two emission
     # homes; the D2 ')' terminators live ONLY in asmstmt's guards; the D3
     # designator-completion arm lives at the ONE fold home.
-    ec = open(os.path.join(REPO, "blcc", "expr_codegen.py")).read()
+    # M4 W23f {CLEAN-5} {F-05} RETARGET BY NAME: blcc/expr_codegen.py moved
+    # into the blcc/expr_codegen/ package byte-verbatim (harvest 706
+    # MOVED=EMPTY, verdict .tmp/evidence/m4-w23f-verdict.md); the joined
+    # package is the SAME scan domain — every count below is UNMOVED in
+    # scope and value (precedent e2045aa + w23c/w23d/w23e joins).
+    ec = "".join(open(os.path.join(REPO, "blcc", "expr_codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                    "expr_codegen")))
+                if f.endswith(".py"))
     # M4 W23d {CLEAN-3} {F-03} RETARGET BY NAME: blcc/codegen.py moved into
     # the blcc/codegen/ package byte-verbatim (harvest 706 MOVED=EMPTY,
     # verdict .tmp/evidence/m4-w23d-verdict.md); the joined package is the

@@ -230,6 +230,20 @@ def test_const_store_walk_has_one_home():
         src = open(os.path.join(ROOT, "blcc", rel)).read()
         if re.search(r"def _ro_lval\(", src):
             hits.append(rel)
+    # M4 W23f {CLEAN-5} {F-05} RETARGET BY NAME: blcc/expr_codegen.py
+    # became the blcc/expr_codegen/ package byte-verbatim (harvest
+    # 706 MOVED=EMPTY, verdict .tmp/evidence/m4-w23f-verdict.md);
+    # the walk walks it too — the old single file was IN this scan
+    # domain, dropping it would WEAKEN the one-home law. hits face
+    # UNMOVED (precedent e2045aa, w23c/d/e).
+    for rel in sorted(os.listdir(os.path.join(
+            ROOT, "blcc", "expr_codegen"))):
+        if not rel.endswith(".py"):
+            continue
+        src = open(os.path.join(ROOT, "blcc",
+                                "expr_codegen", rel)).read()
+        if re.search(r"def _ro_lval\(", src):
+            hits.append("expr_codegen/" + rel)
     for rel in sorted(os.listdir(os.path.join(ROOT, "blcc", "types"))):
         if not rel.endswith(".py"):
             continue
@@ -260,7 +274,17 @@ def test_const_store_walk_has_one_home():
             src = open(os.path.join(ROOT, "blcc", p, rel)).read()
             if re.search(r"def _ro_lval\(", src):
                 hits.append("%s/%s" % (p, rel))
-    assert hits == ["expr_codegen.py"], \
+    assert hits == ["expr_codegen/expr_emitter.py"], \
         "the read-only store walk gained a second home: %s" % hits
-    src = open(os.path.join(ROOT, "blcc", "expr_codegen.py")).read()
+    # M4 W23f {CLEAN-5} {F-05} RETARGET BY NAME: blcc/expr_codegen.py moved
+    # into the blcc/expr_codegen/ package byte-verbatim (harvest 706
+    # MOVED=EMPTY, verdict .tmp/evidence/m4-w23f-verdict.md); the joined
+    # package is the SAME scan domain — every count below is UNMOVED in
+    # scope and value (precedent e2045aa + w23c/w23d/w23e joins).
+    src = "".join(open(os.path.join(ROOT, "blcc", "expr_codegen",
+                        f)).read()
+                for f in sorted(os.listdir(os.path.join(ROOT,
+                                                    "blcc",
+                                                    "expr_codegen")))
+                if f.endswith(".py"))
     assert src.count("def _ro_lval(") == 1

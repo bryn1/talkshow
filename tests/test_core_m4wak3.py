@@ -286,7 +286,11 @@ def test_wak_gate_sentence_still_named():
         assert chunk in text, ("the loudify moved off its W-AK sentence, "
                                "chunk missing: %r" % chunk)
     assert "has its OWN card" not in text and \
-           "has its OWN card" not in open(
-               os.path.join(REPO, "blcc", "expr_codegen.py")).read(), (
+           "has its OWN card" not in "".join(
+               open(os.path.join(REPO, "blcc", "expr_codegen",
+                        f)).read()
+               for f in sorted(os.listdir(os.path.join(
+                   REPO, "blcc", "expr_codegen")))
+               if f.endswith(".py")), (
         "the retired claim 'the fix rides its own card' survived the "
         "card that ships the fix")

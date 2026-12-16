@@ -240,7 +240,15 @@ def test_w11_one_home_guard():
                 for f in sorted(os.listdir(os.path.join(REPO, "blcc",
                                                         "codegen")))
                 if f.endswith(".py"))
-    ec = open(os.path.join(REPO, "blcc", "expr_codegen.py")).read()
+    # M4 W23f {CLEAN-5} {F-05} RETARGET BY NAME: blcc/expr_codegen.py moved
+    # into the blcc/expr_codegen/ package byte-verbatim (harvest 706
+    # MOVED=EMPTY, verdict .tmp/evidence/m4-w23f-verdict.md); the joined
+    # package is the SAME scan domain — every count below is UNMOVED in
+    # scope and value (precedent e2045aa + w23c/w23d/w23e joins).
+    ec = "".join(open(os.path.join(REPO, "blcc", "expr_codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                    "expr_codegen")))
+                if f.endswith(".py"))
     assert cg.count("void value not ignored as it ought to be") == 2, \
         "§2.4c text grew a second home in codegen.py"
     assert ec.count("void value not ignored as it ought to be") == 1, \

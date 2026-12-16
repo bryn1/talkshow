@@ -456,7 +456,15 @@ _REP = re.compile(r'_e\("rep movsb"\)')
 
 
 def test_block_copy_law_has_one_emission_home():
-    src = open(os.path.join(REPO, "blcc", "expr_codegen.py")).read()
+    # M4 W23f {CLEAN-5} {F-05} RETARGET BY NAME: blcc/expr_codegen.py moved
+    # into the blcc/expr_codegen/ package byte-verbatim (harvest 706
+    # MOVED=EMPTY, verdict .tmp/evidence/m4-w23f-verdict.md); the joined
+    # package is the SAME scan domain — every count below is UNMOVED in
+    # scope and value (precedent e2045aa + w23c/w23d/w23e joins).
+    src = "".join(open(os.path.join(REPO, "blcc", "expr_codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                    "expr_codegen")))
+                if f.endswith(".py"))
     assert len(_REP.findall(src)) == 1, \
         "the `rep movsb` emission must live ONLY in _copy_block " \
         "(MC 12783 one-home law); a second block-copy home drifts"
@@ -468,7 +476,15 @@ def test_cond_arm_rides_the_shared_law_not_a_restatement():
     """The struct arm of `_ex_cond` must DELEGATE: `_slot` for the temp,
     `_emit_addr` for the arms, `_copy_block` for the bytes — never its
     own movq-chunk/rep sequence."""
-    src = open(os.path.join(REPO, "blcc", "expr_codegen.py")).read()
+    # M4 W23f {CLEAN-5} {F-05} RETARGET BY NAME: blcc/expr_codegen.py moved
+    # into the blcc/expr_codegen/ package byte-verbatim (harvest 706
+    # MOVED=EMPTY, verdict .tmp/evidence/m4-w23f-verdict.md); the joined
+    # package is the SAME scan domain — every count below is UNMOVED in
+    # scope and value (precedent e2045aa + w23c/w23d/w23e joins).
+    src = "".join(open(os.path.join(REPO, "blcc", "expr_codegen", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                    "expr_codegen")))
+                if f.endswith(".py"))
     arm = src.split("def _ex_cond", 1)
     assert len(arm) > 1, "_ex_cond lost"
     arm = arm[1].split("\n    def ", 1)[0]
