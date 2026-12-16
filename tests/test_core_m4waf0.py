@@ -138,8 +138,12 @@ def test_f2_struct_object_twin(tmp_path):
 # ---- leg 3: the codegen §8 arm carries no oracle claim at all -----------
 
 def test_f2_codegen_home_carries_no_oracle_tag():
-    src = open(os.path.join(os.path.dirname(parser_mod.__file__),
-                            "expr_codegen.py")).read()
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py became the
+    # blcc/parser/ package, so parser_mod.__file__ is the package __init__ —
+    # one more dirname to reach the blcc/ home the probe walks (the file
+    # OPENED and both assertions below are UNMOVED).
+    src = open(os.path.join(os.path.dirname(
+        os.path.dirname(parser_mod.__file__)), "expr_codegen.py")).read()
     assert "§8 — blcc-only: parse-mirror and codegen" in src, \
         "the scoped codegen sentence is gone — what replaced it?"
     assert "\"pointer' (§8 — gcc rc1 twin)\"" not in src, \

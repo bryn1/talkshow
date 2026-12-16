@@ -603,7 +603,15 @@ def test_w16_one_home_guards():
         "the &&label static bind reads the anchor at exactly ONE home"
     assert d.count("if isinstance(n, ast.LabelAddr):") == 1, \
         "the LabelAddr address-constant arm is ONE home"
-    p = open(os.path.join(REPO, "blcc", "parser.py")).read()
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py moved into
+    # the blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23e-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c/w23d joins).
+    p = "".join(open(os.path.join(REPO, "blcc", "parser", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                       "parser")))
+                if f.endswith(".py"))
     # the row-1g refusal sentence is GONE from the engine (grep-zero
     # banked at the commit); the §4 twin arms stand:
     assert "row 1g) is not in the subset" not in p, \

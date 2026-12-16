@@ -182,15 +182,26 @@ def test_ext_refs_is_the_one_deferral_home():
     d = os.path.join(REPO, "blcc")
     srcs = {f: open(os.path.join(d, f)).read()
             for f in sorted(os.listdir(d)) if f.endswith(".py")}
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py became the
+    # blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23e-verdict.md); the walk walks it too — the old
+    # single file was IN this scan domain, dropping it would WEAKEN the
+    # one-home law. hits/counts face UNMOVED (precedent e2045aa, w23c/
+    # w23d).
+    pd = os.path.join(d, "parser")
+    srcs["parser"] = "".join(
+        open(os.path.join(pd, f)).read()
+        for f in sorted(os.listdir(pd)) if f.endswith(".py"))
     anchors = [(f, m.start()) for f, s in srcs.items()
                for m in re.finditer(r"self\._ext_refs\.setdefault\(", s)]
-    assert len(anchors) == 2 and all(f == "parser.py" for f, _ in anchors), \
-        "_ext_refs deferral must ride exactly two anchors in parser.py " \
+    assert len(anchors) == 2 and all(f == "parser" for f, _ in anchors), \
+        "_ext_refs deferral must ride exactly two anchors in the " \
+        "parser home (the former parser.py) " \
         "(b2 extern-local + 12819 file-scope tentative); found: %s" % (
             anchors,)
     users = [f for f, s in srcs.items() if "_ext_refs" in s]
-    assert users == ["parser.py"], \
+    assert users == ["parser"], \
         "a second home touching _ext_refs appeared: %s" % (users,)
     assert len(re.findall(r"self\._ext_refs(:[^\n=]*)?\s*=\s*\{",
-                          srcs["parser.py"])) == 1, \
+                          srcs["parser"])) == 1, \
         "exactly one _ext_refs table is minted"

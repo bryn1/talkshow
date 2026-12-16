@@ -528,7 +528,15 @@ def test_w15e_one_home_guards():
                                         e[e.index("def _ptr_add"):].index(
                                             "def _ex_compoundlit")], \
         "no _ptr_add arm may bypass the scale helper into the sizeof law"
-    p = open(os.path.join(REPO, "blcc", "parser.py")).read()
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py moved into
+    # the blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23e-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c/w23d joins).
+    p = "".join(open(os.path.join(REPO, "blcc", "parser", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                       "parser")))
+                if f.endswith(".py"))
     assert p.count("def _lit_typeof") == 1 and \
         p.count("self._lit_typeof(") == 1, \
         "the LIT typeof view is ONE home, called at the ONE door"

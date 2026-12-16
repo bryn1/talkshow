@@ -476,7 +476,15 @@ def test_was_one_home_the_define_home_extends_not_duplicates():
     # fold needs NOTHING. The HOME plant (a duplicated fold authored beside
     # resolve_offsetof — e.g. a second def resolve_offsetof*/second offsetof
     # binder) goes this leg NAMED RED.
-    src = open(os.path.join(REPO, "blcc", "parser.py")).read()
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py moved into
+    # the blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23e-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c/w23d joins).
+    src = "".join(open(os.path.join(REPO, "blcc", "parser", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                       "parser")))
+                if f.endswith(".py"))
     assert src.count("def resolve_offsetof") == 1, (
         "a SECOND offsetof fold home was authored — the shipped "
         "resolve_offsetof fold is the ONE fold (HOME plant)")

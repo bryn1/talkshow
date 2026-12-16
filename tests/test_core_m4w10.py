@@ -226,8 +226,15 @@ def test_w10_one_home_selection_texts():
     # in CompatLawMixin ONLY — the parser mirror must NOT re-derive it
     # (no engine typing, no second generic_select) and must NOT reach the
     # data-side `_untype` walker from the gate side.
-    src = open(os.path.join(REPO, "blcc", "parser.py"),
-               encoding="utf-8").read()
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py moved into
+    # the blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23e-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c/w23d joins).
+    src = "".join(open(os.path.join(REPO, "blcc", "parser", f), encoding="utf-8").read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                       "parser")))
+                if f.endswith(".py"))
     assert "def generic_select" not in src, "a SECOND generic_select home " \
         "was authored in parser.py — the law has ONE home (Mixin)"
     assert "_untype(" not in src, "the parser side reaches the data-side " \

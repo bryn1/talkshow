@@ -287,7 +287,15 @@ def test_w13_one_home_guard():
     # parser.py, the register arm is the ONLY `_at("register")` door in the
     # param loop, and the trailing-qualifier law rides `_take_qualifiers`
     # (no second qualifier-consumer forked).
-    p = open(os.path.join(REPO, "blcc", "parser.py")).read()
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py moved into
+    # the blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23e-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c/w23d joins).
+    p = "".join(open(os.path.join(REPO, "blcc", "parser", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                       "parser")))
+                if f.endswith(".py"))
     assert p.count("duplicate 'static' declaration ") == 1, \
         "the duplicate-static sentence grew a second home"
     assert p.count("multiple storage classes in ") == 1, \

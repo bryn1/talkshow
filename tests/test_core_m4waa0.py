@@ -548,7 +548,12 @@ def _blcc_sources():
     # .tmp/evidence/m4-w23d-verdict.md); the package joins under its key in
     # module-name order == the original single file's content domain (w23c
     # shape). Law UNMOVED, never weakened (precedent e2045aa).
-    for p in ("inliner", "pp_tok", "codegen"):
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py became the
+    # blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23e-verdict.md); the package joins under its key in
+    # module-name order == the original single file's content domain (w23c/
+    # w23d shape). Law UNMOVED, never weakened (precedent e2045aa).
+    for p in ("inliner", "pp_tok", "codegen", "parser"):
         pd = os.path.join(d, p)
         src[p] = "".join(
             open(os.path.join(pd, f)).read()
@@ -572,7 +577,15 @@ def test_call_law_has_exactly_one_home():
 
 
 def test_light_call_arm_delegates_not_restates():
-    arm = open(os.path.join(REPO, "blcc", "parser.py")).read()
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py moved into
+    # the blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23e-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c/w23d joins).
+    arm = "".join(open(os.path.join(REPO, "blcc", "parser", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                       "parser")))
+                if f.endswith(".py"))
     arm = arm.split("if isinstance(node, ast.Call):", 1)
     assert len(arm) > 1, "the light mirror lost its Call arm"
     arm = arm[1].split("if isinstance(node, ast.Unary)", 1)[0]

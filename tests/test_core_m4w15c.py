@@ -286,7 +286,15 @@ def test_w15c_one_home_guard():
     # has exactly one raise site; the fold-side defined-empty zero arm
     # enters the union sizing exactly once. RED at base (the tip forms
     # do not exist yet) — the guard is the shape, not a grep habit.
-    p = open(os.path.join(REPO, "blcc", "parser.py")).read()
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py moved into
+    # the blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23e-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c/w23d joins).
+    p = "".join(open(os.path.join(REPO, "blcc", "parser", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                       "parser")))
+                if f.endswith(".py"))
     assert p.count('and len(unsized) == 1') \
         == 1, "the fam door is not the ONE shipped declarator arm"
     assert p.count("'array' members of a struct must ") \

@@ -233,14 +233,24 @@ def test_the_width0_law_lives_in_exactly_two_homes():
     # (precedent e2045aa). The strays walk below keeps its domain: the old
     # types.py exclusion rode the KEY name ("types" in the excludes covers
     # the package dir too — os.listdir never yields a file named types.py).
-    srcs = {"parser.py": open(os.path.join(d, "parser.py")).read(),
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py moved into
+    # the blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23e-verdict.md). The "parser" key now holds
+    # the joined package — the SAME scan domain, counts UNMOVED in scope and
+    # value (the w23b "types" precedent above). The strays walk keeps its
+    # domain: the old parser.py exclusion rode the KEY name ("parser" in
+    # the excludes covers the package dir too — os.listdir never yields a
+    # file named parser.py).
+    srcs = {"parser": "".join(open(os.path.join(d, "parser", f)).read()
+                              for f in sorted(os.listdir(os.path.join(
+                                  d, "parser"))) if f.endswith(".py")),
             "types": "".join(open(os.path.join(d, "types", f)).read()
                              for f in sorted(os.listdir(os.path.join(
                                  d, "types"))) if f.endswith(".py"))}
     hits = [(f, m.start()) for f, s in srcs.items()
             for m in re.finditer(r'getattr\(m, "width", None\) == 0', s)]
-    assert len(hits) == 1 and hits[0][0] == "parser.py" \
-        and _enclosing_def(srcs["parser.py"], hits[0][1]) == "_init_slots", \
+    assert len(hits) == 1 and hits[0][0] == "parser" \
+        and _enclosing_def(srcs["parser"], hits[0][1]) == "_init_slots", \
         "parser-side width-0 skip must live ONCE inside _init_slots: %s" % (
             hits,)
     hits = [(m.start()) for m in re.finditer(r"if w == 0:", srcs["types"])]

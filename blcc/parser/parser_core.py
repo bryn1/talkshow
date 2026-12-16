@@ -1,57 +1,28 @@
-# LINES reason: the declaration grammar and the §5 construct diagnostics it
-# must enforce are one concern; splitting them would duplicate the scope logic.
-"""Declarations + statements parser for blcc (ARCHITECTURE.md §3) + light sema.
+# LINES reason: the declaration/statement walk and its §5 construct
+# diagnostics are ONE seam — the retired blcc/parser.py law rides this
+# class: the walk binds scopes/symbols and speaks the §5 refusals
+# throughout. The audit row F-04 ships the class UNTOUCHED at ONE home
+# (its ParseFoldMixin/AsmParseMixin/CompatLawMixin MRO IS behavior; the
+# 112-method class is not the doctrine violation — the three top-level
+# funcs are); splitting a class across files is NOT a mechanical move
+# (method extraction rides the mixin precedent — w23b type_map.py /
+# w23c inliner_mixin.py / w23d codegen_core.py law).
 
-Concerns: scopes/symbols, the declaration grammar (functions, variables,
-structs, enums, typedefs), every §4 statement, and the §5 "loud diagnostic
-naming the construct" rejections. Expression grammar lives in
-expr_parser.py; type SIZING is codegen's (§4 table), never done here.
-"""
 from __future__ import annotations
 
 import dataclasses
+
 from typing import Dict, List, Optional, Tuple
 
 from blcc import ast, predef
-from blcc.lexer import DiagError, Lexer, SourceLine, Token, TokenStream
+from blcc.lexer import DiagError, Token, TokenStream
 from blcc.expr_parser import ExprParser
 from blcc.asmstmt import AsmParseMixin
-from blcc.types import (CompatLawMixin, UNSIGNED_NAMES, _RANK,
-                        call_target_ret)
+from blcc.types import CompatLawMixin, UNSIGNED_NAMES, _RANK, call_target_ret
 from blcc.parse_fold import ParseFoldMixin
-from blcc.runtime import BUILTINS as _RUNTIME_BUILTINS
 
-# §6 implicit builtins: always callable, never re-declarable. The NAME set is
-# DERIVED from blcc/runtime.py's BUILTINS — one table, no mirrored list (P3-4).
-BUILTINS = frozenset(_RUNTIME_BUILTINS)
-
-_TYPE_KW = ("char", "short", "int", "long", "void")
-_QUAL_WORDS = {"const": "const", "volatile": "volatile",
-               "__volatile__": "volatile", "restrict": "restrict",
-               "__restrict": "restrict", "__restrict__": "restrict"}
-
-_DECL_START_KW = _TYPE_KW + ("const", "struct", "enum", "static", "typedef",
-                             "extern", "float", "double", "union", "unsigned",
-                             # M4 W2 COMMIT-0 (MC 12545): `_Bool` opens a
-                             # declaration like any other type keyword.
-                             "_Bool",
-                             # M4 W-J (MC 12655): the C11 static-assertion
-                             # IS a declaration — parse_decl intercepts it
-                             # BEFORE any base-type walk.
-                             "_Static_assert",
-                             # M4 W-B (MC 12596): so does `__int128`.
-                             "__int128",
-                             # M2: the extended specifier vocabulary (§4.1a)
-                             "signed", "__signed__", "__signed", "register",
-                             "inline", "__inline__", "__inline", "volatile",
-                             "__volatile__", "restrict", "__restrict",
-                             "__restrict__", "typeof", "__typeof__",
-                             "__typeof", "__extension__",
-                             # M4 W-H (MC 12645): opens a declaration —
-                             # parse_decl intercepts it BEFORE any base
-                             # type walk (it is NOT a base-type word).
-                             "__auto_type")
-
+from blcc.parser.parser_data import BUILTINS, _TYPE_KW, _QUAL_WORDS, _DECL_START_KW
+from blcc.parser.uses_funcname import _uses_funcname
 
 class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
     _STMT_HANDLERS = {"if": "parse_if", "while": "parse_while",
@@ -4472,43 +4443,3 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                     stack.append(s.orelse)
             elif isinstance(s, (ast.While, ast.DoWhile, ast.For)):
                 stack.append(s.body)
-
-
-def parse_tokens(toks: List[Token]) -> ast.TranslationUnit:
-    return Parser(toks).parse_translation_unit()
-
-
-def parse_text(text: str, filename: str = "<input>",
-               require_main: bool = False) -> ast.TranslationUnit:
-    """Lex + parse a source string (no preprocessor run). Used by tests and
-    by the driver after preprocessing (see driver.py for the full pipeline)."""
-    lines = [SourceLine(filename, i + 1, ln) for i, ln in enumerate(text.splitlines())]
-    toks = Lexer(lines).tokenize()
-    tu = parse_tokens(toks)
-    if require_main and not any(
-            isinstance(d, ast.FuncDecl) and d.name == "main" and d.body
-            for d in tu.decls):
-        eof = toks[-1]
-        raise DiagError("sema", eof.file, eof.line, eof.col,
-                        "no 'main' function defined (§8)", "<eof>")
-    return tu
-
-
-def _uses_funcname(nodes) -> bool:
-    """Any Ident named `__func__` anywhere under the given AST nodes
-    (M4 W-N, MC 12687) — the ONE scan that decides the implicit
-    binding's injection; frozen-dataclass children ride __dict__."""
-    stack = list(nodes)
-    while stack:
-        n = stack.pop()
-        if n is None or type(n) in (int, str, float, bytes, bool):
-            continue
-        if isinstance(n, (tuple, list)):
-            stack.extend(n)
-            continue
-        if type(n).__name__ == "Ident" and getattr(n, "name", None) == \
-                "__func__":
-            return True
-        stack.extend(getattr(n, "__dict__", {}).values())
-    return False
-

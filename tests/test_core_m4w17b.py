@@ -264,7 +264,12 @@ def _blcc_sources():
     # .tmp/evidence/m4-w23d-verdict.md); the package joins under its key in
     # module-name order == the original single file's content domain (w23c
     # shape). Law UNMOVED, never weakened (precedent e2045aa).
-    for p in ("inliner", "pp_tok", "codegen"):
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py became the
+    # blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23e-verdict.md); the package joins under its key in
+    # module-name order == the original single file's content domain (w23c/
+    # w23d shape). Law UNMOVED, never weakened (precedent e2045aa).
+    for p in ("inliner", "pp_tok", "codegen", "parser"):
         pd = os.path.join(d, p)
         src[p] = "".join(
             open(os.path.join(pd, f)).read()
@@ -275,15 +280,15 @@ def _blcc_sources():
 def test_w17b_one_home_view_helper():
     src = _blcc_sources()
     homes = [f for f, txt in src.items() if "def _fn_decay_light" in txt]
-    assert homes == ["parser.py"], \
+    assert homes == ["parser"], \
         "the decay VIEW is ONE mirror home (_fn_decay_light in " \
-        "parser.py) — got %s" % homes
-    body = src["parser.py"].split("def _fn_decay_light", 1)[1]
+        "the parser home) — got %s" % homes
+    body = src["parser"].split("def _fn_decay_light", 1)[1]
     body = body.split("\n    def ", 1)[0]
     assert "return ast.PtrType(ty.file, ty.line, ty.col, ty)" in body, \
         "the one home must CONTAIN the mint (an empty shell moving the " \
         "view elsewhere is still a second home)"
-    assert src["parser.py"].count(
+    assert src["parser"].count(
         "return ast.PtrType(ty.file, ty.line, ty.col, ty)") == 1, \
         "the mirror-side Ptr(FuncType) mint text is UNIQUE in parser.py " \
         "(the param-position decay at the declarator home ASSIGNS, it " \
@@ -297,7 +302,7 @@ def test_w17b_one_home_symbol_slot():
     joined = "".join(src.values())
     assert joined.count('define(name, ("fn", ret, fty), pos)') == 1, \
         "the widened fn symbol has ONE define home"
-    body = src["parser.py"].split("def _fn_decay_light", 1)[1]
+    body = src["parser"].split("def _fn_decay_light", 1)[1]
     body = body.split("\n    def ", 1)[0]
     # (?<![a-z_]) keeps the asm-bind `bsym[2]` family (a DIFFERENT tuple
     # in asmsub.py) out of the count — the guard reads the fn-symbol
@@ -314,7 +319,15 @@ def test_w17b_one_home_symbol_slot():
 
 
 def test_w17b_mirror_binary_arm_delegates_the_view():
-    arm = open(os.path.join(REPO, "blcc", "parser.py")).read()
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py moved into
+    # the blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23e-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c/w23d joins).
+    arm = "".join(open(os.path.join(REPO, "blcc", "parser", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                       "parser")))
+                if f.endswith(".py"))
     arm = arm.split("if isinstance(node, ast.Binary):", 1)
     assert len(arm) > 1, "the light mirror lost its Binary arm"
     arm = arm[1].split("if isinstance(node, ast.Select):", 1)[0]

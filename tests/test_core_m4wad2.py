@@ -267,7 +267,13 @@ def _blcc_sources():
     # .tmp/evidence/m4-w23d-verdict.md); the walk walks it too — the old
     # single file was IN this scan domain, dropping it would WEAKEN the
     # one-home law. hits/counts face UNMOVED (precedent e2045aa, w23c).
-    for p in ("inliner", "pp_tok", "codegen"):
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py became the
+    # blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY, verdict
+    # .tmp/evidence/m4-w23e-verdict.md); the walk walks it too — the old
+    # single file was IN this scan domain, dropping it would WEAKEN the
+    # one-home law. hits/counts face UNMOVED (precedent e2045aa, w23c/
+    # w23d).
+    for p in ("inliner", "pp_tok", "codegen", "parser"):
         pd = os.path.join(d, p)
         src += [("%s/%s" % (p, f), open(os.path.join(pd, f)).read())
                 for f in sorted(os.listdir(pd)) if f.endswith(".py")]

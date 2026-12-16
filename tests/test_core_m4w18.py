@@ -524,7 +524,15 @@ def test_w18_oh1_one_home_guards():
                                                         "codegen")))
                 if f.endswith(".py"))
     asm = open(os.path.join(REPO, "blcc", "asmstmt.py")).read()
-    pr = open(os.path.join(REPO, "blcc", "parser.py")).read()
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py moved into
+    # the blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23e-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c/w23d joins).
+    pr = "".join(open(os.path.join(REPO, "blcc", "parser", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                       "parser")))
+                if f.endswith(".py"))
     assert "aty.is_union or" not in ec, "union exclusion still at the " \
         "CALL home — the W18 door is the union exclusion ITSELF"
     assert "pty.is_union or" not in cg, "union exclusion still at the " \

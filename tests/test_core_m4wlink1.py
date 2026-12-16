@@ -443,7 +443,15 @@ def test_wlink1_oh1_one_home_capture():
     # ONE capture home: exactly ONE `sink.append(("weak"` site, exactly
     # ONE oattr filter line carries `weak` (the shipped capture rail —
     # no second binding-marker channel anywhere else in the parser).
-    src = open(os.path.join(REPO, "blcc", "parser.py")).read()
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py moved into
+    # the blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23e-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c/w23d joins).
+    src = "".join(open(os.path.join(REPO, "blcc", "parser", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                       "parser")))
+                if f.endswith(".py"))
     assert src.count('sink.append(("weak"') == 1
     assert len(re.findall(r'"aligned", "section", "used", "weak"',
                           src)) == 1
@@ -464,7 +472,15 @@ def test_wlink1_oh2_three_binding_homes():
                                                         "codegen")))
                 if f.endswith(".py"))
     assert cg.count('"    .weak {}"') == 3
-    ps = open(os.path.join(REPO, "blcc", "parser.py")).read()
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py moved into
+    # the blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23e-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c/w23d joins).
+    ps = "".join(open(os.path.join(REPO, "blcc", "parser", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                       "parser")))
+                if f.endswith(".py"))
     assert '.weak {}' not in ps and '.globl {}' not in ps
 
 

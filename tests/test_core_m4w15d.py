@@ -359,7 +359,15 @@ def test_w15d_one_home_guard():
     # flex refusal at the normalization home lives ONCE; the tentative
     # arm is the ONE new _collect door. RED at base (the tip forms do
     # not exist yet) — the guard is the shape, not a grep habit.
-    p = open(os.path.join(REPO, "blcc", "parser.py")).read()
+    # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py moved into
+    # the blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY,
+    # verdict .tmp/evidence/m4-w23e-verdict.md); the joined package is the
+    # SAME scan domain — every count below is UNMOVED in scope and value
+    # (precedent e2045aa + w23c/w23d joins).
+    p = "".join(open(os.path.join(REPO, "blcc", "parser", f)).read()
+                for f in sorted(os.listdir(os.path.join(REPO, "blcc",
+                                                       "parser")))
+                if f.endswith(".py"))
     assert p.count("self._init_slots(ty, lit)") == 2, \
         "the slot view must answer through the flagged callers only"
     assert p.count("self._init_slots(ty)") == 0, \
