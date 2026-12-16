@@ -4,7 +4,7 @@ This document records the **owner doctrine** that governs the layout of the
 `blcc/` engine tree, how that doctrine is **applied**, the **current package
 map**, and what the per-wave proof means to a reader. It describes the tree at
 the tip the clean-code program had reached when this was written
-(`a5cdd33`, branch `w23f`, 2026-12-16); see the status line below.
+(`531a541`, branch `kernel`, 2026-12-16); see the status line below.
 
 ## The owner doctrine (verbatim source of the rule)
 
@@ -70,9 +70,9 @@ module body is a contiguous original-file block; nested region == original +
 at each wave is the **kernel-object harvest**: every corpus stream is recompiled
 and each emitted object compared against the sealed accepted face.
 
-## Package map (current, at tip `a5cdd33`)
+## Package map (current, at tip `531a541`)
 
-Six engine files have been split into packages so far. The module inventory
+Seven engine files have been split into packages so far. The module inventory
 below is measured at this tip by an AST walk (the same instrument that proves
 zero modules carry a second top-level function); the original `LOC` /
 `top-level-function` figures are the audit + LEDGER receipts for each split.
@@ -85,8 +85,9 @@ zero modules carry a second top-level function); the original `LOC` /
 | `blcc/codegen/` (was `codegen.py`, 3,299 LOC, 5 funcs) | 4 + `codegen_core.py` (its single `compile_tu` rides the `Codegen` class as the audit's named "module pair") | `codegen_core.py` (Codegen), `fnstate.py` (_FnState), `switch_fallback.py` (_SwitchFallback), `cg_tables.py` (tables) | `__init__.py` re-exports `compile_tu`, `Codegen`, `_FnState`, `_SwitchFallback`, the 4 helpers + the table names |
 | `blcc/parser/` (was `parser.py`, 4,514 LOC, 3 funcs) | 3 | `parser_core.py` (Parser), `parser_data.py` (BUILTINS + keyword tables) | `__init__.py` re-exports `Parser`, `parse_tokens`, `parse_text`, `BUILTINS` + the keyword tables + `_uses_funcname` |
 | `blcc/expr_codegen/` (was `expr_codegen.py`, 2,839 LOC, 2 funcs) | 2 | `expr_emitter.py` (ExprEmitter), `expr_tables.py` (tables) | `__init__.py` re-exports `ExprEmitter`, `_fp` (cross-imported by codegen + inliner), `_rsp_slot` + the table names |
+| `blcc/pp_expand/` (was `pp_expand.py`, 481 LOC, 8 funcs) | 8 | `expander.py` (Expander), `macro.py` (Macro) | `__init__.py` re-exports the 8 functions + `Expander` + `Macro` (single-consumer tables ride their consumers; the `pp_tok` pass-through rides the package face) |
 
-The remaining engine files in the audit's universe (`pp_expand.py`, `asmstmt.py`,
+The remaining engine files in the audit's universe (`asmstmt.py`,
 `pp_text.py`, `pp_eval.py`, `depfile.py`, `driver.py`, `asmsub.py`, `preproc.py`,
 `lexer.py`, `cc_wrapper.py`, `inlclone.py`, `pp_predefines.py`, `predef.py`, plus
 `tools/` and `scripts/` drivers) are still single files; their splits are the
@@ -126,12 +127,12 @@ The W23 clean-code audit filed **31 findings** (20,097 LOC in finding files) ove
 a **46-file / 25,405-LOC** universe (of which `blcc/*.py` = **32 files /
 23,439 LOC**), and ranked them into a **12-wave** fix list (leaf-most first).
 
-**Status at `a5cdd33`: 5 of the 12 waves shipped — WAVE-1 … WAVE-5** (`LEDGER.md`
-rows M4 W23b … M4 W23f, MC 12404.7 … 12404.11, audit cards F-01/F-02+F-19/F-03/
-F-04/F-05). Those five waves produced the **six** packages in the map above
+**Status at `531a541`: 6 of the 12 waves shipped — WAVE-1 … WAVE-6** (`LEDGER.md`
+rows M4 W23b … M4 W23g, MC 12404.7 … 12404.12, audit cards F-01/F-02+F-19/F-03/
+F-04/F-05/F-06). Those six waves produced the **seven** packages in the map above
 (WAVE-2 bundled the `inliner.py` + `pp_tok.py` split into one wave). **WAVE-6 —
-`blcc/pp_expand.py` → `blcc/pp_expand/` (W23g, audit F-06) is in flight and is
-NOT shipped at this tip**; `blcc/pp_expand.py` is still a flat file here. Each
+`blcc/pp_expand.py` → `blcc/pp_expand/` (W23g, audit F-06) shipped at `531a541`.**
+Each
 shipped wave landed as its own commit with the harvest + suites green at final
 bytes and its LEDGER row appended in the same commit.
 
@@ -139,8 +140,8 @@ bytes and its LEDGER row appended in the same commit.
 > counts are the audit rows (`/home/claudecode/Blaha/.tmp/evidence/m4-w23-audit.md`)
 > reproduced in the LEDGER W23b–W23f rows (`/home/claudecode/Blaha/c-compiler/LEDGER.md`);
 > the module inventory and the zero-violations fact are an AST walk over the tree
-> at `a5cdd33`; the `{0:672,3:5,2:29}` face and `MOVED=EMPTY` definition are the
-> harvest faces named in each W23 wave's verdict file. The "5 of 12 waves /
-> six packages" line is derived from the LEDGER W23 rows against the audit's
-> numbered WAVE-1 … WAVE-12 fix list — it is deliberately **5 waves** because
-> WAVE-2 shipped two files in one wave, not six waves.
+> at `531a541`; the `{0:672,3:5,2:29}` face and `MOVED=EMPTY` definition are the
+> harvest faces named in each W23 wave's verdict file. The "6 of 12 waves /
+> seven packages" line is derived from the LEDGER W23 rows against the audit's
+> numbered WAVE-1 … WAVE-12 fix list — it is deliberately **6 waves** because
+> WAVE-2 shipped two files in one wave, not seven waves.
