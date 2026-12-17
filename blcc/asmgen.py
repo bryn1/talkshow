@@ -402,6 +402,28 @@ class AsmGenMixin(AsmSubMixin):
                     self._err(node, "immediate {} out of range for "
                               "constraint '{}' (§3 L4 names the value)"
                               .format(val, ci.raw), ci.raw, "asm")
+                if (not isinstance(val, int) and not ci.alt
+                        and ci.cls != "i"):
+                    # M6c DOOR-2 (MC 12404.20, card 13532): the PURE
+                    # integer-only classes 'I'/'N'/'n' take ONLY a numeric
+                    # immediate — a symbol-or-string constant (the tuple
+                    # arm) is gcc-LOUD 'impossible constraint' (measured
+                    # bstr3/bstr4/bstr6: rc1 for 'n'(string), 'n'(&g),
+                    # 'I'(&g)). At base blcc answered `$sym` SILENTLY here
+                    # (strings already walled through the fold); the
+                    # zero-volume-silent doctrine closes the family with
+                    # the SAME house sentence the strings kept (postures
+                    # UNMOVED where a wall already stood). Volume 0: no
+                    # corpus stream and no test carries a non-numeric
+                    # operand under a pure 'I'/'N'/'n' (grep census, this
+                    # card). ALTERNATIVE constraints keep their shipped
+                    # posture (the W20b D2 law — the first-letter text
+                    # preference is the W-O indexed-text family, values
+                    # pair).
+                    self._err(node, "constraint '{}' operand is not a "
+                              "compile-time constant (S5/L4: the closure is "
+                              "{{int, symbol, symbol+off}})".format(ci.raw),
+                              ci.raw, "asm")
                 o.form = "imm"
                 o.imm = val
                 if ci.readwrite:

@@ -178,6 +178,25 @@ class AsmSubMixin:
             if esz is None:
                 return None
             return ("sym", bsym[1], bsym[2] + k * esz)
+        if isinstance(node, ast.StrLit):
+            # M6c DOOR-2 (MC 12404.20, card 13532): a string literal IS a
+            # constant ADDRESS — the address of its .rodata pool object —
+            # so it rides the SAME symbol arm the W-N law owns, no new
+            # printer: gcc 11.4 `"i"("file.c")` prints `$.LC0` plain and
+            # the bare `.LC0` under %c/%s/%P (measured, probes bstr/bstr2;
+            # the kernel's __BUG_ENTRY `"i"(__FILE__-string)` is the
+            # defconfig first-wall for ~535 of the 587 DOOR-2 files). The
+            # pool is `_str_label`'s ONE home (interning, .LC numbering,
+            # bytes — the same law every other string materializer rides,
+            # expr_emitter's leaq included). Composition COMPOSES through
+            # the shipped arms above: `&"s"[k]` and `"s"+k` print
+            # `$.LCn+off` (measured `&"tail"[2] -> $.LC1+2`). A
+            # non-address spelling can never reach the arm (char[N]
+            # decays to char*; when the typer refuses, addr is False and
+            # the honest wall stands).
+            if addr:
+                return ("sym", self._str_label(node.value), 0)
+            return None
         if isinstance(node, ast.Ident):
             # Ident arms read the DECLARED type, not the name table alone.
             nm = node.name
@@ -720,7 +739,19 @@ class AsmSubMixin:
             v = o.imm
             if isinstance(v, tuple):     # {symbol, symbol+off} (L4)
                 txt = "{}{}".format(v[1], _plus(v[2]))
-                if mod in ("c", "P", "s"):
+                if mod == "s":
+                    # M6c (MC 12404.20, card 13532) MEASURED PAIR: gcc
+                    # prints an EMPTY string for `%s` on an immediate
+                    # operand — both the string form and the symbol form
+                    # (probes bmod/bmod2: `.long %s0 - .` -> `.long  - .`
+                    # for "i"("plain") AND "i"(&g)). An immediate is not a
+                    # symbol; the printed NOTHING is the oracle's law. The
+                    # volume is 0 (no `%s` operand anywhere in the 706
+                    # streams, kernel headers, or tests — grep census this
+                    # card); the §3.5 LOUD for `%s` on a non-constant
+                    # operand below is UNMOVED.
+                    return ""
+                if mod in ("c", "P"):
                     return txt
                 return "$" + txt         # L4: plain `$sym` as lone i
             if mod == "s":
