@@ -150,29 +150,52 @@ every wave — machine-verified counts live in LEDGER.md.
   current first wall, and every live count.
 - `docs/ARCHITECTURE.md` — the pinned executable contract, versioned in git
   history (repo history is the version store).
-- `docs/CODELAYOUT.md` — the engine's file-layout doctrine (1 function per
-  file) as applied, the current package map, and what each wave's proof means.
+- `docs/CODELAYOUT.md` — the engine's file-layout doctrine — the LADDER (owner
+  doctrine, amended 2026-12-16; the original 1-function-per-file law SUPERSEDED
+  and kept there as history), the map of the splits that shipped under the
+  original law, and what each wave's proof means.
 - `docs/KERNEL-GAPS.md` — the M0b corpus gap-sweep report;
   `scripts/kernel-harness/HARNESS.md` — harness legs, hashes, boot proof.
 - Per-wave evidence transcripts and verdict files live outside the repo
   (host evidence dirs referenced by the Mission Control card named in each
   LEDGER row); sealed expectations ride as fixtures under `tests/fixtures/`.
 
-## Clean code: one function per file (owner doctrine)
+## Clean code: the LADDER (owner doctrine, amended 2026-12-16)
 
-The engine tree is laid out to an owner rule, verbatim: *"Clean code audit with
-1 function per file doctrine, tech writer for documentation and readme/about and
-then defconfig."* — **owner ruling 2026-12-15**. As applied: at most one
-top-level function per module; a class stays whole in a module of its own (a
-class is not a function); module data tables live in one home every reader
-imports; and each package's `__init__.py` re-exports the full old surface so no
-import site changes. The splits are mechanical and **proved** behavior-neutral:
-after every wave the kernel-object harvest is byte-identical to the sealed
-accepted face (the harvest's `MOVED` set is empty — the compiler emits exactly
-the same machine-code bytes as before the split). See
-[`docs/CODELAYOUT.md`](docs/CODELAYOUT.md) for the rule in full, the current
-package map, and the program's wave status; the per-wave receipts live in
-`LEDGER.md`.
+The engine tree is laid out to **owner doctrine, amended 2026-12-16**: the
+original 1-function-per-file law (owner ruling 2026-12-15, verbatim: *"Clean
+code audit with 1 function per file doctrine, tech writer for documentation
+and readme/about and then defconfig."*) was challenged after the W23 split
+program and re-formed as **the LADDER** — the owner's ruling request,
+verbatim: *"recommendation with the ladder, make sure a subagent updates the
+skill and makes it a new version"* (2026-12-16; record card MC 12404.14). The
+original law is **SUPERSEDED** (replace-not-delete): its seven mechanical
+split-waves shipped first under it (LEDGER rows M4 W23b–W23h, all
+`MOVED=EMPTY`) and stand as history. The rungs, verbatim from the doctrine's
+canonical home — `coding-discipline` skill v1.9.0, §"The LADDER"
+(`/home/claudecode/agent-town/agents/_shared/skills/coding-discipline/SKILL.md`):
+
+1. **A file is one cohesive concern, one level of abstraction, readable
+   top-to-bottom.** That is the actual clean-code rule — cohesion, not a
+   counting game.
+2. **Size alarm ~400 lines:** over it, split OR carry a reason line in the
+   file's first lines (the existing hygiene gate enforces this).
+3. **Giant classes decompose by sub-concern** (mixins / collaborator modules
+   along concern seams) — the decomposition 1-fn-per-file never forced; this
+   is where real dirt lives.
+4. **"One function per file" is the DEFAULT SHAPE for extracted,
+   self-contained helpers** — not a universal law.
+
+The shipped splits are mechanical and **proved** behavior-neutral: after
+every wave the kernel-object harvest is byte-identical to the sealed accepted
+face (the harvest's `MOVED` set is empty — the compiler emits exactly the
+same machine-code bytes as before the split). See
+[`docs/CODELAYOUT.md`](docs/CODELAYOUT.md) for the amended doctrine in full,
+the shipped-splits map, and the program's closing status; the per-wave
+receipts live in `LEDGER.md`. The clean-code program is CLOSED; the M6
+defconfig program rides on it: the 2026-12-17 M6a recon compiled
+743/2,567 defconfig leaf `.o` targets and mapped 25 first-wall doors, engine
+UNMOVED (dated receipt: the `LEDGER.md` row M6a; card MC 12404.15).
 
 ## Project scale (measured 2026-12-11T23:03Z)
 

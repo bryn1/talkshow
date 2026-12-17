@@ -1,15 +1,48 @@
-# blcc — Code layout (1 function per file)
+# blcc — Code layout (the LADDER — owner doctrine, amended 2026-12-16)
 
 This document records the **owner doctrine** that governs the layout of the
-`blcc/` engine tree, how that doctrine is **applied**, the **current package
-map**, and what the per-wave proof means to a reader. It describes the tree at
-the tip the clean-code program had reached when this was written
-(`531a541`, branch `kernel`, 2026-12-16); see the status line below.
+`blcc/` engine tree — **the LADDER** since the 2026-12-16 amendment, with the
+original 1-function-per-file law kept as history — the map of the splits that
+**shipped** under the original law, and what the per-wave proof means to a
+reader. It describes the tree at tip `e87cade` (branch `kernel`, 2026-12-17;
+the clean-code program itself CLOSED at `83858ca`, LEDGER row M4 W23h); see
+the status section below.
 
-## The owner doctrine (verbatim source of the rule)
+## The owner doctrine — the LADDER (amended 2026-12-16)
 
-The rule is the owner's, not the audit's and not the implementer's. From the
-W23 clean-code audit, `.tmp/evidence/m4-w23-audit.md` line 3:
+The rule is the owner's, not the audit's and not the implementer's. The
+doctrine in force is **the LADDER**, formed when the owner challenged his own
+1-function-per-file law after the W23 program and accepted the re-formed rule
+— the ruling request, verbatim:
+
+> recommendation with the ladder, make sure a subagent updates the skill and
+> makes it a new version
+
+— owner ruling request 2026-12-16 (record card MC 12404.14; the doctrine's
+canonical home is the `coding-discipline` skill v1.9.0,
+`/home/claudecode/agent-town/agents/_shared/skills/coding-discipline/SKILL.md`
+§"The LADDER"). The rungs, verbatim from that §:
+
+1. **A file is one cohesive concern, one level of abstraction, readable
+   top-to-bottom.** That is the actual clean-code rule — cohesion, not a
+   counting game.
+2. **Size alarm ~400 lines:** over it, split OR carry a reason line in the
+   file's first lines (the existing hygiene gate enforces this).
+3. **Giant classes decompose by sub-concern** (mixins / collaborator modules
+   along concern seams) — the decomposition 1-fn-per-file never forced; this
+   is where real dirt lives.
+4. **"One function per file" is the DEFAULT SHAPE for extracted,
+   self-contained helpers** — not a universal law.
+
+The file-hygiene gates are the ladder's mechanical floor — verbatim, same §:
+"this section is the doctrine. The file-hygiene gates below are its mechanical
+floor: the ~250/400/600 thresholds and the reason-line gate stay exactly as
+written, and the ladder sits ABOVE them as the reading of why they exist."
+
+### Superseded: 1-function-per-file-as-law (kept as history, no longer a law)
+
+The law the seven shipped waves ran under. From the W23 clean-code audit,
+`.tmp/evidence/m4-w23-audit.md` line 3:
 
 > DOCTRINE: 1 function per file
 
@@ -19,16 +52,18 @@ Attribution (same file, the owner ruling that opened the program), verbatim:
 > documentation and readme/about and then defconfig.
 > — owner ruling 2026-12-15
 
-This doctrine **supersedes** the former file-hygiene default (the ~400-warn /
-600-fail line) for this repo's engine tree: the audit lists the old rule as
-"context only, no rows filed" precisely because the owner doctrine replaced it
-for blcc. Where the two disagree, the owner doctrine wins.
+SUPERSEDED 2026-12-16 by the LADDER above (replace-not-delete supersede).
+While it governed, that doctrine **superseded** the former file-hygiene
+default (the ~400-warn / 600-fail line) for this repo's engine tree: the audit
+listed the old rule as "context only, no rows filed" precisely because the
+law replaced it for blcc. Under the ladder the hygiene gates stand again as
+the enforced mechanical floor.
 
-## The rule AS APPLIED
+## The original law AS APPLIED (history — waves W23b–W23h)
 
 The audit graded every engine source file by counting **top-level** `def` /
 `async def` nodes via the AST (`.tmp/evidence/m4-w23-audit.md` §Method). The
-rule as applied, wave by wave, is:
+original law as applied, wave by wave, was:
 
 - **One top-level function per module.** A module may carry at most one
   top-level function definition. A file with one function plus imports,
@@ -70,12 +105,15 @@ module body is a contiguous original-file block; nested region == original +
 at each wave is the **kernel-object harvest**: every corpus stream is recompiled
 and each emitted object compared against the sealed accepted face.
 
-## Package map (current, at tip `531a541`)
+## Shipped splits (waves W23b–W23h) — executed under the original law before the 2026-12-16 amendment
 
-Seven engine files have been split into packages so far. The module inventory
-below is measured at this tip by an AST walk (the same instrument that proves
-zero modules carry a second top-level function); the original `LOC` /
-`top-level-function` figures are the audit + LEDGER receipts for each split.
+Eight engine files were split into packages under the superseded law — six
+waves through `531a541` (seven packages) plus WAVE-7 (`asmstmt.py`, LEDGER row
+M4 W23h, shipped at `83858ca`, 2026-12-16). The module inventory below was
+re-measured at tip `e87cade` by an AST walk (the same instrument that proves
+zero modules carry a second top-level function — zero violations at this tip);
+the original `LOC` / `top-level-function` figures are the audit + LEDGER
+receipts for each split.
 
 | Package (was flat file) | Top-level-function modules | Class / data modules | Public re-export |
 |---|---|---|---|
@@ -86,12 +124,14 @@ zero modules carry a second top-level function); the original `LOC` /
 | `blcc/parser/` (was `parser.py`, 4,514 LOC, 3 funcs) | 3 | `parser_core.py` (Parser), `parser_data.py` (BUILTINS + keyword tables) | `__init__.py` re-exports `Parser`, `parse_tokens`, `parse_text`, `BUILTINS` + the keyword tables + `_uses_funcname` |
 | `blcc/expr_codegen/` (was `expr_codegen.py`, 2,839 LOC, 2 funcs) | 2 | `expr_emitter.py` (ExprEmitter), `expr_tables.py` (tables) | `__init__.py` re-exports `ExprEmitter`, `_fp` (cross-imported by codegen + inliner), `_rsp_slot` + the table names |
 | `blcc/pp_expand/` (was `pp_expand.py`, 481 LOC, 8 funcs) | 8 | `expander.py` (Expander), `macro.py` (Macro) | `__init__.py` re-exports the 8 functions + `Expander` + `Macro` (single-consumer tables ride their consumers; the `pp_tok` pass-through rides the package face) |
+| `blcc/asmstmt/` (was `asmstmt.py`, 498 LOC, 5 funcs; W23h at `83858ca`) | 5 | `asm_parse_mixin.py` (AsmParseMixin), `cinfo.py` (CInfo), `constraint_tables.py` (11 row tables) | `__init__.py` re-exports the 5 functions + `CInfo` + `AsmParseMixin` + the 11 tables + `_WORD_RE`/`_CC_RE` (the compiled patterns ride their consumer modules, both re-exported; LEDGER row M4 W23h) |
 
-The remaining engine files in the audit's universe (`asmstmt.py`,
-`pp_text.py`, `pp_eval.py`, `depfile.py`, `driver.py`, `asmsub.py`, `preproc.py`,
+The remaining engine files in the audit's universe (`pp_text.py`,
+`pp_eval.py`, `depfile.py`, `driver.py`, `asmsub.py`, `preproc.py`,
 `lexer.py`, `cc_wrapper.py`, `inlclone.py`, `pp_predefines.py`, `predef.py`, plus
-`tools/` and `scripts/` drivers) are still single files; their splits are the
-later waves. Files that were **already** compliant (a single top-level function,
+`tools/` and `scripts/` drivers) are still single files; their audit-listed
+splits (WAVE-8 … WAVE-12) are SUPERSEDED by the 2026-12-16 amendment — see the
+status section below. Files that were **already** compliant (a single top-level function,
 or a class / data-only module — e.g. `ast.py`, `asmgen.py`, `data.py`,
 `expr_parser.py`, `i128.py`, `memfold.py`, `parse_fold.py`, `pp_args.py`,
 `pp_include.py`, `runtime.py`, the generated `pp_predefines_data.py`) were not
@@ -127,21 +167,32 @@ The W23 clean-code audit filed **31 findings** (20,097 LOC in finding files) ove
 a **46-file / 25,405-LOC** universe (of which `blcc/*.py` = **32 files /
 23,439 LOC**), and ranked them into a **12-wave** fix list (leaf-most first).
 
-**Status at `531a541`: 6 of the 12 waves shipped — WAVE-1 … WAVE-6** (`LEDGER.md`
-rows M4 W23b … M4 W23g, MC 12404.7 … 12404.12, audit cards F-01/F-02+F-19/F-03/
-F-04/F-05/F-06). Those six waves produced the **seven** packages in the map above
-(WAVE-2 bundled the `inliner.py` + `pp_tok.py` split into one wave). **WAVE-6 —
-`blcc/pp_expand.py` → `blcc/pp_expand/` (W23g, audit F-06) shipped at `531a541`.**
-Each
+**The clean-code program is CLOSED (2026-12-16): 7 of the 12 waves shipped —
+WAVE-1 … WAVE-7** (`LEDGER.md` rows M4 W23b … M4 W23h, MC 12404.7 … 12404.13,
+audit cards F-01/F-02+F-19/F-03/F-04/F-05/F-06/F-07). Those seven waves produced
+the **eight** packages in the map above (WAVE-2 bundled the `inliner.py` +
+`pp_tok.py` split into one wave). **WAVE-7 — `blcc/asmstmt.py` →
+`blcc/asmstmt/` (W23h, audit F-07) shipped at `83858ca`.** Each
 shipped wave landed as its own commit with the harvest + suites green at final
 bytes and its LEDGER row appended in the same commit.
 
+**Waves 8–12 are SUPERSEDED by the 2026-12-16 amendment** (the LADDER above):
+the remaining audit rows — flat-file splits of the files named in the
+"remaining engine files" list — are not run as mechanical per-file law; the
+ladder governs further decomposition (cohesion first, ~400-line size alarm,
+reason lines where a file stays). The program then moved to its next phase:
+**the M6 defconfig door-wave era** — recon M6a mapped the full x86_64
+defconfig first-wall surface at 25 doors / 15 raise-sites, 743 of 2,567 leaf
+`.o` targets compiled by blcc, engine UNMOVED (dated receipt: `LEDGER.md` row
+M6a, 2026-12-17, card MC 12404.15; next door named and priced there:
+DOOR-16 §6 builtin re-declaration).
+
 > Cite note (where a figure came from): the per-file `LOC` and `top-level-function`
 > counts are the audit rows (`/home/claudecode/Blaha/.tmp/evidence/m4-w23-audit.md`)
-> reproduced in the LEDGER W23b–W23f rows (`/home/claudecode/Blaha/c-compiler/LEDGER.md`);
+> reproduced in the LEDGER W23 rows (`/home/claudecode/Blaha/c-compiler/LEDGER.md`);
 > the module inventory and the zero-violations fact are an AST walk over the tree
-> at `531a541`; the `{0:672,3:5,2:29}` face and `MOVED=EMPTY` definition are the
-> harvest faces named in each W23 wave's verdict file. The "6 of 12 waves /
-> seven packages" line is derived from the LEDGER W23 rows against the audit's
-> numbered WAVE-1 … WAVE-12 fix list — it is deliberately **6 waves** because
-> WAVE-2 shipped two files in one wave, not seven waves.
+> at `e87cade`; the `{0:672,3:5,2:29}` face and `MOVED=EMPTY` definition are the
+> harvest faces named in each W23 wave's verdict file. The "7 of 12 waves /
+> eight packages" line is derived from the LEDGER rows M4 W23b–M4 W23h against
+> the audit's numbered WAVE-1 … WAVE-12 fix list — it is deliberately **7 waves**
+> because WAVE-2 shipped two files in one wave, not eight waves.
