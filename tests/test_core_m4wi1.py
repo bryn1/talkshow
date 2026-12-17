@@ -294,13 +294,16 @@ def test_wi_name_before_bracket_attr_loud(tmp_path):
           gcc_rc=1)
 
 
-def test_wi_typedef_star_aligned_stays_loud_div(tmp_path):
-    # P7: the W2.5b guid_t law — a layout attr on a typedef of a
-    # NON-struct type stays LOUD-DIV (volume 0, measured). The new
-    # star-position arm must not smuggle it into acceptance.
+def test_wi_typedef_star_aligned_stays_loud(tmp_path):
+    # P7 + M6b DOOR-1 (card 13521) RETARGET, NAMED: the POSTURE this leg
+    # seals — a layout attr on a typedef of a POINTER core stays LOUD
+    # where gcc rc0 — is UNMOVED (the honest volume-0 residual arm). Only
+    # the MESSAGE wording moved with the retired W2.5 sentence (d16
+    # grep-zero law): the residual now names the subset class. The new
+    # star-position arm must still not smuggle it into acceptance.
     _loud(tmp_path, "wi_tdal",
           "typedef char * __attribute__((aligned(16))) td16;\n"
-          "td16 o16 = 0;\n", needle="LOUD-DIV", gcc_rc=0)
+          "td16 o16 = 0;\n", needle="not in the subset", gcc_rc=0)
 
 
 # ------------------------------------------------- controls (green both)

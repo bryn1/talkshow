@@ -1017,10 +1017,18 @@ class TypeMap(CompatLawMixin):
         # aligned(1) may LOWER it (alignof(B_t)==1). `sizeof` never
         # moves (m12); the pow2 wall (m07, gcc rc1) judges the folded
         # argument; bare `aligned` = the max-fundamental 16 (W2.5).
+        # M6b DOOR-1 (card 13521): the scalar arm — no tag to fold
+        # "natural" against, the argument rides `_fold_ice` directly;
+        # every judge UNCHANGED. Mirror of parser._name_aligned.
         best = None
         for nm, arg in self._name_attr_list(ty):
             if nm == "aligned":
-                v = 16 if arg is None else self._fold_natural(arg, ty, at)
+                if arg is None:
+                    v = 16
+                elif isinstance(ty, ast.StructType):
+                    v = self._fold_natural(arg, ty, at)
+                else:
+                    v = self._fold_ice(arg, at or ty)
                 if v <= 0:
                     self._err(at or ty, "'aligned' attribute needs a "
                               "positive constant (§1 row 9)", "aligned")
@@ -1067,6 +1075,15 @@ class TypeMap(CompatLawMixin):
         """alignof: scalars/pointers by size, arrays by element, structs by
         their widest member (recursive)."""
         if isinstance(ty, ast.BuiltinType):
+            # M6b DOOR-1 (card 13521): the NAME rail, scalar arm — a
+            # typedef-carried `aligned(N)` REPLACES this view's align
+            # (d01-d06 measured; the compat.h door `typedef s64
+            # __attribute__((aligned(4))) compat_s64;` answers 4 while
+            # `long long` stays 8); `_size` never consults the rail —
+            # sizeof does not move. Mirror of parser._calign_impl.
+            n_ov = self._name_aligned(ty, at)
+            if n_ov is not None:
+                return n_ov
             return max(TYPE_SIZE[ty.name], 1)
         if isinstance(ty, ast.PtrType):
             return 8

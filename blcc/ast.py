@@ -32,6 +32,16 @@ class Node:
 @dataclass(frozen=True)
 class BuiltinType(Node):
     name: str          # char | short | int | long | void
+    # M6b DOOR-1 (card 13521): the typedef NAME rail, scalar arm. A
+    # typedef-tail/spec-position `aligned`/`packed` attr rides the NEW
+    # NAME only (the M4 W8 StructType `attrs` channel, same reader
+    # `_name_aligned`, same REPLACE-on-alignof law) — the underlying
+    # type's own alignof NEVER moves (measured: compat_s64 lowers to 4
+    # while `long long` stays 8). Type equality is NAME-keyed
+    # (§2.12/§2.17 read `.name`), so the rail never leaks into
+    # compatibility: __builtin_types_compatible_p(compat_s64, long
+    # long) == 1, gcc 11.4 measured.
+    attrs: tuple = ()
 
 
 @dataclass(frozen=True)

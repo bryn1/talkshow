@@ -225,18 +225,29 @@ def test_wj0_silent_div_ptr_param_tail_aligned_PIN(tmp_path):
         "SILENT-DIV pin flipped (named am_4): " + r.stderr
 
 
-def test_wj0_typedef_pre_kw_layout_loud_div(tmp_path):
-    # the PRE-KW layout class joins the SHIPPED typedef LOUD-DIV posture
-    # (every other typedef position raises rc2 for aligned/packed on a
-    # non-struct typedef; gcc rc0 — volume 0 by the gate census). tip rc0
-    # here was the DISCARDED sink, not a law.
+def test_wj0_typedef_pre_kw_layout_name_rail(tmp_path):
+    # M6b DOOR-1 (card 13521) RETARGET, NAMED: this leg sealed the W-J
+    # posture that PRE-KW layout attrs on a scalar typedef LOUD where
+    # gcc ACCEPTS — a banked volume-0 non-pair (tree census re-measured
+    # 0 this card: no `__attribute__ … typedef` spelling anywhere). The
+    # M6b typedef NAME rail law CLOSES the non-pair: aligned rides the
+    # NAME (REPLACE on alignof, sizeof UNMOVED — the b/b2/p0 face of the
+    # d01..d16 matrix in tests/test_core_m6b_door1.py); `packed` stays
+    # the gcc warning + IGNORED drop (am_10 UNMOVED). Both legs now
+    # PAIR the oracle rc0, law asserted via the static-assert twin.
     for tag, src in (
-            ("wag", '__attribute__((aligned(8))) typedef int tal;\n'),
-            ("wai", '__attribute__((packed)) typedef int tpk;\n')):
+            ("wag", '__attribute__((aligned(8))) typedef int tal;\n'
+                    'int v[__alignof__(tal) == 8 && sizeof(tal) == 4'
+                    ' && __alignof__(int) == 4 ? 1 : -1];\n'),
+            ("wai", '__attribute__((packed)) typedef int tpk;\n'
+                    'struct W { char c; tpk x; };\n'
+                    'int v[__alignof__(tpk) == 4'
+                    ' && __builtin_offsetof(struct W, x) == 4 ? 1 : -1];\n')):
         g = _gcc_rc(tmp_path, tag, src)
-        assert g.returncode == 0, g.stderr      # gcc rc0: the LOUD-DIV side
+        assert g.returncode == 0, g.stderr      # the oracle side (rc0)
         r = _compile(tmp_path, tag, src)
-        assert r.returncode != 0, "must LOUD (shipped posture):\n" + r.stderr
+        assert r.returncode == 0, \
+            "must ACCEPT the NAME rail (paired posture):\n" + r.stderr
 
 
 def test_wj0_typedef_pre_kw_marker_pair_clean(tmp_path):

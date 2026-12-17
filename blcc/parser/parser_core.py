@@ -174,6 +174,15 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
         if isinstance(ty, ast.BuiltinType):
             if ty.name == "void":
                 return 1        # W-K mirror: __alignof__(void) MEASURED 1
+            # M6b DOOR-1 (card 13521): the NAME rail, scalar arm — a
+            # typedef-carried `aligned(N)` REPLACES this view's align
+            # (d01-d06 measured: aligned(4) over `long long` answers 4,
+            # aligned(8) over `unsigned int` answers 8; the UNDERLYING
+            # type's alignof stays put). `sizeof` never moves — that
+            # answer rides `_csize_impl` untouched.
+            n_ov = self._name_aligned(ty, ty)
+            if n_ov is not None:
+                return n_ov
             return TYPE_SIZE.get(ty.name)
         if isinstance(ty, ast.PtrType):
             return 8
@@ -1504,10 +1513,18 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
         # aligned(1) may LOWER it (alignof(B_t)==1). `sizeof` never
         # moves (m12); the pow2 wall (m07, gcc rc1) judges the folded
         # argument; bare `aligned` = the max-fundamental 16 (W2.5).
+        # M6b DOOR-1 (card 13521): the SAME law text on a scalar core —
+        # there is no tag to fold "natural" against, so the argument
+        # rides the plain fold; every judge above is UNCHANGED.
         best = None
         for nm, arg in self._name_attr_list(ty):
             if nm == "aligned":
-                v = 16 if arg is None else self._fold_natural(arg, ty, at)
+                if arg is None:
+                    v = 16
+                elif isinstance(ty, ast.StructType):
+                    v = self._fold_natural(arg, ty, at)
+                else:
+                    v = self.fold_truthy(arg)
                 if v is None or v <= 0:
                     self._sema(at, "'aligned' attribute needs a positive "
                                "constant (§1 row 9)")
@@ -2537,6 +2554,10 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                     self._sema(bracket, "'array' of 'function' elements is "
                                "a gcc ERROR (§4)", "array")
                 self._void_array_judge(bracket, ty)
+                # M6b DOOR-1 (card 13521): the array-of-raised-scalar wall
+                # rides the SAME declarator-fold home as the void judge —
+                # ONE formation site for named and abstract declarators.
+                self._arr_rail_judge(bracket, ty)
                 ty = ast.ArrayType(bracket.file, bracket.line, bracket.col,
                                    ty, size, fam=(fam_only
                                                   and size is None))
@@ -3346,6 +3367,68 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                        "(measured gcc rc1: there is no type to infer "
                        "from a void expression)" % name_tok.text)
 
+    def _typedef_name_rail(self, pos, nm, arg, ty):
+        """M6b DOOR-1 (card 13521): THE typedef NAME rail law — a `aligned`/
+        `packed` attr carried by a typedef's attr sinks (pre-keyword run,
+        decl-head/spec position, declarator tail — gcc 11.4 measures it
+        APPLIED to the NAME at every position, probes b/b2/p0) rides the NEW
+        NAME, never the underlying type (alignof(`long long`) stays 8 while
+        compat_s64 answers 4). The M4 W8 struct-rail law EXTENDED to the
+        scalar core: REPLACE on alignof, `sizeof` never moves (measured
+        d01..d13; include/asm-generic/compat.h:26 `typedef s64
+        __attribute__((aligned(4))) compat_s64;` under
+        CONFIG_COMPAT_FOR_U64_ALIGNMENT=y is the defconfig door itself —
+        742 first-walls = 29% of the surface). `packed` rides stored
+        effectless at every core (gcc warning + IGNORES a NAME packed:
+        m15 struct, d11 scalar, am_10 pre-KW). A void core: gcc ignores
+        (zero-length type, measured rc0) — silent drop. Pointer/array/
+        function cores keep the honest LOUD residual — tree volume 0
+        measured (all five in-universe sites are scalar or struct)."""
+        if nm not in ("aligned", "packed"):   # the old loops passed every
+            return ty                          # other sink name through
+            # unchanged (alias/section had their own arms) — posture kept.
+        u = self._unqual(ty)
+        if isinstance(u, ast.StructType) or (isinstance(u, ast.BuiltinType)
+                                             and u.name != "void"):
+            # struct face = the M4 W8 merge, UNMOVED (m01/m02/m09: the
+            # attr rides the NEW NAME, never the tag — M42's
+            # struct_tag_attrs merge was the W2.5b NAMED deviation,
+            # CLOSED there); scalar face = the same channel on
+            # ast.BuiltinType.attrs, the SAME reader `_name_aligned`.
+            nu = dataclasses.replace(u, attrs=u.attrs + ((nm, arg),))
+            return nu if ty is u else self._requat(ty, nu)
+        if isinstance(u, ast.BuiltinType) or nm == "packed":
+            return ty                # void aligned (measured gcc rc0
+            #                          warning + ignored) and every
+            #                          NAME packed face: drop posture
+        self._sema(pos, "'{}' on a typedef of a '{}' type is not in the "
+                   "subset (§1 row 9 — M6b DOOR-1 residual, tree volume 0 "
+                   "measured; the wave implementing this form prices the "
+                   "gcc NAME-rail face there)".format(
+                       nm, "pointer" if isinstance(u, ast.PtrType) else
+                       "array" if isinstance(u, ast.ArrayType) else
+                       "function"), nm)
+        return ty
+
+    def _arr_rail_judge(self, tok, elem) -> None:
+        """M6b DOOR-1 (card 13521) d07: an array of a scalar typedef whose
+        NAME-rail alignment EXCEEDS the element size is a gcc rc1
+        "alignment of array elements is greater than element size" at
+        EVERY spelling — named def, param, local, the abstract sizeof
+        form (measured f/a2/a3) — blcc never lays out what the oracle
+        refuses. A LOWERED rail (4 under size 8) is legal and lays out
+        at element size (d08). A non-constant rail argument folds None
+        here and rides the consumer-side judge (d14) — skip, never ICE."""
+        from blcc.types import TYPE_SIZE
+        core = self._unqual(elem)
+        if isinstance(core, ast.BuiltinType) and core.attrs:
+            sz = TYPE_SIZE.get(core.name, 0)
+            al = self._name_aligned(core, core)
+            if al and sz and al > sz:
+                self._sema(tok, "alignment of array elements is greater "
+                           "than element size (measured gcc rc1 twin)",
+                           "aligned")
+
     def _parse_typedef(self, pre_sink=()) -> List[ast.Node]:
         out: List[ast.Node] = []
         spec_sink: List[tuple] = []     # M4 W2.5: spec-position attrs
@@ -3401,12 +3484,15 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                     self._sema(pos, "section attribute not allowed for "
                                "'{}' (§1 row 9, measured gcc rc1 twin)"
                                .format(name), "section")
-                elif _nm in ("aligned", "packed") and \
-                        not isinstance(self._unqual(ty), ast.StructType):
-                    self._sema(pos, "'{}' on a typedef of a non-struct "
-                               "type is LOUD-DIV (gcc raises the NAME's "
-                               "alignment only; corpus volume 0, measured)"
-                               .format(_nm), _nm)
+                else:
+                    # M6b DOOR-1 (card 13521): the pre-keyword run RODE a
+                    # JUDGE-ONLY pass whose "gcc ignores" premise held for
+                    # `packed` (am_10) ONLY — measured b/b2/p0 this card:
+                    # an ALIGNED attr applies to the typedef NAME at every
+                    # position. The layout class now rides the ONE
+                    # `_typedef_name_rail` law; `packed` inside it stays
+                    # the gcc-ignored (warning + no layout) drop posture.
+                    ty = self._typedef_name_rail(pos, _nm, _a, ty)
             for _nm, _a in spec_sink + tsink:  # M42 typedef-tail layout
                 if _nm == "section":
                     # M4 W-I (MC 12650): measured gcc rc1 twin (probe p2
@@ -3418,30 +3504,12 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                     self._sema(pos, "section attribute not allowed for "
                                "'{}' (§1 row 9, measured gcc rc1 twin)"
                                .format(name), "section")
-                if isinstance(self._unqual(ty), ast.StructType):
-                    # M4 W8 (card 12976): the NAME rail — the attr rides
-                    # the NEW NAME, never the tag (m01/m02/m09 measured;
-                    # M42's merge into `struct_tag_attrs` was the W2.5b
-                    # NAMED deviation, CLOSED here: it made smp.h:40's
-                    # self-`sizeof` argument look like a REAL cycle and
-                    # LOUDed the 7 block/blk-* units). `section` LOUDed
-                    # above; `packed` rides stored but effectless (m15:
-                    # gcc IGNORES a NAME packed — warning, no layout).
-                    u = self._unqual(ty)
-                    nu = dataclasses.replace(u, attrs=u.attrs + ((_nm, _a),))
-                    ty = nu if ty is u else self._requat(ty, nu)
-                elif _nm in ("aligned", "packed"):
-                    # M4 W2.5 (MC 12557): a layout attr on a typedef of a
-                    # NON-struct type raises the alignment OF THE TYPEDEF
-                    # NAME only (measured: the tag's and the underlying
-                    # type's own alignof stay put) — blcc has no per-name
-                    # layout store and the volume is 0 measured (every
-                    # typedef+aligned site in the 706 streams is the
-                    # guid_t shape). LOUD, never a silent strip.
-                    self._sema(pos, "'{}' on a typedef of a non-struct "
-                               "type is LOUD-DIV (gcc raises the NAME's "
-                               "alignment only; corpus volume 0, measured)"
-                               .format(_nm), _nm)
+                else:
+                    # M4 W8 (card 12976) struct NAME rail + M6b DOOR-1
+                    # (card 13521) scalar arm — ONE law, the defconfig
+                    # door (compat.h:26) opens here; see
+                    # `_typedef_name_rail` for the measured law text.
+                    ty = self._typedef_name_rail(pos, _nm, _a, ty)
             self.define(name, ("typedef", ty), pos)
             out.append(ast.TypedefDecl(pos.file, pos.line, pos.col, name, ty))
             if self.s.accept_punct(","):

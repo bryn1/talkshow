@@ -296,13 +296,20 @@ def test_typedef_of_tag_efi_verbatim(tmp_path):
     twin(tmp_path, "p_efi", src)
 
 
-def test_typedef_of_scalar_attr_loud(tmp_path):
-    # LOUD-DIV twin, volume-0 (measured over all 706 streams: every
-    # typedef+aligned line is the guid_t shape; scalar-typedef attrs 0).
-    loud_pair(tmp_path, "p_tdef",
-              "typedef long al64_t __attribute__((aligned(64)));\n"
-              "al64_t g; int main(void){return (int)g;}\n",
-              "aligned", gcc_must="accept")
+def test_typedef_of_scalar_attr_name_rail(tmp_path):
+    # M6b DOOR-1 (card 13521) RETARGET of the W2.5 LOUD-DIV seal, NAMED:
+    # the scalar-typedef `aligned` wall (gcc ACCEPTS, blcc LOUD — the
+    # banked volume-0 non-pair) is CLOSED by the typedef NAME rail: the
+    # defconfig door include/asm-generic/compat.h:26 (742 first-walls,
+    # 29% of the surface) was this class. The leg seals the NEW face —
+    # the NAME carries the rail (alignof 64 RAISED over the natural 8),
+    # `sizeof` never moves, the underlying type's alignof stays; the
+    # full twin law matrix rides tests/test_core_m6b_door1.py.
+    twin(tmp_path, "p_tdef",
+         "typedef long al64_t __attribute__((aligned(64)));\n"
+         "int v1[sizeof(al64_t) == 8 && __alignof__(al64_t) == 64"
+         " && __alignof__(long) == 8 ? 1 : -1];\n"
+         "al64_t g; int main(void){return (int)g;}\n")
 
 
 def test_mode_attr_loud(tmp_path):
