@@ -848,6 +848,20 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             self._sema(at, "cannot re-declare the implicit builtin '{}' (§6)".format(name))
         self.scopes[-1][name] = sym
 
+    def _define_fn_symbol(self, name, fty, pos) -> None:
+        """M6e {DOOR-4} (MC 12404.22 / card 13552): the ONE define home
+        of the widened W15e/W17b function symbol ("fn", ret, FuncType).
+        W17b shipped the shape inline at the is_fn branch; the same law
+        (a function-typed declarator DECLARES A FUNCTION — C 6.7.6.3p8)
+        lands a second declarator path at `_fn_redecl_nop`'s new-name
+        face (the tracepoint static_call `extern typeof(f) g;` family),
+        and a SECOND define TEXT beside the shipped one is exactly the
+        two-homes defect the W17b guard plants RED for — so both paths
+        ride THIS home. The tuple order is the shipped one UNMOVED:
+        every older consumer reads indices 0/1 (callable_known, the
+        mirror Call arm, the §2.8 fold paths)."""
+        self.define(name, ("fn", fty.ret, fty), pos)
+
     def _typeof_refpoint(self, ty, name):
         """M6d {DOOR-3} (MC 12404.21 / card 13538): the REFERENCE POINT of
         a LAZY `__typeof__(expr)` specifier — C 6.2.1p6, the scope of a
@@ -876,16 +890,30 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
         if not isinstance(ty, ast.TypeOf) or ty.auto or ty.typ is not None \
                 or ty.expr is None:
             return ty
+        # M6e {DOOR-4} (MC 12404.22 / card 13552): the DESIGNATOR face of
+        # the operand generalizes from the own-name shape to ANY plain
+        # Ident naming a KNOWN function — at the reference point such an
+        # operand is ALREADY declared (C 6.2.1p6 is about the DECLARATOR,
+        # never the operand's own name), so gcc resolves `typeof(f)` to
+        # the function type whether or not the declarator repeats it
+        # (MEASURED rc0, probes/m6e-t1..t6: `extern typeof(f) g;`). The
+        # read is the SHIPPED W15e/W17b slot law UNMOVED — index 2 of
+        # ("fn", ret, FuncType) at the ONE define home, the exact arm
+        # m6d's own-name face already rode; every older consumer reads
+        # index 0/1 and stands. An operand that is not a function
+        # designator falls through UNCHANGED: the mention gate, the var/
+        # enum expr_type ride and the pinned LAZY faces (wgF08, the
+        # test_core_m4wag1.py array plant witness) never enter this arm.
+        if isinstance(ty.expr, ast.Ident):
+            sym = self.lookup(ty.expr.name)
+            if sym is not None and sym[0] == "fn" and len(sym) > 2 \
+                    and isinstance(sym[2], ast.FuncType):
+                return sym[2]              # the fn designator: FuncType
         from blcc.types import _collect_idents
         names = set()
         _collect_idents(ty.expr, names)
         if name not in names:
             return ty                      # NOT the reference-point shape
-        if isinstance(ty.expr, ast.Ident) and ty.expr.name == name:
-            sym = self.lookup(name)
-            if sym is not None and sym[0] == "fn" and len(sym) > 2 \
-                    and isinstance(sym[2], ast.FuncType):
-                return sym[2]              # the fn designator: FuncType
         resolved = self.expr_type(ty.expr)
         return ty if resolved is None else resolved
 
@@ -904,16 +932,34 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
         the codegen cannot load (the segfault family this home closes;
         caught by the e05 RUN-PAIR leg RED at the refpoint hunk ALONE).
         The compatibility judgement rides the SHIPPED `_fn_redecl_law`
-        home UNMOVED (fn-vs-fn `conflicting types` twin included); a NEW
-        name under a function-typed typeof declarator has no volume in the
-        kernel universe and binds NOTHING — it keeps the shipped
-        `no declaration for callable` §8 wall, named as the residual row
-        (the NAMED-limit row of this card, gcc rc0 there, volume 0)."""
+        home UNMOVED (fn-vs-fn `conflicting types` twin included). M6e
+        {DOOR-4} (MC 12404.22 / card 13552) COMPLETES the same law at
+        its landing side: a NEW name under a function-typed declarator
+        DECLARES A FUNCTION (the m6d "volume 0, binds NOTHING" row is
+        RETIRED — the 5.10.274 static_call backport gave the shape
+        `extern typeof(__traceiter_x) __SCT__tp_func_x;` 356-file
+        defconfig volume, probes/m6e-t1..t6 all gcc rc0): the name
+        binds the shipped ("fn", ret, FuncType) slot at the ONE define
+        shape and the compat/builtin law registers its sig — the very
+        is_fn-branch posture, NOT a parallel table. A visible non-fn
+        binding of the same name answers gcc's LOUD rc1 twin
+        `'g' redeclared as different kind of symbol` (MEASURED,
+        probes/m6e-t11/t12 — a block-scope function declarator without
+        a storage class names the OUTER binding, C 6.2.1p4, so the
+        shadow is the collision there too)."""
         spine = self._unqual(ty)
         if not isinstance(spine, ast.FuncType):
             return False
         if name in self.fn_decls:
             self._fn_redecl_law(name, spine, is_static, pos)
+            return True
+        # ---- M6e {DOOR-4}: the new-name face of the same law ----
+        sym = self.lookup(name)
+        if sym is not None and sym[0] != "fn":
+            self._sema(pos, "'{}' redeclared as different kind of symbol "
+                       "(gcc rc1 twin)".format(name), name)
+        self._fn_redecl_law(name, spine, is_static, pos)
+        self._define_fn_symbol(name, spine, pos)
         return True
 
     # -- M4 W3 COMMIT-0: re-declaration law (MC 12563) ----------------------
@@ -1401,6 +1447,24 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             # W3 commit-2 (S22 chain `**(&f)`): ADDRESS-OF builds the
             # pointer view — the mirror the deref arm decays back.
             inner = self.expr_type(node.operand)
+            if inner is None and isinstance(node.operand, ast.Ident):
+                # M6e {DOOR-4} (MC 12404.22 / card 13552): the FUNCTION
+                # designator face — `&f` of a function is ONE pointer to
+                # its function type (C 6.5.3.2p1), the mirror of the
+                # engine's shipped W-AF {E} arm (which fixed the decay-
+                # then-wrap into Ptr(Ptr(Func)) on the data side). The
+                # view is the SHIPPED W15e/W17b slot read (index 2 of
+                # ("fn", ret, FuncType) at the ONE define home), NOT a
+                # parallel lookup; the VALUE face `_fn_decay_light`
+                # (decay on top) and every non-designator operand ride
+                # UNMOVED. This is the arm the tracepoint static_call
+                # trampoline `({…; (&__SCT__x);})()` needs — the walk's
+                # 356-file first wall (probes/m6e-t1/t2/t7/t8 gcc rc0,
+                # blcc-only walled at base).
+                sym = self.lookup(node.operand.name)
+                if sym is not None and sym[0] == "fn" and len(sym) > 2 \
+                        and isinstance(sym[2], ast.FuncType):
+                    inner = sym[2]
             if inner is not None:
                 return ast.PtrType(node.file, node.line, node.col, inner)
         return None
@@ -3183,8 +3247,17 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 # (test_core_m4wh1) stays LOUD: the __auto_type
                 # materializer types through `expr_type`'s IDENT arm,
                 # which answers function designators None UNCHANGED. The
-                # extra slot exists for ONE reader: `_fn_decay_light`.
-                self.define(name, ("fn", ret, fty), pos)
+                # extra slot has THREE NAMED reader homes (guard+take
+                # pair each, W17b witness counts SHUT at 2+2+2): the W17b
+                # `_fn_decay_light` arith-value view, the M6d
+                # `_typeof_refpoint` fn-designator answer, and the M6e
+                # {DOOR-4} `expr_type` Unary-& designator read (the
+                # engine's `_designator_fn` is its twin). The widening
+                # RIDEs the ONE define home `_define_fn_symbol` (tuple
+                # shape UNMOVED — `_fn_redecl_nop`'s new-name face joins
+                # as a second CALLER of that home, never a second define
+                # text).
+                self._define_fn_symbol(name, fty, pos)
                 body = (self.parse_function_body(params, name)
                         if self.s.at_punct("{") else None)
                 if alias is not None and body is not None:
@@ -3351,10 +3424,36 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                                        "gcc realigns the frame, blcc's "
                                        "frame base is the 16-ABI; §6) — "
                                        "never a silently-misaligned slot")
-            out.append(ast.VarDecl(pos.file, pos.line, pos.col, name, ty,
-                                   init, is_static,
-                                   is_extern=(is_extern and init is None),
-                                   asm_bind=bind, attrs=oattr))
+            _fspine = self._unqual(ty)
+            if isinstance(_fspine, ast.FuncType):
+                # M6e {DOOR-4} (MC 12404.22 / card 13552): the EMIT face
+                # of the same one law as `_fn_redecl_nop` (a declarator
+                # that RESOLVED to a FUNCTION type declares a function,
+                # never an object — C 6.7.6.3p8): the node entering the
+                # TU is the SHIPPED ast.FuncDecl prototype (body None),
+                # so the engine's ONE sigs/funcs registration path
+                # answers the designator, the arity law and the VALUE
+                # decay UNMOVED — the very faces the m6d e05 RUN-PAIR
+                # caught a load-of-a-function wrong-code family behind.
+                # An initializer on a function declarator is gcc's LOUD
+                # rc1 twin (MEASURED, probes/m6e-t10: "function 'g' is
+                # initialized like a variable"). The VarDecl node the
+                # own-name export shape emitted at m6d (engine VarDecl
+                # skip, plain-node test) rode the SAME judgement through
+                # a node-type detour; the detour's guard stays in place
+                # UNMOVED for every still-LAZY spelling.
+                if init is not None:
+                    self._sema(pos, "function '{}' is initialized like a "
+                               "variable (gcc rc1 twin)".format(name), name)
+                out.append(ast.FuncDecl(
+                    pos.file, pos.line, pos.col, name, _fspine.ret,
+                    _fspine.params, None, is_static,
+                    variadic=_fspine.variadic, attrs=oattr))
+            else:
+                out.append(ast.VarDecl(pos.file, pos.line, pos.col, name, ty,
+                                       init, is_static,
+                                       is_extern=(is_extern and init is None),
+                                       asm_bind=bind, attrs=oattr))
             if self.s.accept_punct(","):
                 continue
             self.s.expect_punct(";")

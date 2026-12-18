@@ -106,6 +106,17 @@ int answer(void)
     #      af02 spelled without the group), and the DIRECT call of an
     #      asm-defined typeof symbol stays walled (af27 — at {TF} the
     #      refusal MOVES HOME, it does not soften).
+    #      M6e {DOOR-4} (MC 12404.22 / card 13552) RETARGET BY NAME:
+    #      the `&f`-of-a-function stub IS the {TF} mirror arm this file
+    #      named (af25, af02) — the light mirror now reads the shipped
+    #      W15e/W17b fn-designator slot at the & arm and the engine's
+    #      W-AF {E} one-pointer law is the twin; BOTH rows MOVE refuse→
+    #      pair (the STRONGER posture: the engine must answer the gcc
+    #      value, not just refuse). The INTENT stands — every NAMED
+    #      stub face is priced, never silent. af03 (group-locals) and
+    #      af27 (asm-defined DIRECT call) UNMOVED — re-verified
+    #      face-identical base↔tip at the ship card (af27 answers the
+    #      same `'sizeof' of a 'function' type` §4 sentence both sides).
     "tf-af03-group-local-fnptr-refuses": ("""
 static int cb(void) { return 7; }
 int answer(void) { return ({ int (*q)(void) = cb; q; })(); }
@@ -113,14 +124,14 @@ int answer(void) { return ({ int (*q)(void) = cb; q; })(); }
     "tf-af25-amp-plain-function-refuses": ("""
 int f(void) { return 3; }
 int answer(void) { return (&f)(); }
-""", 3, "refuse"),
+""", 3, "pair"),
     "tf-af02-typeof-amp-call-nogroup": ("""
 struct ops { int (*fp)(void); };
 static struct ops T;
 extern typeof(*T.fp) tramp;
 int tramp(void) { return 33; }
 int answer(void) { return (&tramp)(); }
-""", 33, "refuse"),
+""", 33, "pair"),
     "tf-af27-asm-tramp-direct-refuses": ("""
 struct ops { int (*fp)(void); };
 static struct ops T;

@@ -1595,6 +1595,25 @@ class TypeMap(CompatLawMixin):
                 _ot = self._ty(n.operand)
                 if isinstance(_ot, (ast.FuncType, ast.ArrayType)):
                     return ast.PtrType(n.file, n.line, n.col, _ot)
+                if (isinstance(n.operand, ast.Ident) and _ot is not None
+                        and isinstance(_ot, ast.PtrType)
+                        and isinstance(_ot.inner, ast.FuncType)
+                        and self._designator_fn(n.operand)):
+                    # M6e {DOOR-4} (MC 12404.22 / card 13552): the SIGS
+                    # DESIGNATOR face the FuncType guard above can never
+                    # see — `_ty` of a function name rides the shipped
+                    # W2 VALUE arm, which ALREADY decays to Ptr(FuncType),
+                    # so the W-AF wrap produced Ptr(Ptr(FuncType)) and the
+                    # tracepoint static_call trampoline `({…; (&…);})()`
+                    # re-walled at `_ind_call_ty` once the parse gate
+                    # opened (probes/m6e-t1..t8 gcc rc0; the plain
+                    # `extern int f(); (&f)(…);` face measured RED with
+                    # THIS sentence at base). ONE pointer: return the
+                    # VALUE — `&f` IS the decayed function value (C
+                    # 6.5.3.2p1/6.3.2.1p4). The `_designator_fn` shadow
+                    # test keeps a fn-PTR variable of the same shape
+                    # `&fp` → Ptr(Ptr) (the wrap above, UNMOVED).
+                    return _ot
                 return ast.PtrType(n.file, n.line, n.col,
                                    self._decay(_ot))
             if n.op == "*":
@@ -1724,6 +1743,16 @@ class TypeMap(CompatLawMixin):
         # line said so; the CODE comment now says the same). This arm
         # stays the engine's own UNtagged twin for any target that types
         # past the parse gate — UNREACHED by corpus or battery at ship.
+        # M6e {DOOR-4} (MC 12404.22 / card 13552) MEASURED NOTE: the
+        # tracepoint-tramp family that REACHED this arm at 356 defconfig
+        # files was a `&`-arm MIS-LANDING (Ptr(Ptr(FuncType)) for a sigs
+        # designator — probes m6e-t1..t8 rc2 with THIS sentence at the
+        # parse gate opened), not a genuine typed-not-callable target;
+        # the designator `&` face above removes the reach. The refusal
+        # text stays UNMEASURED-per-shape (W-AE F-2 law unchanged): the
+        # fn-PTR-variable shapes that look adjacent answer rc1 at the
+        # PARSE gate twin first (battery e09/e10 pin the gcc rc1 twins;
+        # they never reach this arm).
         self._err(n, "called object is not a 'function' or a 'function "
                   "pointer' (§8 — blcc-only: the target typed and is "
                   "still not callable through the call-law home; rc1 "
@@ -1854,6 +1883,28 @@ class TypeMap(CompatLawMixin):
             # C: a shift's result type is its promoted LEFT operand alone.
             return self._promote(lt)
         return self._uac(lt, rt, n)
+
+    def _designator_fn(self, n) -> bool:
+        """M6e {DOOR-4} (MC 12404.22 / card 13552): does this operand
+        Ident reach the ENGINE through the sigs arm — i.e. is it a
+        function DESIGNATOR, not a fn-PTR value? The shadow test is the
+        shipped `_ident_ty` arm order UNMOVED (locals, block statics,
+        enums, globals shadow the sigs name; only an unshadowed sigs
+        name is a designator). The light mirror's `&`-arm designator
+        read (W15e/W17b slot) is the parse-side twin of this same law —
+        two walks, one law, no shared state."""
+        if not isinstance(n, ast.Ident):
+            return False
+        fn = getattr(self, "fn", None)
+        if fn is not None:
+            if n.name in fn.locals:
+                return False
+            st = getattr(fn, "statics", None)
+            if st is not None and n.name in st:
+                return False
+        if n.name in self.enums or n.name in self.globals:
+            return False
+        return n.name in self.sigs
 
     def _ident_ty(self, n: ast.Ident) -> ast.Node:
         loc = self.fn.locals.get(n.name)

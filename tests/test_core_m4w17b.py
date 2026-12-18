@@ -313,8 +313,25 @@ def test_w17b_one_home_view_helper():
 def test_w17b_one_home_symbol_slot():
     src = _blcc_sources()
     joined = "".join(src.values())
-    assert joined.count('define(name, ("fn", ret, fty), pos)') == 1, \
-        "the widened fn symbol has ONE define home"
+    # M6e {DOOR-4} (MC 12404.22 / card 13552) RETARGET BY NAME: the
+    # widened symbol's ONE define home is now the named helper
+    # `_define_fn_symbol` (the tuple-mint text lives exactly once, IN
+    # the helper; the is_fn branch and `_fn_redecl_nop`'s new-name face
+    # are its only two CALLERS — a second define TEXT beside the home
+    # stays the planted RED). INTENT UNMOVED: one home, no scattering.
+    assert joined.count("def _define_fn_symbol") == 1, \
+        "the widened fn symbol's define home is ONE named helper"
+    helper = src["parser"].split("def _define_fn_symbol", 1)[1]
+    helper = helper.split("\n    def ", 1)[0]
+    assert helper.count('self.define(name, ("fn", fty.ret, fty), pos)') \
+        == 1, "the tuple mint is UNIQUE, inside the home"
+    assert joined.count('("fn", ') >= 1  # consumers read by index; shape lives
+    assert src["parser"].count("_define_fn_symbol(name, ") == 2, \
+        "the widened fn symbol has ONE define home with exactly its two " \
+        "callers (the is_fn branch + _fn_redecl_nop)"
+    assert joined.count('define(name, ("fn", ret, fty), pos)') == 0, \
+        "the retired inline define text must be GONE (a re-appearance " \
+        "beside the helper is the two-homes plant)"
     body = src["parser"].split("def _fn_decay_light", 1)[1]
     body = body.split("\n    def ", 1)[0]
     # (?<![a-z_]) keeps the asm-bind `bsym[2]` family (a DIFFERENT tuple
@@ -328,18 +345,31 @@ def test_w17b_one_home_symbol_slot():
     # the retarget NAMES the new home and holds the count SHUT: two reads
     # in `_fn_decay_light` (guard + take) + EXACTLY ONE in
     # `_typeof_refpoint`, nothing anywhere else.
+    # M6e {DOOR-4} (MC 12404.22 / card 13552) RETARGET BY NAME (same
+    # ratified pattern): the light mirror's Unary-& arm joins as a THIRD
+    # NAMED reader home — `&f` of a function is ONE pointer to its
+    # function type (C 6.5.3.2p1, the mirror of the engine's shipped
+    # W-AF {E} law; the tracepoint static_call trampoline, probes/
+    # m6e-t1..t8 gcc rc0). The count stays SHUT per home: exactly TWO
+    # reads (guard + take) in EACH of the three named homes, nothing
+    # anywhere else — 6 joined.
     reads = re.compile(r"(?<![a-z_])sym\[2\]")
     rp = src["parser"].split("def _typeof_refpoint", 1)[1]
     rp = rp.split("\n    def ", 1)[0]
+    et = src["parser"].split("def expr_type", 1)[1]
+    et = et.split("\n    def ", 1)[0]
     assert len(reads.findall(body)) == 2, \
         "the decay home keeps exactly its two reads (guard + take)"
     assert len(reads.findall(rp)) == 2, \
         "the M6d reference-point home has exactly its two reads " \
         "(guard + take — the same pair-shape as the decay home)"
-    assert len(reads.findall(joined)) == 4, \
-        "the FuncType slot 2 has TWO named reader homes " \
-        "(_fn_decay_light, _typeof_refpoint), 2 reads each, " \
-        "nothing else reads it"
+    assert len(reads.findall(et)) == 2, \
+        "the M6e address-of home (the mirror's Unary-& arm) has exactly " \
+        "its two reads (guard + take — the same pair-shape)"
+    assert len(reads.findall(joined)) == 6, \
+        "the FuncType slot 2 has THREE named reader homes " \
+        "(_fn_decay_light, _typeof_refpoint, the expr_type & arm), " \
+        "2 reads each, nothing else reads it"
     for f, txt in src.items():
         if f == "expr_parser.py":
             assert "_fn_decay_light" not in txt, \
