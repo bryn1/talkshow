@@ -848,6 +848,74 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             self._sema(at, "cannot re-declare the implicit builtin '{}' (§6)".format(name))
         self.scopes[-1][name] = sym
 
+    def _typeof_refpoint(self, ty, name):
+        """M6d {DOOR-3} (MC 12404.21 / card 13538): the REFERENCE POINT of
+        a LAZY `__typeof__(expr)` specifier — C 6.2.1p6, the scope of a
+        declared identifier begins JUST AFTER its declarator (W-AS
+        COMMIT-1's own sentence), and that is where gcc 11.4 resolves it
+        MEASURED. The kernel's ___EXPORT_SYMBOL shape `extern typeof(sym)
+        sym;` (kernel 5.10 include/linux/export.h:98 — the 491-file
+        defconfig RecursionError door) mentions the declarator's OWN name
+        in its own specifier: gcc answers the OUTER symbol (the declarator
+        is not in scope yet), while the deferred node re-resolved `sym`
+        against the POST-binding scope where the entry stands for itself
+        and the materializer's Ident arm self-recursed without end.
+
+        The law is NARROWED to the reference-point shape only — an operand
+        that MENTIONS the declarator's name; every other spelling never
+        enters this door, so the W-AG wgF08 over-lax EXPR face and the
+        test_core_m4wag1.py array-face one-home plant witness (the EXPR
+        form resolving at production is THAT card's planted RED) keep
+        their pinned LAZY posture UNMOVED. Resolution rides the
+        materializer's OWN homes — `expr_type` (this mirror), plus the
+        shipped W15e function-symbol shape ("fn", ret, FuncType): gcc
+        MEASURED (probes/m6d-t3) `typeof(f)` IS the function type, NO
+        decay (the W2 VALUE law's decay is a different position). An
+        operand the mirror cannot answer at the reference point rides LAZY
+        — the §2.12 safe direction, NEVER a guessed type."""
+        if not isinstance(ty, ast.TypeOf) or ty.auto or ty.typ is not None \
+                or ty.expr is None:
+            return ty
+        from blcc.types import _collect_idents
+        names = set()
+        _collect_idents(ty.expr, names)
+        if name not in names:
+            return ty                      # NOT the reference-point shape
+        if isinstance(ty.expr, ast.Ident) and ty.expr.name == name:
+            sym = self.lookup(name)
+            if sym is not None and sym[0] == "fn" and len(sym) > 2 \
+                    and isinstance(sym[2], ast.FuncType):
+                return sym[2]              # the fn designator: FuncType
+        resolved = self.expr_type(ty.expr)
+        return ty if resolved is None else resolved
+
+    def _fn_redecl_nop(self, name, ty, is_static, pos):
+        """M6d {DOOR-3} (card 13538): True when a declarator whose RESOLVED
+        type is a FUNCTION type has already been fully judged — a function
+        type DECLARES A FUNCTION, never an object (C 6.7.6.3p8; gcc 11.4
+        MEASURED, probes/m6d-t7/t9/t10: `typeof(f) g;` names a new
+        function, a block-scope `typeof(h) h;` RE-DECLARES the outer
+        function and is no local slot, and after `extern typeof(f) f;` the
+        VALUE law still decays `f` through the sigs arm rc0). This is the
+        landing side of `_typeof_refpoint`: the ___EXPORT_SYMBOL shape
+        re-states the function, so the shipped ("fn",…) scope symbol and
+        the engine's funcs/sigs law ride UNMOVED — an object entry would
+        shadow the function's decay/callability law with a FuncType value
+        the codegen cannot load (the segfault family this home closes;
+        caught by the e05 RUN-PAIR leg RED at the refpoint hunk ALONE).
+        The compatibility judgement rides the SHIPPED `_fn_redecl_law`
+        home UNMOVED (fn-vs-fn `conflicting types` twin included); a NEW
+        name under a function-typed typeof declarator has no volume in the
+        kernel universe and binds NOTHING — it keeps the shipped
+        `no declaration for callable` §8 wall, named as the residual row
+        (the NAMED-limit row of this card, gcc rc0 there, volume 0)."""
+        spine = self._unqual(ty)
+        if not isinstance(spine, ast.FuncType):
+            return False
+        if name in self.fn_decls:
+            self._fn_redecl_law(name, spine, is_static, pos)
+        return True
+
     # -- M4 W3 COMMIT-0: re-declaration law (MC 12563) ----------------------
 
     def _skey(self, ty) -> str:
@@ -1132,8 +1200,22 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             # is scope-correct, so the mirror answers the DECLARING scope's
             # initializer (ch08 run-pair pinned).
             if isinstance(ty, ast.TypeOf) and ty.auto:
-                ity = self.expr_type(ty.expr) if ty.expr is not None \
-                    else None
+                # M6d {DOOR-3} (card 13538): the identity-cycle guard rides
+                # the auto spelling too (a self-referring lazy auto node
+                # answers the §2.12 None, never a RecursionError — the W-K
+                # doctrine: an ICE destroys the actionable diagnostic);
+                # every first ride answers EXACTLY as before.
+                seen = getattr(self, "_typeof_mat", None)
+                if seen is None:
+                    seen = self._typeof_mat = set()
+                if ty.expr is not None and id(ty) in seen:
+                    return None
+                seen.add(id(ty))
+                try:
+                    ity = self.expr_type(ty.expr) if ty.expr is not None \
+                        else None
+                finally:
+                    seen.discard(id(ty))
                 if ity is None:
                     return None
                 ity = self._unqual(ity)
@@ -1159,7 +1241,24 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                     return self._unqual(ty.typ)
                 if ty.expr is None:
                     return None
-                return self.expr_type(ty.expr)
+                # M6d {DOOR-3} (card 13538): the identity-cycle guard for
+                # the DEFERRED face (same class, same doctrine as the auto
+                # arm above and the engine twin in types/type_map.py): a
+                # node ALREADY materializing that re-enters at its own
+                # operand stands for a type depending on itself — gcc 11.4
+                # MEASURED rc1 `'y' undeclared here (not in a function)`
+                # (probes/m6d-t4), so the ride answers the §2.12 None (the
+                # shipped §8 twin LOUDs pair-LOUD) instead of recursing.
+                seen = getattr(self, "_typeof_mat", None)
+                if seen is None:
+                    seen = self._typeof_mat = set()
+                if id(ty) in seen:
+                    return None
+                seen.add(id(ty))
+                try:
+                    return self.expr_type(ty.expr)
+                finally:
+                    seen.discard(id(ty))
             return ty
         if isinstance(node, ast.Cast):
             # M4 W3 commit-2: the value of a cast is its TYPE — the call
@@ -3002,6 +3101,7 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             vsink: List[tuple] = []
             name, ty, is_fn, params = self.parse_declarator(base, ctx="var",
                                                             attr_sink=vsink)
+            ty = self._typeof_refpoint(ty, name)   # M6d {DOOR-3}
             # M4 W2.5 (MC 12557): the SPEC-position attrs (decl_sink) apply
             # to EVERY declarator of the list (measured: `char
             # __attribute__((aligned(8))) gc, gd;` raises BOTH), merged
@@ -3127,8 +3227,15 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 # home READS the scope before the name exists), externs
                 # (the §2.8 W-U defer seam asks lookup(name) is None), file
                 # scope and array declarators (the unsized-[] §4 posture
-                # stands) — every exclusion rides a RED plant.
-                self.define(name, ("var", ty), pos)
+                # stands) — every exclusion rides a RED plant. M6d
+                # {DOOR-3}: the function-typed declarator is NOT a local
+                # object either (C 6.7.6.3p8 — a block-scope function
+                # declarator RE-DECLARES the function; probes/m6d-t9 gcc
+                # rc0 no slot) — `_fn_redecl_nop`'s spine test keeps it
+                # out of the slot home; the judgement itself rides the
+                # define home below (every declarator reaches it).
+                if not isinstance(self._unqual(ty), ast.FuncType):
+                    self.define(name, ("var", ty), pos)
             init = self.parse_initializer() if self.s.accept_punct("=") else None
             if init is not None:
                 # M4 W18 D3 (MC 12404.2.225): the designated-string-row
@@ -3227,7 +3334,8 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 # the fold mirror, not a layout law; the tentative
                 # `[]`-without-init path above is UNMOVED.
                 ty = self._complete_unsized(ty, init, pos)
-            self.define(name, ("var", ty), pos)
+            if not self._fn_redecl_nop(name, ty, is_static, pos):
+                self.define(name, ("var", ty), pos)
             # M4 W2.5 (MC 12557): an AUTO local `aligned(N)` beyond 16 is
             # LOUD-DIV (measured: gcc REALIGNS the frame — `andq $-64,
             # %rsp`, rc0; blcc's frame base is the 16-ABI §6 law). Up to

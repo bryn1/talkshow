@@ -320,10 +320,26 @@ def test_w17b_one_home_symbol_slot():
     # (?<![a-z_]) keeps the asm-bind `bsym[2]` family (a DIFFERENT tuple
     # in asmsub.py) out of the count — the guard reads the fn-symbol
     # reads, not every 2-index on any tuple.
+    # M6d {DOOR-3} (card 13538) RETARGET BY NAME: the typeof
+    # reference-point law READS the widened symbol's FuncType through
+    # slot 2 — `isinstance(sym[2], ast.FuncType)` in `_typeof_refpoint`
+    # (the fn-designator answer of the export shape, m6d-t3 measured).
+    # The guard's INTENT stands — slot 2 has NO scattered readers — so
+    # the retarget NAMES the new home and holds the count SHUT: two reads
+    # in `_fn_decay_light` (guard + take) + EXACTLY ONE in
+    # `_typeof_refpoint`, nothing anywhere else.
     reads = re.compile(r"(?<![a-z_])sym\[2\]")
-    assert len(reads.findall(joined)) == len(reads.findall(body)) == 2, \
-        "the FuncType slot 2 has ONE reader home (_fn_decay_light): the " \
-        "two reads are its guard + its take, nothing else reads it"
+    rp = src["parser"].split("def _typeof_refpoint", 1)[1]
+    rp = rp.split("\n    def ", 1)[0]
+    assert len(reads.findall(body)) == 2, \
+        "the decay home keeps exactly its two reads (guard + take)"
+    assert len(reads.findall(rp)) == 2, \
+        "the M6d reference-point home has exactly its two reads " \
+        "(guard + take — the same pair-shape as the decay home)"
+    assert len(reads.findall(joined)) == 4, \
+        "the FuncType slot 2 has TWO named reader homes " \
+        "(_fn_decay_light, _typeof_refpoint), 2 reads each, " \
+        "nothing else reads it"
     for f, txt in src.items():
         if f == "expr_parser.py":
             assert "_fn_decay_light" not in txt, \

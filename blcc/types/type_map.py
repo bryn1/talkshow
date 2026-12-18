@@ -62,11 +62,34 @@ class TypeMap(CompatLawMixin):
         (typeof(ca) is int[4]; typeof(ci) keeps const — measured
         difference table in tests/test_core_m4wh1.py)."""
         if isinstance(ty, ast.TypeOf):
-            if ty.auto:
-                return self._auto_value_ty(ty)
-            if ty.typ is not None:
-                return self._untype(ty.typ)
-            return self._ty(ty.expr)
+            # M6d {DOOR-3} (card 13538): the identity-cycle guard rides the
+            # ENGINE mirror too (the parser home above is the SAME class,
+            # one law both walks). A node that is ALREADY materializing and
+            # re-enters at its own operand types a declaration that depends
+            # on itself — the spelling is undeclared at its own reference
+            # point, gcc 11.4 MEASURED rc1 (`typeof(y) x; typeof(x) y;` →
+            # `'y' undeclared here (not in a function)'`, probes/m6d-t4);
+            # at base this walk died in a raw RecursionError ICE. LOUD
+            # NAMING the cycle is the W-K doctrine (an ICE destroys the
+            # actionable diagnostic); every first ride answers EXACTLY as
+            # before.
+            seen = getattr(self, "_untype_mat", None)
+            if seen is None:
+                seen = self._untype_mat = set()
+            if id(ty) in seen:
+                self._err(ty, "circular typeof dependency: the operand "
+                          "resolves to the declaration it is typing (§6.2.1p6 "
+                          "reference point — the gcc twin LOUDs 'undeclared "
+                          "here')", "typeof")
+            seen.add(id(ty))
+            try:
+                if ty.auto:
+                    return self._auto_value_ty(ty)
+                if ty.typ is not None:
+                    return self._untype(ty.typ)
+                return self._ty(ty.expr)
+            finally:
+                seen.discard(id(ty))
         if isinstance(ty, ast.Qualified):
             return self._untype(ty.inner)   # layout ignores qualifiers
         if isinstance(ty, ast.PtrType):

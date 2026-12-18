@@ -131,6 +131,23 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
                                 if a[0] != "section") + dsec[d.name])
                         self.funcs[d.name] = d
             elif isinstance(d, ast.VarDecl):
+                _sp = d.type
+                while isinstance(_sp, ast.Qualified):
+                    _sp = _sp.inner
+                if isinstance(_sp, ast.FuncType):
+                    # M6d {DOOR-3} (card 13538): a declarator that RESOLVED
+                    # to a FUNCTION type declares a function, never an
+                    # object (C 6.7.6.3p8; gcc MEASURED probes/m6d-t10:
+                    # `extern typeof(f) f;` keeps the VALUE decay through
+                    # sigs rc0). The ___EXPORT_SYMBOL re-declaration is
+                    # therefore NO new entry: the funcs/sigs law rides
+                    # UNMOVED and no object emission shadows the function
+                    # (registering it would shadow `_ident_ty`'s sigs arm
+                    # with a FuncType value — the segfault family). Plain
+                    # node test ONLY: a LAZY typeof node is not a FuncType
+                    # and rides the deferred posture UNMOVED (the wgF08
+                    # family the parser card pinned).
+                    continue
                 if d.asm_bind is not None:
                     # M3 §3.10: a file-scope register-asm bind is a REG
                     # fact, not an object — no .bss/.data, ever (v2 law
