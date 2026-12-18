@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from blcc import ast
+from blcc.asmsub import _AI_DEFERRED   # M6f: DEFERRED is not a constant
 from blcc.expr_codegen import _fp
 from blcc.inlclone import inl_clone, _inl_group_defs
 from blcc.types import is_i128
@@ -382,9 +383,26 @@ class InlinerMixin:
             # propagation walks. A RUNTIME Ident folds to None from
             # the engine (the slot-only S5/L4 twin stands); the old
             # blanket Ident-ban only blocked this sound chain.
-            v = self._asm_const(a)
-            if v is not None and p.name not in \
-                    self._inl_imm_off.get(fd.name, ()):
+            # M6f {DOOR-5} (MC 12404.23): the entry now asks the ONE
+            # closure engine the OPERAND already answers with — W-P row
+            # i03 folded the INT literal (`.word 245`) through
+            # `_asm_const`; an argument that is a constant ADDRESS
+            # (`&mykey`, `&(x)->key` — the jump_label.h `"i" (key)`
+            # face, 351 defconfig files) answers ("sym", name, off)
+            # through the shipped `_asm_sym` arms — the SAME tuple the
+            # operand fold answers for globals everywhere else, and the
+            # fold engine's own guard (type_map `_fold_const`: "A symbol
+            # closure (tuple) is NOT an int fold") keeps it OUT of every
+            # int context. `_asm_fold` answers every existing case the
+            # old `_asm_const` did (its ident hook and fold arms are the
+            # same maps/engine, int-first inside) AND rides the OUTER
+            # map for a nested site (W-R w02), which is how
+            # `static_key_false(&q)` → `arch_static_branch(q, 0)`
+            # composes. A runtime argument still folds None: the
+            # slot-only S5/L4 refusal stands UNMOVED.
+            v = self._asm_fold(a, a)
+            if v is not None and v is not _AI_DEFERRED and p.name \
+                    not in self._inl_imm_off.get(fd.name, ()):
                 imm[alpha.get(p.name, p.name)] = v
         self._inl_imm = imm
         # M4 W20 DCE-1 ROOT-3 (MC 12404.2.230 / card 13247): the constprop

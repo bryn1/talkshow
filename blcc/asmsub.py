@@ -178,6 +178,39 @@ class AsmSubMixin:
             if esz is None:
                 return None
             return ("sym", bsym[1], bsym[2] + k * esz)
+        if isinstance(node, ast.Select):
+            # M6f {DOOR-5} (MC 12404.23): MEMBER-ADDRESS arm of the SAME
+            # closure — `&s.f` / `&p->f` / `&(x)->key` of a symbol-foldable
+            # base is exactly the promised `symbol+off` (the jump_label.h
+            # `static_branch_likely(&key)` face: `&(__tracepoint_x).key`
+            # reaches `"i" (key)` through the W-P splice map — 351
+            # defconfig files). Rides the shipped layout law `_member_off`
+            # (ONE offsetof home; a bit-field address stays the §1 row 12
+            # LOUD — folded here into the honest None, never a silent 0)
+            # and the shipped `_asm_sym` recursion (Index-arm posture): a
+            # member of a NON-symbol base — a runtime pointer — keeps the
+            # S5/L4 refusal, like the Index arm.
+            if not addr:
+                return None
+            try:
+                off = self._member_off(node)
+            except DiagError:
+                return None
+            # The base rides the SAME `_asm_sym` recursion: an ARROW
+            # base is a pointer-typed expression whose VALUE is the
+            # address (`&myt` folds through the shipped Unary-& arm; a
+            # const-pointer global rides the Ident VALUE arm); a DOT
+            # base is an OBJECT — synthesized `&` re-enters the shipped
+            # address arms. A runtime base (slot, plain local) answers
+            # None in both spellings — the S5/L4 refusal stands.
+            if node.arrow:
+                bsym = self._asm_sym(node.base)
+            else:
+                bsym = self._asm_sym(ast.Unary(node.file, node.line,
+                                               node.col, "&", node.base))
+            if not (isinstance(bsym, tuple) and bsym[0] == "sym"):
+                return None
+            return ("sym", bsym[1], bsym[2] + off)
         if isinstance(node, ast.StrLit):
             # M6c DOOR-2 (MC 12404.20, card 13532): a string literal IS a
             # constant ADDRESS — the address of its .rodata pool object —
