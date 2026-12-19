@@ -165,6 +165,25 @@ class DataEmitter:
                         return ("lab", sym)
                 if n.operand.name in self.globals:
                     return ("lab", n.operand.name)
+            if isinstance(n.operand, ast.Unary) and n.operand.op == "*":
+                # M6g DOOR-6 (MC 12404.24, card 13605, leg e10/e11):
+                # the address-of-DEREFERENCE identity — `&*p` IS p
+                # (gcc folds it at every posture; sysrq.c:223
+                # `#define sysrq_showlocks_op (*(const struct
+                # sysrq_key_op *)NULL)` — probes/p4 MEASURED run=0:
+                # the NULL spelling and the real-object spelling both
+                # answer the stored word). Fold the INNER operand
+                # through THIS engine (the ONE §4 closure); an honest
+                # None — a runtime base, leg e11's LOUD twin — keeps
+                # the §4 refusal UNMOVED, never a silent 0 (the m6e
+                # arithmetic-bug lesson).
+                from blcc.lexer import DiagError as _DE_id
+                try:
+                    v = self._const(n.operand.operand, ctx)
+                except _DE_id:
+                    v = None
+                if v is not None:
+                    return v
             # M4 W-V COMMIT-G (MC 12747, law row e25): a `.`-select /
             # index CHAIN rooted at a global object is an address
             # constant (symbol + byte offset) — the corpus shape
@@ -269,6 +288,22 @@ class DataEmitter:
                         return int(o1 or 0) - int(o2 or 0)
                     except ValueError:
                         pass
+            if isinstance(lv, int) and isinstance(rv, int):
+                # M6g DOOR-6 (MC 12404.24, card 13605, legs e06/e07/
+                # e14): the sum/difference of two sides that EACH fold
+                # to INTEGER constants is an integer constant (C 6.6;
+                # the ACPICA ACPI_RS_OFFSET/AML_OFFSET family —
+                # rsaddr.c:79, two NULL-anchored/__compiler_offsetof
+                # sides, EACH already answered by the shipped arms
+                # above; their DIFFERENCE was the gap; probes/p2
+                # MEASURED run=34). Int-first INSIDE the closure: the
+                # address arms keep priority (a tuple never reaches
+                # this line) and the result rides the shipped
+                # Cast-wrap law (leg e14: `(u8)(3 - 4)` IS 255).
+                # lab+var, struct rvalues and scalar rvalue READS
+                # keep the §4 LOUD — BOTH sides must have folded
+                # (the aj05 posture UNMOVED).
+                return lv + rv if n.op == "+" else lv - rv
             lab, delta, labx = None, 0, None
             if isinstance(lv, tuple) and isinstance(rv, int):
                 lab, delta = lv, (rv if n.op == "+" else -rv)
@@ -312,6 +347,36 @@ class DataEmitter:
                         if cur is not None:
                             return ("lab", sym if cur == 0
                                     else "{}+{}".format(sym, cur))
+        if isinstance(n, ast.Cond):
+            # M6g DOOR-6 (MC 12404.24, card 13605, legs e01-e05/e12):
+            # the §4 closure over a CONSTANT-test conditional — the
+            # DEFINE_DEBUGFS_ATTRIBUTE family (`(__is_signed) ?
+            # debugfs_attr_write_signed : debugfs_attr_write`, 36 of
+            # the 46 members of this door). The TEST answers the
+            # shipped ICE question (the ONE constant-expression home;
+            # `false`/`true` are the enum constants they are in
+            # include/linux/types.h); ONLY the SELECTED arm folds —
+            # evaluation law: the dead arm is never demanded
+            # constant — through this engine itself, so a selected
+            # member address reaches the shipped W-V/W-AK arms (leg
+            # e03). The gnu `a ?: b` spelling answers TEST. A
+            # NON-constant test or an un-foldable selected arm keeps
+            # the §4 LOUD (gcc's own p5 rc1 twin, measured; leg e05).
+            # Zero collateral by the W-AK law: streams that already
+            # fold never reach the arm, and every int-valued Cond
+            # already answered at the shipped `_fold_ice` door above
+            # (leg e04 pins the ORDER).
+            try:
+                tv = self._fold_ice(n.test, None)
+            except _DE:
+                tv = None
+            if isinstance(tv, int):
+                pick = n.test if (n.gnu and n.arm1 is None) else \
+                    (n.arm1 if tv != 0 else n.arm2)
+                if pick is not None:
+                    v = _aj_cv(pick)
+                    if v is not None:
+                        return v
         if isinstance(n, (ast.Ident, ast.Select, ast.Index)):
             # DECAY half: an ARRAY-typed rvalue of a global object IS an
             # address constant (array-to-pointer in a constant expr). A
@@ -381,34 +446,49 @@ class DataEmitter:
                     return None
                 chain.append(("i", idx))
                 n = n.base
-        if not chain or not isinstance(n, ast.Ident):
+        if not chain or not isinstance(n, (ast.Ident, ast.CompoundLit)):
             return None
-        sv = self._static_self_root(n.name)
-        if sv is not None:
-            # M4 W-AD (MC 12801): root the SAME walk at the §1c static
-            # being emitted (the rt.c:2758 DEFINE_MUTEX self-address
-            # family); ONE law, see _static_self_root. The offset walk
-            # and its guards (arrow/bitfield/non-constant index) are
-            # the shipped law — nothing below changes.
-            off, ty, lab = 0, self._untype(sv.type), sv.name
+        if isinstance(n, ast.CompoundLit):
+            # M6g DOOR-6 (MC 12404.24, card 13605, leg e08): a constant
+            # chain ROOTED AT a file-scope compound literal is an
+            # address constant INTO the unnamed STATIC (§1 row 11 —
+            # i915_pmu's `&((struct i915_str_attribute[]){…})[0].attr
+            # .attr`; gcc emits `.quad __compound_literal.0`, probes/p3
+            # MEASURED run=42). The label comes from the SHIPPED
+            # `_anon_static` door (dedup by POSITION, the W-V e26 byte
+            # posture UNMOVED); the offsets keep walking the shipped
+            # layout law below — ONE more ROOT for the SAME walk (the
+            # W-AD/W21f root-arm posture).
+            off, ty, lab = 0, self._untype(n.ty), self._anon_static(n)
         else:
-            sym = self._static_sibling(n.name)
-            svd = (next((o for o in self.static_objs if o.name == sym),
-                        None) if sym is not None else None)
-            if svd is not None:
-                # M4 W21f (MC 13375): the CHAIN-ROOT twin of the shadow
-                # law — a `&(sib.f[i])` chain rooted at a §1c sibling
-                # walks the offsets on the SIBLING's type and labels its
-                # §1c symbol. The group anchor, not the flat static_objs
-                # map, decides the NAME (W-AD ib19/ib30 posture kept);
-                # static_objs answers only the already-bound symbol's
-                # type (each .N is minted unique — no reuse).
-                off, ty, lab = 0, self._untype(svd.type), sym
+            sv = self._static_self_root(n.name)
+            if sv is not None:
+                # M4 W-AD (MC 12801): root the SAME walk at the §1c
+                # static being emitted (the rt.c:2758 DEFINE_MUTEX
+                # self-address family); ONE law, see _static_self_root.
+                # The offset walk and its guards (arrow/bitfield/
+                # non-constant index) are the shipped law — nothing
+                # below changes.
+                off, ty, lab = 0, self._untype(sv.type), sv.name
             else:
-                gd = self.globals.get(n.name)
-                if gd is None:
-                    return None
-                off, ty, lab = 0, self._untype(gd.type), n.name
+                sym = self._static_sibling(n.name)
+                svd = (next((o for o in self.static_objs if o.name == sym),
+                            None) if sym is not None else None)
+                if svd is not None:
+                    # M4 W21f (MC 13375): the CHAIN-ROOT twin of the
+                    # shadow law — a `&(sib.f[i])` chain rooted at a
+                    # §1c sibling walks the offsets on the SIBLING's
+                    # type and labels its §1c symbol. The group anchor,
+                    # not the flat static_objs map, decides the NAME
+                    # (W-AD ib19/ib30 posture kept); static_objs
+                    # answers only the already-bound symbol's type
+                    # (each .N is minted unique — no reuse).
+                    off, ty, lab = 0, self._untype(svd.type), sym
+                else:
+                    gd = self.globals.get(n.name)
+                    if gd is None:
+                        return None
+                    off, ty, lab = 0, self._untype(gd.type), n.name
         for kind, arg in reversed(chain):      # ROOT-most op first
             ty = self._untype(ty)
             if kind == "m":
