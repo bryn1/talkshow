@@ -559,6 +559,18 @@ class DataEmitter:
         flat, _tot, slots = self._struct_layout(ty, at)
         hit = next((s for s in slots if s[0] == name), None)
         if hit is not None:
+            if hit[4] == ("fam",):
+                # M6h (MC 12404.25, card 13626): a FLEXIBLE ARRAY member
+                # IS addressable bytes — the font_8x8 decay
+                # `.data = fontdata_8x8.data` folds to the shipped
+                # label+off law (`.quad fontdata_8x8+16`, measured gcc
+                # p_font rc0; legs e07/e14, the corrected attribution:
+                # the UNPACKED-FAM twin LOUDed the SAME §4 sentence at
+                # base, the UNPACKED-SIZED twin compiled — the home was
+                # this guard, never the packed layout). The BITFIELD
+                # guard below stands UNMOVED (leg e09, W15b posture):
+                # the FAM marker is a distinct 5th element.
+                return hit[2], hit[1]
             if hit[4] is not None:
                 return None                       # bitfield: not addressable
             return hit[2], hit[1]

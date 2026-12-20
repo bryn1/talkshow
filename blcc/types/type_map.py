@@ -849,6 +849,9 @@ class TypeMap(CompatLawMixin):
             ty = ty.inner
         if not isinstance(ty, ast.ArrayType) or ty.size is not None or init is None:
             return t0
+        _el = ty.inner
+        while isinstance(_el, ast.Qualified):
+            _el = _el.inner
         n = None
         if isinstance(init, ast.InitList):
             inner = ty.inner
@@ -859,8 +862,16 @@ class TypeMap(CompatLawMixin):
                     else len(init.items)
             else:
                 n = len(init.items)
-        elif isinstance(init, ast.StrLit) and isinstance(ty.inner, ast.BuiltinType) \
-                and TYPE_SIZE[ty.inner.name] == 1:
+        elif isinstance(init, ast.StrLit) and isinstance(_el, ast.BuiltinType) \
+                and TYPE_SIZE[_el.name] == 1:
+            # M6h (MC 12404.25): a qualified ELEMENT (ArrayType over
+            # Qualified(char) — `static const char on_string[] = "on"`,
+            # sysfs.c:419) is the storage convention THIS law's own
+            # W15b text names ("array OF qualified elements, how
+            # `const char s[]` ships"); C 6.7.3p5 + 6.7.9p32 size it
+            # from the init "qualifier or not". Widened IN LOCKSTEP
+            # with the parser mirror `_complete_unsized` (one law,
+            # both homes see it the same).
             n = len(init.value.encode("utf-8", "surrogateescape")) + 1
         if n is None:
             return t0                       # scalar init: the loud §4 reject owns

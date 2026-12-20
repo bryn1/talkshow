@@ -38,8 +38,12 @@ GCC 11.4 gnu89 -Os LAYOUT LAW (measured this card, fx/L*.c):
   TAG — layout-NEUTRAL on every corpus site (aligned(4) == guid_t natural,
   MEASURED equal both sides); the general law stays a NAMED deviation.
   typedef-of-SCALAR attr: blcc LOUD (volume 0 measured; gcc rc0 — LOUD-DIV
-  twin named). `mode` attr: blcc LOUD — gcc WIDENS (mode(__word__) on int
-  is sizeof 8, measured); volume 14/14 host-tier streams, 0 kernel.
+  twin named). `mode` attr: M4-era posture was LOUD everywhere (gcc WIDENS:
+  mode(__word__) on int is sizeof 8, measured; volume 14/14 host-tier then).
+  SUPERSEDED for the TYPEDEF by M6h (MC 12404.25): the kernel-tier volume
+  opened (22 lib/mpi files) and the typedef owner now RETYPES to the int of
+  (base sign, mode width) — legs in tests/test_core_m6h_doorcombo.py; the
+  LOUD-DIV twin below rides the OBJECT-declarator position it cannot reach.
 Cast/sizeof TYPE position keeps the layout-class LOUD wall (no object to
 lay out; gcc rc0 twin named — LOUD-DIV preserved, never silent).
 """
@@ -313,13 +317,20 @@ def test_typedef_of_scalar_attr_name_rail(tmp_path):
 
 
 def test_mode_attr_loud(tmp_path):
-    # gcc WIDENS: `typedef int register_t __attribute__ ((__mode__
-    # (__word__)));` is sizeof 8 (measured) — a silent strip would LIE.
-    # Volume: 14 sites / 14 files, ALL arch/x86/tools host-tier (0 kernel
-    # sites, host tier is gcc-delegated per §0.1). blcc: LOUD, naming mode.
+    # gcc WIDENS: a `mode` attribute changes the type's width — a silent
+    # strip would LIE. M4 W2.5 pinned this at the TYPEDEF (volume then:
+    # 14/14 arch/x86/tools host-tier, 0 kernel). M6h (MC 12404.25)
+    # CLOSED the typedef position — the defconfig re-census found the
+    # kernel volume (22 lib/mpi files, mpi-internal.h QI/SI/DI): the
+    # typedef owner now RETYPES (tests/test_core_m6h_doorcombo.py legs
+    # e10-e12 run-pair the widening). This witness RETARGETS — same
+    # name, same LOUD-DIV intent — to the position the typedef owner
+    # CANNOT reach: the OBJECT declarator (`int v __attribute__((mode
+    # (HI)))`, measured gcc rc0, volume 0 in the kernel tier): blcc
+    # keeps the VERBATIM §1 row 9 wall, naming mode.
     loud_pair(tmp_path, "p_mode",
-              "typedef int register_t __attribute__ ((__mode__ (__word__)));\n"
-              "register_t g; int main(void){return (int)g;}\n",
+              "int v __attribute__ ((mode(HI)));\n"
+              "int main(void){return (int)v;}\n",
               "mode", gcc_must="accept")
 
 

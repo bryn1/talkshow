@@ -284,6 +284,25 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             k = kcount.get(s.name, 0)
             kcount[s.name] = k + 1
             asm = ".L{}_{}_{}".format(fd.name, s.name, k)
+            # M6h (MC 12404.25): the CONCATENATION can collide across
+            # functions — `sata_pmp_eh_recover_pmp`:`fail` and
+            # `sata_pmp_eh_recover`:`pmp_fail` mint the SAME string
+            # (drivers/ata/libata-pmp.o, the GAS "symbol … already
+            # defined" wall behind LEVER-1's door; probes labelcoll).
+            # ONE TU-level used-set (the M2-C1 determinism holds: a
+            # pure function of TU order, label text, occurrence
+            # index — k merely bumps PAST a collision). Volume 0
+            # before this file: no shipped .s ever renamed — every
+            # non-colliding name mints VERBATIM the old string, so
+            # the byte-anchor populations are untouched.
+            used = getattr(self, "_lbl_used", None)
+            if used is None:
+                used = self._lbl_used = set()
+            while asm in used:
+                k += 1
+                kcount[s.name] = k + 1
+                asm = ".L{}_{}_{}".format(fd.name, s.name, k)
+            used.add(asm)
             if scope is None:
                 out[s.name] = asm
             else:

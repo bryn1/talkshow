@@ -36,10 +36,13 @@ initializer closure (m6f re-census doors.json; the spread MEASURED
         (gcc folds it at every posture; p4 run=0: a==0, b==0).
   (2x)  lib/fonts/font_8x8.o + font_8x16.o — found 'construct':
         `.data = fontdata_8x8.data` decays through a __packed struct's
-        layout — `_struct_layout` LOUDs on packed (DOOR-3, the
-        `__attribute__((packed))` layout class, 31 files). ATTRIBUTED
-        residual: these two unlock with the packed door; the §4
-        sentence stands UNMOVED here (leg e13 pins it VERBATIM).
+        layout — ATTRIBUTED residual at m6g: the §4 sentence stood
+        UNMOVED there (leg e13 pinned it VERBATIM, gcc rc0 measured,
+        probes/p6_font). SUPERSEDED at M6h (MC 12404.25): the combo
+        wave measured the TRUE home — the `_member_off_ty` FAM slot
+        (an UNPACKED-FAM twin LOUDed the same sentence, an UNPACKED-
+        SIZED twin compiled) — closed it, and leg e13 RETARGETED by
+        name to the FOLDED posture (disclosed, m6h verdict).
 
 THE FIX (one fold, four arms, NO parallel mechanism — every arm rides
 the engine the neighboring shapes already answer with):
@@ -448,9 +451,15 @@ def test_m6g_e12_debugfs_carrier():
 
 
 # e13 ATTRIBUTION pin: the font_8x8/16 shape — a FAM-decay rvalue
-# through a __packed layout — keeps the census sentence VERBATIM at
-# ship: it is the packed-layout door (DOOR-3, 31 files), NOT this one
-# (gcc rc0 measured, probes/p6_font: honest LOUD, never a silent 0).
+# through a __packed layout. M6g pinned this VERBATIM LOUD as the
+# ATTRIBUTED residual ("the packed door, NOT this one"). M6h
+# (MC 12404.25) CLOSED that door and MEASURED the true home: the
+# `_member_off_ty` FAM slot (an UNPACKED-FAM twin LOUDed the same
+# sentence; an UNPACKED-SIZED twin compiled — probes p_font_*).
+# RETARGETED by name, intent KEPT (the attribution is still pinned,
+# now to the FOLDED posture; the door that owned it shipped in the
+# m6h combo wave): the gcc rc0 fact is UNCHANGED; blcc now folds —
+# disclosed in the m6h verdict (witness-retarget row).
 def test_m6g_e13_packed_fam_attributed(tmp_path):
     s = tmp_path / "m6g_e13.c"
     src = """
@@ -465,8 +474,10 @@ int main(void) { return (int)*((char *)fd.data); }
     assert gr.returncode == 0, \
         "oracle must accept (packed door is NOT this door):\n" + gr.stderr
     br = blcc(["-c", str(s), "-o", str(tmp_path / "m6g_e13.b.o")])
-    assert br.returncode == 2 and CENSUS_SENTENCE in br.stderr, \
-        "attributed residual keeps the census sentence:\n" + br.stderr[:400]
+    assert br.returncode == 0, \
+        "the FAM-decay arm (m6h combo) folds the attributed shape:\n" \
+        + br.stderr[:400]
+    assert CENSUS_SENTENCE not in br.stderr
 
 
 # e14 int-first ORDER pin (the m6f e14 lesson): the int-int difference

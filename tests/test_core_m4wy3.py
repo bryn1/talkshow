@@ -140,11 +140,20 @@ def test_enum_forward_rows_pair(name, src, want):
 
 
 def test_unnamed_array_parameter_stays_loud():
-    """The 10-stream `found '['` crowd is a parameter-declarator class,
-    NOT the enum class: unchanged posture, pinned so this commit cannot
-    be claimed as its fix."""
-    brc, err = _side(Y26, "y26", "blcc")
-    assert brc != 0 and "found '['" in err, err
+    """RETARGETED BY NAME at M6h {DOOR-7 combo} (MC 12404.25, card
+    13626 — disclosed in the m6h verdict). W-Y pinned the 10-stream
+    `found '['` parameter crowd LOUD as an ANTI-CLAIM guard — "pinned
+    so this commit cannot be claimed as its fix". The guard's INTENT
+    survives: the class was closed by M6h LEVER-1 (the `_declarator_
+    walk` param arm — the abstract array declarator riding the shipped
+    postfix/decay law), NOT by W-Y, and this leg keeps its NAME as the
+    witness. BOTH engines now accept `char[20]` and the answer RUNS 5
+    (run-pair law legs: test_core_m6h_doorcombo.py e01/e02); the
+    MEMBER-position twin STAYS loud (m6h leg e03)."""
+    brc, b = _side(Y26, "y26", "blcc")
+    grc, g = _side(Y26, "y26", "gcc")
+    assert grc == 0 and g == "5", (grc, g)
+    assert brc == 0 and b == "5", (brc, b)
 
 
 def test_one_of_the_29_streams_accepts():

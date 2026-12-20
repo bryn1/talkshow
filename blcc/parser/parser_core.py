@@ -1701,6 +1701,71 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
     def _attr_packed(self, ty) -> bool:
         return any(nm == "packed" for nm, _a in self._tag_attr_list(ty))
 
+    # M6h LEVER-2 (MC 12404.25): the gcc 11.4 packed-enum law, measured
+    # at own hands (probes/p_enum: a=1 b=2 c=4 d=2 e=4 f=8 g=1 h=2 i=4
+    # j=1; struct S=12 T=2). The underlying type is the SMALLEST int
+    # whose range covers every enumerator — UNSIGNED first (all values
+    # in [0, umax]), signed only when a value is negative or exceeds
+    # that mode's unsigned range. The answer is a parser-normalized
+    # BuiltinType (§1 row 2 family): sizes/promotion/layout/§6 all read
+    # the ONE shipped table — no new type kind beside it.
+    _ENUM_CANDIDATES = (
+        ("unsigned char", 0, 255), ("signed char", -128, 127),
+        ("unsigned short", 0, 65535), ("short", -32768, 32767),
+        ("unsigned int", 0, 0xFFFFFFFF), ("int", -2147483648, 2147483647),
+        ("unsigned long", 0, 0xFFFFFFFFFFFFFFFF),
+        ("long", -9223372036854775808, 9223372036854775807),
+        ("unsigned __int128", 0, (1 << 128) - 1),
+        ("__int128", -(1 << 127), (1 << 127) - 1),
+    )
+
+    def _packed_enum_ty(self, consts, at):
+        """BuiltinType name for a `packed` enum's underlying gcc type."""
+        lo = min(v for _n, v in consts) if consts else 0
+        hi = max(v for _n, v in consts) if consts else 0
+        for nm, lo_ok, hi_ok in self._ENUM_CANDIDATES:
+            if lo >= lo_ok and hi <= hi_ok:
+                return ast.BuiltinType(at.file, at.line, at.col, nm)
+        return ast.BuiltinType(at.file, at.line, at.col, "int")
+
+    # M6h LEVER-3 (MC 12404.25): mode(M) rewidths an integer type — the
+    # SIGN rides the base, the WIDTH rides the mode (all five mpi
+    # typedefs measured through the run-pair, legs e10-e12). `word`/
+    # `pointer` = the machine word (8, the wall-note's own measurement).
+    _MODE_WIDTH = {"qi": 1, "hi": 2, "si": 4, "di": 8, "ti": 16,
+                   "word": 8, "pointer": 8}
+    _MODE_SIZED = {1: ("char", "signed char", "unsigned char"),
+                   2: (None, "short", "unsigned short"),
+                   4: (None, "int", "unsigned int"),
+                   8: (None, "long", "unsigned long"),
+                   16: (None, "__int128", "unsigned __int128")}
+
+    def _mode_retype(self, pos, modename, ty, at_name):
+        """The TYPEDEF owner's action for a captured `mode` attribute:
+        the synonym IS the int type of that (sign, width). Bases outside
+        the integer family and modes outside the measured table keep the
+        VERBATIM §1 row 9 LOUD (volume 0; a silent strip would LIE)."""
+        from blcc.types import TYPE_SIZE
+        q = ty if isinstance(ty, ast.Qualified) else None
+        base = self._unqual(ty)
+        w = self._MODE_WIDTH.get(modename)
+        if not isinstance(base, ast.BuiltinType) or w is None \
+                or base.name not in TYPE_SIZE or base.name in \
+                ("void", "float", "double", "_Bool"):
+            self._sema(pos, "'__attribute__((mode))' changes type width "
+                       "(measured mode(__word__) on int is sizeof 8) and "
+                       "is not in the subset (§1 row 9)", at_name)
+        plain_char = base.name == "char"
+        uns = base.name in UNSIGNED_NAMES
+        names = self._MODE_SIZED[w]
+        nm = names[0] if (plain_char and not uns and w == 1) else \
+            (names[2] if uns else names[1])
+        if nm is None:                      # plain char over a wider mode
+            nm = names[2] if uns else names[1]
+        out = ast.BuiltinType(pos.file, pos.line, pos.col, nm)
+        return ast.Qualified(out.file, out.line, out.col, q.qual,
+                             out) if q is not None else out
+
     def _tag_aligned(self, ty, at):
         # M4 W8 (card 12976): the REGISTRY rail = struct-DEFINITION tail
         # (raise + size roundup, every view — UNCHANGED W2.5 law). The
@@ -1775,15 +1840,40 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                                               "list (§1 row 9)")
                 nm = name_tok.text.strip("_")
                 if nm == "mode":
-                    # M4 W2.5 (MC 12557): gcc WIDENS the type — `typedef
-                    # int register_t __attribute__((__mode__(__word__)))`
-                    # is sizeof 8 (measured); a silent strip would LIE.
-                    # Volume: 14 sites / 14 files, ALL host-tier
-                    # (arch/x86/tools), 0 in kernel-tier streams.
-                    self._sema(tok, "'__attribute__((mode))' changes type "
-                               "width (measured mode(__word__) on int is "
-                               "sizeof 8) and is not in the subset "
-                               "(§1 row 9)", name_tok.text)
+                    # M6h LEVER-3 (MC 12404.25, card 13626): the mode
+                    # ARGUMENT is now PARSED (`mode(QI)` / the
+                    # `__mode__(__QI__)` spelling — underscore-stripped,
+                    # case-folded). WITH a sink the name rides the owner:
+                    # the TYPEDEF arm RETYPES the synonym to the int of
+                    # that (sign, width) — the gcc-widening law the old
+                    # comment itself measured (mode(__word__) on int IS
+                    # sizeof 8); the 22-file lib/mpi door (mpi-internal.h
+                    # QI/SI/DI typedefs) lands there. WITHOUT a sink a
+                    # silent strip would LIE about width and the VERBATIM
+                    # LOUD stands — every position the typedef owner
+                    # cannot reach (object/param/member/tag/enum judges,
+                    # volume 0 in the kernel tier, measured tree census:
+                    # mpi + the arch/*/libgcc.h TYPEDEF families only).
+                    if sink is None:
+                        self._sema(tok, "'__attribute__((mode))' changes "
+                                   "type width (measured mode(__word__) "
+                                   "on int is sizeof 8) and is not in the "
+                                   "subset (§1 row 9)", name_tok.text)
+                    self.s.next()        # consume the attribute name
+                    if not self.s.accept_punct("("):
+                        self._parse_err(name_tok, "'mode' attribute "
+                                        "requires a machine-mode "
+                                        "argument (§1 row 9)")
+                    mtok = self.s.peek()
+                    if mtok.kind not in ("id", "kw"):
+                        self._parse_err(mtok, "'mode' attribute needs a "
+                                        "machine-mode name (§1 row 9)")
+                    sink.append(("mode", mtok.text.strip("_").lower()))
+                    self.s.next()
+                    self.s.expect_punct(")")
+                    if not self.s.accept_punct(","):
+                        break
+                    continue
                 if nm in self._LAYOUT_ATTRS and sink is None:
                     self._sema(tok, "'__attribute__(({}))' is a layout-"
                                "class attribute and is not in the subset "
@@ -2416,6 +2506,12 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             self._skip_gnu_attrs(tsink)  # tag-definition tail (§1 row 9)
             tsink = pre_sink + tsink     # M4 W2.5: prefix registers like
                                          # the tail (one law)
+            for _nm, _a in tsink:        # M6h: a TAG definition is not
+                if _nm == "mode":        # the typedef owner — LOUD stands
+                    self._sema(tok, "'__attribute__((mode))' changes type "
+                               "width (measured mode(__word__) on int is "
+                               "sizeof 8) and is not in the subset "
+                               "(§1 row 9)", _a)
             if named:                    # M4 W-Q: identity + redefinition
                 tag = self._tag_define(tag, tok)   # law at THIS seam
             self.struct_tags[tag] = members
@@ -2519,6 +2615,14 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                     # the W2.5 sink had no judge) and the new star
                     # position (probe r16). The sentence mirrors gcc.
                     for _nm, _a in tuple(bsink) + tuple(msink):
+                        if _nm == "mode":
+                            # M6h: a MEMBER declarator is not the typedef
+                            # owner — VERBATIM §1 row 9 LOUD (volume 0).
+                            self._sema(pos, "'__attribute__((mode))' "
+                                       "changes type width (measured "
+                                       "mode(__word__) on int is sizeof "
+                                       "8) and is not in the subset "
+                                       "(§1 row 9)", _a)
                         if _nm == "section":
                             self._sema(pos, "section attribute not "
                                        "allowed for '{}' (§1 row 9, "
@@ -2589,10 +2693,15 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
 
     def parse_enum_type(self) -> ast.Node:
         tok = self.s.next()  # 'enum'
+        etag = None
         if self.s.peek().kind == "id":
-            self.s.next()  # tag (constants, not tags, are what §4 pins)
+            etag = self.s.next().text  # tag (constants, not tags, are
+                                       # what §4 pins; M6h: the tag name
+                                       # rides the packed-enum registry)
         int_ty = ast.BuiltinType(tok.file, tok.line, tok.col, "int")
         if not self.s.accept_punct("{"):
+            _reg = getattr(self, "enum_packed_ty", None)
+            _pack = (etag is not None and _reg and etag in _reg)
             # M4 W-Y COMMIT-ID (MC 12764): the TAG-ONLY declaration
             # `enum ttu_flags;` — no body, no declarator — is the ONE
             # arm of the struct twin this door never grew. The corpus
@@ -2607,6 +2716,15 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             # itself below), so THIS is that home, not a new mechanism.
             if self.s.at_punct(";"):
                 self._bare_type_ok = True
+            if _pack:
+                # M6h LEVER-2 (MC 12404.25): a LATER spelling of a packed
+                # enum (`sizeof(enum hub_led_mode)`, a member, a local)
+                # carries the DEFINITION's underlying type — the tag-only
+                # arm returns the registered BuiltinType (measured gcc:
+                # sizeof follows the underlying type at EVERY spelling;
+                # legs e04/e05 pin the run-pair).
+                nm2 = _reg[etag]
+                return ast.BuiltinType(tok.file, tok.line, tok.col, nm2)
             return int_ty
         consts: List[Tuple[str, int]] = []
         prev = 0
@@ -2622,7 +2740,31 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             if not self.s.accept_punct(","):
                 break
         self.s.expect_punct("}")
-        self._skip_gnu_attrs()          # enum tag-definition tail (§1 row 9)
+        esink: List[tuple] = []        # M6h LEVER-2: the enum tag-tail
+        self._skip_gnu_attrs(esink)    # joins the sunk rail (§1 row 9)
+        for _nm, _a in esink:
+            if _nm == "mode":
+                # the VERBATIM LOUD stands at this owner too (volume 0;
+                # legs e10-e13 pin the typedef act, the object judge
+                # the LOUD-DIV): a silent strip would LIE about width.
+                self._sema(tok, "'__attribute__((mode))' changes type "
+                           "width (measured mode(__word__) on int is "
+                           "sizeof 8) and is not in the subset "
+                           "(§1 row 9)", _a)
+        if any(nm == "packed" for nm, _a in esink):
+            # M6h DOOR-2 (MC 12404.25, card 13626): `enum hub_led_mode
+            # {…} __attribute__ ((packed));` (ch11.h:299, the 31-file
+            # usb door) — the enum's underlying type follows the
+            # measured gcc law (helper + probes/p_enum). `aligned` on
+            # the tail is the measured gcc rc0 IGNORE (leg e06): the
+            # layout law never raises an enum — pair-clean drop, the
+            # W-J param-posture, never silent.
+            int_ty = self._packed_enum_ty(consts, tok)
+            if etag is not None:   # the tag registry: EVERY later
+                reg = getattr(self, "enum_packed_ty", None)   # spelling
+                if reg is None:                               # carries it
+                    reg = self.enum_packed_ty = {}
+                reg[etag] = int_ty.name
         self._pending.append(ast.EnumDecl(tok.file, tok.line, tok.col, tuple(consts)))
         self._bare_type_ok = True
         return int_ty
@@ -2825,7 +2967,17 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 # cast/_Generic-key declarator has no identifier).
                 pass
             elif not (ctx == "param" and (self.s.at_punct(")")
-                                          or self.s.at_punct(","))):
+                                          or self.s.at_punct(",")
+                                          or self.s.at_punct("["))):
+                # M6h LEVER-1 (MC 12404.25, card 13626): the `[` arm is
+                # the ABSTRACT ARRAY PARAMETER — `int (*bios_param)(…,
+                # int [])` (scsi_host.h:289, the 41-file ata/scsi door)
+                # and `int [N]`. gcc accepts (an array parameter decays
+                # to T* — the SAME decay the NAMED shape already rides;
+                # the postfix walk below builds the identical ArrayType,
+                # the name slot is simply EMPTY). The run-pair e02 pins
+                # the law; the member ctx keeps the expect_id wall (leg
+                # e03, gcc rc1 twin).
                 _idt = self.s.expect_id("parse")
                 name = _idt.text
                 if name == "__func__":
@@ -3021,6 +3173,15 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             # gcc rc1 (am_4) and stays a named SILENT-DIV pin, volume 0.
             _disp = name if name is not None else "({anonymous})"
             for _nm, _a in psink:
+                if _nm == "mode":
+                    # M6h: `mode` at a PARAMETER — the typedef owner
+                    # cannot reach this position; VERBATIM LOUD (volume
+                    # 0 measured tree census; legs e13 pins the same
+                    # LOUD-DIV at the object declarator).
+                    self._sema(ppos, "'__attribute__((mode))' changes "
+                               "type width (measured mode(__word__) on "
+                               "int is sizeof 8) and is not in the "
+                               "subset (§1 row 9)", _a)
                 if _nm == "section":
                     # M4 W-I (MC 12650): measured gcc rc1 twin
                     # (probe r12): "section attribute not allowed
@@ -3172,6 +3333,14 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             # with this declarator's own tail attrs (vsink).
             sink = decl_sink + vsink
             for _nm, _a in sink:             # M42 typedef/decl-tail layout
+                if _nm == "mode":
+                    # M6h: an OBJECT/FUNCTION declarator is NOT the
+                    # typedef owner — the VERBATIM §1 row 9 LOUD stands
+                    # (volume 0 measured; leg e13 pins the object twin).
+                    self._sema(pos, "'__attribute__((mode))' changes type "
+                               "width (measured mode(__word__) on int is "
+                               "sizeof 8) and is not in the subset "
+                               "(§1 row 9)", _a)
                 if _nm and isinstance(self._unqual(ty), ast.StructType):
                     reg = getattr(self, "struct_tag_attrs", None)
                     if reg is None:
@@ -3691,6 +3860,13 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                     self._sema(pos, "section attribute not allowed for "
                                "'{}' (§1 row 9, measured gcc rc1 twin)"
                                .format(name), "section")
+                elif _nm == "mode":
+                    # M6h: the PRE-KEYWORD run cannot rewidth the NAME
+                    # (the owner acts on spec+tail only) — VERBATIM LOUD.
+                    self._sema(pos, "'__attribute__((mode))' changes type "
+                               "width (measured mode(__word__) on int is "
+                               "sizeof 8) and is not in the subset "
+                               "(§1 row 9)", _a)
                 else:
                     # M6b DOOR-1 (card 13521): the pre-keyword run RODE a
                     # JUDGE-ONLY pass whose "gcc ignores" premise held for
@@ -3711,6 +3887,12 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                     self._sema(pos, "section attribute not allowed for "
                                "'{}' (§1 row 9, measured gcc rc1 twin)"
                                .format(name), "section")
+                elif _nm == "mode":
+                    # M6h LEVER-3 (MC 12404.25): THE TYPEDEF OWNER acts —
+                    # the synonym IS the int of (base sign, mode width)
+                    # (mpi-internal.h 217-221, the 22-file door; legs
+                    # e10-e12 measure QI/SI/DI/TI and the WRAP).
+                    ty = self._mode_retype(pos, _a, ty, name)
                 else:
                     # M4 W8 (card 12976) struct NAME rail + M6b DOOR-1
                     # (card 13521) scalar arm — ONE law, the defconfig
@@ -4001,6 +4183,10 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                     and isinstance(inner.inner, ast.BuiltinType)
                     and TYPE_SIZE.get(inner.inner.name) == 1)
 
+        def unq_elem(t):
+            while isinstance(t, ast.Qualified):
+                t = t.inner
+            return t
         n = None
         if isinstance(init, ast.InitList):
             if not any(isinstance(it, ast.Desig) for it in init.items) \
@@ -4014,8 +4200,18 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 # arm stays OUTSIDE the mirror (fold LOUD, a07 pin).
                 n = len(init.items)
         elif isinstance(init, ast.StrLit) and \
-                isinstance(ty.inner, ast.BuiltinType) and \
-                TYPE_SIZE.get(ty.inner.name) == 1:
+                isinstance(unq_elem(ty.inner), ast.BuiltinType) and \
+                TYPE_SIZE.get(unq_elem(ty.inner).name) == 1:
+            # M6h (MC 12404.25): a QUALIFIED ELEMENT (`static const char
+            # on_string[] = "on"`, drivers/usb/core/sysfs.c:419 — the
+            # wall the usb/core door exposed behind LEVER-2) is the
+            # SAME utf-8+1 byte law: the W15b comment in the shipped
+            # `types._sized_array_decl` names this exact storage
+            # convention (array OF qualified elements, "how `const char
+            # s[]` ships", C 6.7.3p5) and the shipped law sizes it rc0
+            # "qualifier or not" (C 6.7.9p32) — the mirror follows the
+            # ONE law it mirrors, widened IN LOCKSTEP there; the sized
+            # node re-joins every shipped consumer unsized-only-was-LOUD.
             n = len(init.value.encode("utf-8", "surrogateescape")) + 1
         if n is None:
             return ty
