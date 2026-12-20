@@ -34,7 +34,7 @@ import time
 from typing import Dict, List, Optional, Tuple
 
 from blcc.lexer import DiagError, SourceLine
-from blcc.pp_expand import (Expander, Macro, is_id, is_ws, tokenize)
+from blcc.pp_expand import (Expander, Macro, is_id, is_ws, plain, tokenize)
 from blcc.pp_include import IncludeMixin
 from blcc.pp_text import (_NAME_RE, _emit_join,
                             _merge_id_runs, _spell,
@@ -250,7 +250,30 @@ class Preprocessor(IncludeMixin):
                             dst.extend(tk)
                             return True
 
-                exp = self.expander.expand(stream, st["label"], ln, more)
+                def peek():
+                    # M6i (MC 12404.26) companion of more(): the FIRST
+                    # non-whitespace token of the next CODE line, WITHOUT
+                    # consuming anything — the invocation gate uses it to
+                    # decide whether the `(`-on-the-next-line spelling
+                    # invokes the function-like name. A DIRECTIVE line
+                    # ends the search (gcc p_ppdir measured: the directive
+                    # is executed by the normal walk and the name stays
+                    # unexpanded); blank lines do not stop it (p_ppnl).
+                    j = buf["i"] + 1
+                    while j < len(lines):
+                        _phys_j, joined_j = lines[j]
+                        tk_j = tokenize(joined_j)
+                        head_j = next((t for t in tk_j
+                                       if not is_ws(plain(t))), None)
+                        if head_j == "#":
+                            return None
+                        if head_j is not None:
+                            return plain(head_j)
+                        j += 1
+                    return None
+
+                exp = self.expander.expand(stream, st["label"], ln, more,
+                                           peek=peek)
                 self.out.append(SourceLine(st["label"], ln,
                                            _emit_join(exp)))
                 i = buf["i"] + 1

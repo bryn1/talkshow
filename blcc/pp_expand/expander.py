@@ -62,15 +62,19 @@ class Expander(PpArgsMixin):
 
     def expand(self, toks: List[str], path: str, line: int,
                more: Optional[Callable[[List], bool]] = None,
-               protect: bool = False) -> List[str]:
+               protect: bool = False,
+               peek: Optional[Callable[[], Optional[str]]] = None
+               ) -> List[str]:
         self._budget[0] = _MAX_EXPANSIONS
         return [plain(it) for it in
-                self._expand_items(toks, set(), path, line, more, protect)]
+                self._expand_items(toks, set(), path, line, more, protect,
+                                   peek)]
 
     # -- core recursion --------------------------------------------------------
 
     def _expand_items(self, toks: List[Item], hidden: Set[str], path: str,
-                      line: int, more, protect: bool = False) -> List[Item]:
+                      line: int, more, protect: bool = False,
+                      peek=None) -> List[Item]:
         """Scan `toks` to exhaustion. A stream item is a plain token (blue
         against the region `hidden` set) or a (token, extras) tuple —
         extras are the macro names THIS token may never answer to. An
@@ -153,6 +157,23 @@ class Expander(PpArgsMixin):
             k = i + 1
             while k < n and is_ws(plain(toks[k])):
                 k += 1
+            if (k >= n and peek is not None and more is not None
+                    and peek() == "("):
+                # M6i (MC 12404.26): the arg-list `(` of a function-like
+                # invocation may BEGIN ON THE NEXT LINE — gcc scans tokens,
+                # not lines (the acpica collapsed-cast style, actypes.h:
+                # 501-502; MEASURED p_ppnl: blank lines between the name
+                # and `(` do not stop the invocation; p_ppdir: a directive
+                # line or ANY other first token DOES stop it — the shipped
+                # not-invoked posture below is UNTOUCHED for those). The
+                # continuation rides the shipped R2 `more()` mechanism —
+                # one law, one mechanism.
+                while k >= n and more(toks):
+                    n = len(toks)
+                while k < n and is_ws(plain(toks[k])):
+                    k += 1
+                    while k >= n and more(toks):
+                        n = len(toks)
             if not (k < n and plain(toks[k]) == "("):
                 out.append(item)            # function-like name not invoked
                 i += 1
