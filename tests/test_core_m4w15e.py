@@ -345,11 +345,13 @@ int main(void) { return w15e_e[2][1] - 6; }
     # stops. The fold keeps the VERBATIM seed sentence at both ends of
     # this wave; the unit's wall is UNCHANGED (flipguard non-flip face),
     # the law-extension priced SEPARATELY. gcc rc0.
-    "a08_qualified_string_rows_fold_loud": ("""
-static const char w15e_qn[][4] = { "ab", "cd", "ef" };
-_Static_assert(sizeof(w15e_qn) / sizeof(w15e_qn[0]) == 3, "n");
-int main(void) { return (int)w15e_qn[2][0] - (int)'e'; }
-""", "expression in static assertion is not constant", False),
+    # a08 MOVED TO test_w15e_a08_qualified_string_rows_SHIPS_FLIPPED
+    # BELOW — M6j SUPERSEDED-IN-PLACE (MC 12404.27 / card 13633): the
+    # QUALIFIED row element is blcc's own storage convention (M6h law
+    # text); the first-dimension judges now UNWRAP it (both homes), so
+    # the fold lands the row count and the shape ACCEPTS — the old row
+    # witnessed the pre-M6j fold-LOUD only.
+
     # arp01 MOVED TO test_w15e_arp01_row1g_retarget BELOW — M4 W16
     # SUPERSEDED-IN-PLACE (MC 12404.2.221): the DEFER resolved
     # IMPLEMENT (owner ruling "A" §5 wave); RED-first @W16 tip witnessed
@@ -423,6 +425,29 @@ int main(void) { return 0; }
         "arp01-retarget: the CLOSED row-1g declarator must answer rc0:\n" \
         + (rb.stdout + rb.stderr)[:400]
     assert os.path.exists(bo), "arp01-retarget: no object emitted"
+
+
+def test_w15e_a08_qualified_string_rows_SHIPS_FLIPPED(tmp_path):
+    # FLIPPED at M6j (MC 12404.27 / card 13633), rename per the flip
+    # law: the removed REFUSALS row's shape now ACCEPTS on both engines
+    # and RUNS to the same exit — the qualified-row fold lands (the
+    # e1000 gstrings family is the defconfig carrier).
+    src = """
+static const char w15e_qn[][4] = { "ab", "cd", "ef" };
+_Static_assert(sizeof(w15e_qn) / sizeof(w15e_qn[0]) == 3, "n");
+int main(void) { return (int)w15e_qn[2][0] - (int)'e'; }
+"""
+    rg, gexe = _build(src.strip(), "test_w15e_a08_qualified_string_rows_fl", "gcc", tmp_path)
+    assert rg.returncode == 0, "gcc rc0 (old LOUD-DIV):\n" + rg.stderr[:400]
+    gwit = subprocess.run([gexe], capture_output=True,
+                          text=True).returncode
+    rb, bexe = _build(src.strip(), "test_w15e_a08_qualified_string_rows_fl", "blcc", tmp_path)
+    assert rb.returncode == 0, "M6j law ships:\n" + (rb.stdout + rb.stderr)[:500]
+    assert subprocess.run([bexe], capture_output=True,
+                          text=True).returncode == gwit
+
+
+
 
 
 @pytest.mark.parametrize("name", sorted(REFUSALS))

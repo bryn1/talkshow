@@ -188,7 +188,10 @@ def test_wbz3_plain_fixture_rollups():
     # gcc REC twin drops the refs TOO -> move is TWIN-EQUAL). 76 -> 72,
     # K7 410 -> 409, TWIN_RECEIPTS 81 -> 78: rollup owes ZERO (493-409-
     # 78-5-1-0), header math rides waz2's TOTAL_F4 block.
-    assert hist == {"RECEIPTABLE-DEAD(twin-nm)": 31,  # W21h: 34 -> 31 — three mm_vmscan assert-dead rows RETIRED
+    # m6j (card 13633): 31 -> 21 — the TEN PCI __compiletime_assert rows
+    # RETIRED BY NAME at the bit-builtin const fold, ALL TEN TWIN-EQUAL GONE
+    # (receipts-31-m6j law row in waz2's header; waz3 imports RECEIPTS).
+    assert hist == {"RECEIPTABLE-DEAD(twin-nm)": 21,  # W21h: 34 -> 31 — three mm_vmscan assert-dead rows RETIRED
                     "RECEIPTABLE-DEAD(TU-outside-vmlinux-link)": 5,
                     "LEDGER-ARTIFACT(link-provided)": 5}, hist
     assert TOTAL_F4 - K7_COUNT - TWIN_RECEIPTS - PROVIDED_ITEMS \
@@ -201,11 +204,11 @@ def test_wbz3_plain_fixture_rollups():
         "wave gate card), never a silent other; W15c (card 13137) adds the " \
         "FIFTH bucket: the THREE measured twin-DEAD items the block_bio gain " \
         "exposes (W15C_DEAD_TWIN, receipts owned by the wave gate card)"
-    assert len({(r[0], r[1]) for r in RECEIPTS}) == 41   # W21h: 44 -> 41, three mm_vmscan __compiletime_assert_33x rows RETIRED (see waz2 header). W20d fresh face (42 rows ELIMINATED at the FRESH harvest: 39 pre-existing @6f4820a — the engine-stamp cache law never wiped a MISSING stamp (tmpfs reboot -> stale W19-era harvest rode the legs; base FRESH harvest reddens the SAME numbers, logs/waz2-base-fresh-harvest-red.txt) + the retpoline quartet + the 3 items THIS wave closes by name (convert_to_fxsr, convert_from_fxsr, cpu_llc_shared_map); SYMTYPE population-delta = 0, base-only-minus-tip = EXACTLY those 3, tip-only = [])
+    assert len({(r[0], r[1]) for r in RECEIPTS}) == 31   # m6j (card 13633): 41 -> 31 — TEN PCI __compiletime_assert rows RETIRED BY NAME (TWIN-EQUAL, waz2 header). W21h: 44 -> 41, three mm_vmscan __compiletime_assert_33x rows RETIRED (see waz2 header). W20d fresh face (42 rows ELIMINATED at the FRESH harvest: 39 pre-existing @6f4820a — the engine-stamp cache law never wiped a MISSING stamp (tmpfs reboot -> stale W19-era harvest rode the legs; base FRESH harvest reddens the SAME numbers, logs/waz2-base-fresh-harvest-red.txt) + the retpoline quartet + the 3 items THIS wave closes by name (convert_to_fxsr, convert_from_fxsr, cpu_llc_shared_map); SYMTYPE population-delta = 0, base-only-minus-tip = EXACTLY those 3, tip-only = [])
     # universe-scope face present PER ITEM (COMMIT-2 dispositions read it):
     assert all(r[0] in S2REL and r[5]["r0"] for r in RECEIPTS)
     assert sum(1 for r in RECEIPTS if "DEAD-VIA-HOLDER" in r[4]) == 11  # W20d fresh face (35 W19-era)
-    assert len({r[1] for r in RECEIPTS}) == 37   # W21h: 39 -> 37 (assert_331/332 retire; 333 stays LIVE via mm_shmem). W20d fresh face (75 W19-era)
+    assert len({r[1] for r in RECEIPTS}) == 27   # m6j (card 13633): 37 -> 27 — the TEN PCI assert names RETIRED (none shared with a kept row). W21h: 39 -> 37 (assert_331/332 retire; 333 stays LIVE via mm_shmem). W20d fresh face (75 W19-era)
     # no twin-dead receipt may name a System.map symbol (raw face): the five
     # provided items are the ONLY map-present rows among the 144.
     assert sum(1 for r in RECEIPTS if r[5]["sysmap_types"]) == 5

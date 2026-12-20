@@ -606,16 +606,21 @@ def test_alias_error_twins(tmp_path):
         br.stderr
 
 
-def test_alias_object_form_stays_loud(tmp_path):
-    # The OBJECT-alias form is a §5 subset wall (in-universe volume 0,
-    # measured over the 706 streams: all alias(" … ") sites are the fn
-    # form). Silent symbol-shape lies are forbidden — LOUD.
+def test_alias_object_nonextern_form_stays_loud(tmp_path):
+    # M6j (MC 12404.27 / card 13633) SUPERSEDES this wall IN PLACE: the
+    # old text's "in-universe volume 0" claim is FALSE at the defconfig
+    # face (lib/crypto/aes.o, x86_pkg_temp_thermal — 2 files), and the
+    # EXTERN spelling SHIPS through the ONE alias ledger (legs
+    # m6j_e20..e24). What survives — MEASURED, the gcc rc1 twin
+    # "defined both normally and as 'alias'" (p_alias4) — is the
+    # NON-extern spelling below: an object declarator without extern IS
+    # a definition, and one name cannot be both. LOUD.
     s = tmp_path / "v_alobj.c"
     s.write_text("int tgtv = 1;\nint alvo __attribute__((alias(\"tgtv\")));\n"
                  "int main(void){ return alvo; }\n")
     br = blcc(["-c", str(s), "-o", str(tmp_path / "y.o")])
     assert br.returncode == 2
-    assert "'alias' attribute on an OBJECT" in br.stderr, br.stderr
+    assert "definition and" in br.stderr, br.stderr
 
 
 def test_vdso_alias_shape_run_pair(tmp_path):

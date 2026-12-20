@@ -187,6 +187,12 @@ class VarDecl(Node):
                              # bound layout/placement attrs — ("aligned",
                              # expr|None) / ("section", name); the data
                              # layer and the frame slot honor them.
+    alias_of: Optional[str] = None   # M6j (MC 12404.27 / card 13633):
+                             # the OBJECT 'alias' attribute — target name
+                             # from the extern spelling; the SHIPPED §6
+                             # function-alias ledger and its `.set`
+                             # emitter are ONE mechanism (see
+                             # codegen_core), never a second one.
 
 
 @dataclass(frozen=True)

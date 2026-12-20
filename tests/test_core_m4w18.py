@@ -439,11 +439,11 @@ int main(void)
     # h04 — THE a08 HOLD, UNMOVED: a NON-designated QUALIFIED string row
     # table keeps the fold-LOUD (the accepted-layout posture the W15e wave
     # priced; the D3 arm fires ONLY WITH a top-level index designator).
-    "h04_non_desig_qualified_fold_loud": ("""
-const char w18_q[][32] = { "ab", "cd" };
-_Static_assert(sizeof(w18_q) / sizeof(w18_q[0]) == 2, "q");
-int main(void) { return 0; }
-""", "expression in static assertion is not constant", False),
+    # h04 MOVED TO test_w18_h04_qualified_rows_fold_SHIPS_FLIPPED BELOW
+    # — M6j SUPERSEDED-IN-PLACE (MC 12404.27 / card 13633): the a08
+    # HOLD rode the SAME un-unwrapped Qualified row element; the M6j
+    # fix is exactly this fold landing.
+
     # h05 — DESIGNATED STRUCT-ROW fold UNMOVED: this shape ALREADY folds
     # rc0 at BASE through the shipped post-norm len() mirror (MEASURED,
     # not assumed — the cpuhp_hp_states family); the D3 arm is gated to
@@ -484,6 +484,27 @@ static int take(int t, struct w18_s s) { return s.a + s.b + t; }
 int main(void) { struct w18_s s; s.a = 4; s.b = 5; return take(1, s) - 10; }
 """, 0, None),
 }
+
+
+def test_w18_h04_qualified_rows_fold_SHIPS_FLIPPED(tmp_path):
+    # FLIPPED at M6j (MC 12404.27 / card 13633), rename per the flip
+    # law: the removed REFUSALS row's shape now ACCEPTS on both engines
+    # and RUNS to the same exit — the qualified-row fold lands (the
+    # e1000 gstrings family is the defconfig carrier).
+    src = """
+const char w18_q[][32] = { "ab", "cd" };
+_Static_assert(sizeof(w18_q) / sizeof(w18_q[0]) == 2, "q");
+int main(void) { return 0; }
+"""
+    rg, gexe = _build(src.strip(), "test_w18_h04_qualified_rows_fold_fl", "gcc", tmp_path)
+    assert rg.returncode == 0, "gcc rc0 (old LOUD-DIV):\n" + rg.stderr[:400]
+    gwit = _run(gexe)
+    rb, bexe = _build(src.strip(), "test_w18_h04_qualified_rows_fold_fl", "blcc", tmp_path)
+    assert rb.returncode == 0, "M6j law ships:\n" + (rb.stdout + rb.stderr)[:500]
+    assert _run(bexe) == gwit
+
+
+
 
 
 @pytest.mark.parametrize("name", sorted(REFUSALS))

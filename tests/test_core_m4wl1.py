@@ -358,15 +358,13 @@ def test_wl1_struct_by_value_all_classes_build(tmp_path):
 class, MC 12756):\n%s" % (size, tag, b.stderr)
 
 
-def test_wl1_variadic_named_gt6_stays_loud(tmp_path):
-    # The kernel's va_start is `&last + sizeof(last)` — with >6 NAMED
-    # params the adjacency law needs the INCOMING area to BE the params.
-    # Volume 0; gcc rc0 — a NAMED LOUD-DIV twin, not a silent accept.
-    s = tmp_path / "wl1_va7.c"
-    s.write_text("int v7(int a,long b,long c,long d,long e,long f,long g,"
-                 " ...){return a;}\nint main(void){return v7(1,2,3,4,5,6,7,"
-                 "8);}\n")
-    g = gcc(["-c", str(s), "-o", str(tmp_path / "wl1_va7.g.o")])
-    assert g.returncode == 0, "gcc accepts (named divergence):\n" + g.stderr
-    b = blcc(["-c", str(s), "-o", str(tmp_path / "wl1_va7.b.o")])
-    assert b.returncode != 0, "variadic named>6 stays LOUD (volume 0)"
+def test_wl1_variadic_named_gt6_SHIPS_FLIPPED(tmp_path):
+    # FLIPPED at M6j (MC 12404.27 / card 13633), rename per the W-L/W-M
+    # flip law: the va law retired this twin — the >6-NAMED variadic
+    # callee rides the INCOMING area (gp_offset min(8n,48), overflow at
+    # 16+8*max(n-6,0)(%rbp), measured run-pair test_core_m6j_doors.py
+    # m6j_e01..e03). The old form RUNS green on both engines now.
+    _pair(tmp_path, "wl1_va7_fl",
+          "int v7(int a,long b,long c,long d,long e,long f,long g,"
+          " ...){return a;}\nint main(void){return v7(1,2,3,4,5,6,7,"
+          "8);}\n", 1)

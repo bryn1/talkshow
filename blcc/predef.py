@@ -63,6 +63,10 @@ INTRINSIC_FOLDS = frozenset({
     "__builtin_ctz", "__builtin_ctzll", "__builtin_clz", "__builtin_clzll",
     "__builtin_unreachable", "__builtin_prefetch",
     "__builtin_return_address", "__builtin_frame_address",
+    # M6j (card 13633): __builtin_ffs joins the callable-fold family —
+    # the DATA-side const fold rides _BIT_BUILTINS (types), the runtime
+    # arm is the §1 row 19 bsf+1 sequence (leg m6j_e12b run-pair).
+    "__builtin_ffs",
 })
 MEM_FOLDS = frozenset({"__builtin_memcpy", "__builtin_memset",
                        "__builtin_memcmp", "__builtin_memmove"})

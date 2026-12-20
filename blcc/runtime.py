@@ -24,7 +24,17 @@ BUILTINS = {
     "_sys_read": (3, "long"),    # long _sys_read(long fd, char *buf, long len)
     "strlen": (1, "long"),       # long strlen(const char *s)
     "strcmp": (2, "long"),       # long strcmp(const char *a, const char *b)
+    # M6j (MC 12404.27 / card 13633): __builtin_strcmp with RUNTIME args
+    # is a plain CALL to the `strcmp` symbol (measured gcc 11.4 nm,
+    # probes/p_strcmp: `U strcmp` — the builtin NAME never reaches the
+    # object). int return (the kernel strcmp law, NOT the runtime blob's
+    # long leaf — the emitter rewrites the call symbol, CALL_SYMBOLS).
+    "__builtin_strcmp": (2, "int"),
 }
+
+# M6j: call-symbol rewrites — the codegen direct arm calls through this
+# ONE map (nm-parity law: the emitted object must name what gcc names).
+CALL_SYMBOLS = {"__builtin_strcmp": "strcmp"}
 
 RUNTIME_ASM = """\
     .text

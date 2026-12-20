@@ -9,6 +9,14 @@ from typing import Dict, List, Tuple
 from blcc import ast, predef
 from blcc.lexer import DiagError
 from blcc.runtime import BUILTINS
+
+# M6j (card 13633): the bit-builtin const-fold table — spelling ->
+# (count width, kind). ONE table, the fold arm above is its only reader.
+_BIT_BUILTINS = {
+    "__builtin_clz": (32, "lz"), "__builtin_clzll": (64, "lz"),
+    "__builtin_ctz": (32, "tz"), "__builtin_ctzll": (64, "tz"),
+    "__builtin_ffs": (32, "ffs"),
+}
 from blcc.types.sizes import (TYPE_SIZE, UNSIGNED_NAMES,
                               _RANK)
 from blcc.types.compat_law import CompatLawMixin
@@ -450,6 +458,38 @@ class TypeMap(CompatLawMixin):
             return 1 if self._types_compatible(n.args[0], n.args[1]) else 0
         if (isinstance(n, ast.Call)
                 and isinstance(n.callee, ast.Ident)
+                and n.callee.name in _BIT_BUILTINS
+                and len(n.args or ()) == 1):
+            # M6j (MC 12404.27 / card 13633): the BIT-BUILTIN CONST FOLD —
+            # clz/clzll/ctz/ctzll/ffs answer the 32/64-bit PATTERN of the
+            # folded operand. MEASURED (gcc 11.4, .tmp/m6j-build/probes/
+            # p_clzf/p_clzneg/p_clzl): a negative constant answers through
+            # the all-ones pattern (clz(-1) IS 0); __builtin_ffs(0) IS 0
+            # (gcc-defined, not UB); a clz/ctz ZERO pattern does NOT fold
+            # (gcc rc0 accepts the -O0 spelling — NAMED LOUD-DIV, volume 0
+            # in the defconfig universe) — the refusal rides the engine's
+            # own None path, the CALLER's LOUD speaks. The airtime/
+            # minstrel `.shift = _MAX(0, 16 - __builtin_clz(DURATION))`
+            # global-init family (3 defconfig files) lands here. The PARSE
+            # kernel keeps its sealed refuse posture (M4WHGB2 door, m6i
+            # LEVER-1 precedent): this is the DATA-side engine only.
+            width, kind = _BIT_BUILTINS[n.callee.name]
+            v = self._fold_const(n.args[0], at) & ((1 << width) - 1)
+            if kind == "ffs":
+                return 0 if v == 0 else (v & -v).bit_length()
+            if v == 0:
+                # The engine's contract is RAISE-or-INT (the None path is
+                # poison for the Cond/compare arms above): refuse through
+                # the generic constant-expression sentence — the CALLER's
+                # own LOUD (data §4, array-size §4) speaks.
+                self._err(at or n, "array size must be a compile-time "
+                          "constant expression (§4: literals, enum "
+                          "constants, + - * /)", self._what(n))
+            if kind == "lz":
+                return width - v.bit_length()
+            return (v & -v).bit_length() - 1
+        if (isinstance(n, ast.Call)
+                and isinstance(n.callee, ast.Ident)
                 and n.callee.name == "__builtin_constant_p"
                 and len(n.args or ()) == 1):
             # M4 W20d D-E2b (MC 12404.2.233 / card 13328): the
@@ -888,9 +928,21 @@ class TypeMap(CompatLawMixin):
         wholesale: a brace list, or a string literal for a char array row."""
         if isinstance(it, ast.InitList):
             return True
-        return isinstance(it, ast.StrLit) and isinstance(inner, ast.ArrayType) \
-            and isinstance(inner.inner, ast.BuiltinType) \
-            and TYPE_SIZE[inner.inner.name] == 1
+        if not (isinstance(it, ast.StrLit)
+                and isinstance(inner, ast.ArrayType)):
+            return False
+        # M6j (MC 12404.27 / card 13633): the Qualified row element of
+        # `const char rows[][N]` is blcc's storage convention (M6h law
+        # text) — unwrap it before the sizeof-1 test, or a row-per-string
+        # list falls into the brace-elided flat-cap arm and sizes the
+        # first dimension from a BYTE BLOB (the e1000/e1000e gstrings
+        # face: 4 rows for 5 strings). ONE law, the parser mirror
+        # `_complete_unsized.whole` unwraps identically.
+        el = inner.inner
+        while isinstance(el, ast.Qualified):
+            el = el.inner
+        return (isinstance(el, ast.BuiltinType)
+                and TYPE_SIZE.get(el.name) == 1)
 
     def _leaf_cap(self, ty, at) -> int:
         """Scalar slots one value of `ty` holds (0 = opaque aggregate)."""
@@ -1535,6 +1587,21 @@ class TypeMap(CompatLawMixin):
                       "compatible with any association (§2.6d)", "_Generic")
         return pair
 
+    def _builtin_shadowed(self, name: str) -> bool:
+        """M6j (card 13633): is this §6-builtin name SHADOWED by a non-
+        function binding at the call point? Codegen asks its frame slots,
+        the parse engine asks the scope chain — same law, both homes."""
+        fn = getattr(self, "fn", None)
+        if fn is not None:
+            loc = getattr(fn, "locals", None) or {}
+            if name in loc and loc[name] is not None:
+                return True
+        lk = getattr(self, "lookup", None)
+        if lk is not None:
+            sym = lk(name)
+            return sym is not None and sym[0] != "fn"
+        return False
+
     def _ty(self, n: ast.Node) -> ast.Node:
         if isinstance(n, ast.Overflow):
             # §1 row 16 (M53): the trio answers int 0/1 (gcc measured).
@@ -1663,11 +1730,17 @@ class TypeMap(CompatLawMixin):
                 # M4 W3: a fn-ptr VARIABLE answers the name — the §2 R1
                 # law (the parse gate already LOUDed non-callables).
                 return self._ind_call_ty(n)
-            if name in BUILTINS and name not in self.sigs:
+            if (name in BUILTINS and name not in self.sigs
+                    and not self._builtin_shadowed(name)):
                 # M4 W3 COMMIT-0 (MC 12563) WINNER law: the §6 table
                 # answers the UNDECLARED spelling only; a re-declared
                 # builtin types from the user prototype below (measured:
                 # `int strlen(const char*)` re-decl → the call is an int).
+                # M6j (card 13633): a name SHADOWED by a variable is not
+                # the UNDECLARED spelling — measured gcc, p_strl1 + the
+                # call twin (leg m6j_e32): `strlen(...)` with `int
+                # strlen` in scope is a called-object ERROR, the table
+                # never answers through a shadow.
                 kind = BUILTINS[name][1]
                 return ast.BuiltinType(n.file, n.line, n.col,
                                        "long" if kind == "void" else kind)

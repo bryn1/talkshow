@@ -16,15 +16,22 @@ def test_blob_defines_start_and_the_six_builtins():
         assert "\n{}:".format(sym) in RUNTIME_ASM + "\n", sym
 
 
-def test_builtin_symbol_table_matches_six_pin():
+def test_builtin_symbol_table_matches_seven_pin():
+    # M6j (MC 12404.27 / card 13633): SIX becomes SEVEN — __builtin_strcmp
+    # joins the callable table with the MEASURED kernel law (runtime args
+    # = plain call to the `strcmp` symbol, int return; probes/p_strcmp nm
+    # face, leg m6j_e41). The blob gains NO leaf: the emitter's
+    # CALL_SYMBOLS rewrite retires the builtin name before the call.
     assert BUILTINS["_sys_write"] == (3, "long")
     assert BUILTINS["_sys_exit"] == (1, "void")
     assert BUILTINS["_sys_open"] == (2, "long")
     assert BUILTINS["_sys_read"] == (3, "long")
     assert BUILTINS["strlen"] == (1, "long")
     assert BUILTINS["strcmp"] == (2, "long")
+    assert BUILTINS["__builtin_strcmp"] == (2, "int")
     assert set(BUILTINS) == {"_sys_write", "_sys_exit", "_sys_open",
-                             "_sys_read", "strlen", "strcmp"}
+                             "_sys_read", "strlen", "strcmp",
+                             "__builtin_strcmp"}
 
 
 def test_blob_is_pure_att_never_intel():

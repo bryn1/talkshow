@@ -12,7 +12,7 @@ from __future__ import annotations
 from blcc import ast, predef
 from blcc.i128 import I128Mixin
 from blcc.memfold import MemFoldMixin
-from blcc.runtime import BUILTINS
+from blcc.runtime import BUILTINS, CALL_SYMBOLS
 from blcc.types import TYPE_SIZE, is_i128, is_unsigned
 from blcc.types import _fold_unsafe   # M4 W20 DCE-1: the shared dead-arm
 #   guard (types.py, the module this file MAY import — its own header law
@@ -551,13 +551,25 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
             fd = self.funcs.get(self.fn.name)
             named = len(fd.params) if fd is not None else 0
             self._emit_expr(n.args[0])          # %rax = &ap[0] (decay)
-            self._e("movl ${}, %ecx".format(8 * named))
+            # M6j (MC 12404.27 / card 13633): the >6-NAMED variadic law
+            # retires the W-L LOUD-DIV twin (test_core_m4wl1 FLIPPED).
+            # MEASURED (gcc 11.4, probes/p_v6a run-pair): the save area
+            # holds ONLY the six register spills, so gp_offset starts at
+            # min(8*named, 48) — with >6 named params EVERY GP register
+            # was consumed by a named param — and the overflow area
+            # starts RIGHT AFTER the named stack params, at
+            # 16+8*max(named-6,0)(%rbp). The <=6 face is byte-identical
+            # to the shipped law (min(8n,48)=8n, offset 16).
+            gp = min(8 * named, 48)
+            ovf = 16 + 8 * max(named - 6, 0)
+            self._e("movl ${}, %ecx".format(gp))
             self._e("movl %ecx, {}(%rax)".format(predef.VA_GP_OFF))
             self._e("movl $48, {}(%rax)".format(predef.VA_FP_OFF))
             # overflow_arg_area (§2.14 measured geometry): caller `subq
             # $16` then reverse-pushes extras — the 7th arg sits at
-            # [rsp+8] at the call ⇒ rbp+16 after the callee pushed rbp.
-            self._e("leaq 16(%rbp), %rcx")
+            # [rsp+8] at the call ⇒ rbp+16 after the callee pushed rbp
+            # (M6j: +8 per NAMED param that already rode that area).
+            self._e("leaq {}(%rbp), %rcx".format(ovf))
             self._e("movq %rcx, {}(%rax)".format(predef.VA_OVF_OFF))
             self._e("leaq {}(%rbp), %rcx".format(self.fn.var_save))
             self._e("movq %rcx, {}(%rax)".format(predef.VA_RSA_OFF))
@@ -717,7 +729,8 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
             return
         if name in ("__builtin_bswap16", "__builtin_bswap32",
                     "__builtin_bswap64", "__builtin_ctz", "__builtin_ctzll",
-                    "__builtin_clz", "__builtin_clzll"):
+                    "__builtin_clz", "__builtin_clzll",
+                    "__builtin_ffs"):
             # §1 row 19 bit-manipulation intrinsics. Sequences are the
             # x86-64 primitives gcc itself lowers these to (operand in
             # %rax, result in %rax; run-pairs in test_core_m2_intrinsics).
@@ -740,6 +753,19 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
                 self._e("bsrl %eax, %ecx")
                 self._e("movl $31, %eax")
                 self._e("subl %ecx, %eax")
+            elif name == "__builtin_ffs":
+                # M6j (card 13633): gcc's own law — 0 input IS 0 (defined,
+                # not UB), else bsf+1. Leg m6j_e12b run-pair vs the oracle.
+                l0 = self._label("ffs0")
+                l1 = self._label("ffs1")
+                self._e("testl %eax, %eax")
+                self._e("jz {}".format(l0))
+                self._e("bsfl %eax, %eax")
+                self._e("incl %eax")
+                self._e("jmp {}".format(l1))
+                self.fn.lines.append("{}:".format(l0))
+                self._e("xorl %eax, %eax")
+                self.fn.lines.append("{}:".format(l1))
             else:
                 self._e("bsrq %rax, %rcx")
                 self._e("movl $63, %eax")
@@ -769,7 +795,8 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
             self._frame_level0(n, name, "movq %rbp, %rax")
             return
         variadic = False
-        if name in BUILTINS and name not in self.sigs:
+        if (name in BUILTINS and name not in self.sigs
+                and name not in getattr(self.fn, "locals", {})):
             # M4 W3 COMMIT-0 (MC 12563): the WINNER law — a re-declared
             # builtin TYPES and ARITIES from the user prototype (measured
             # int-strlen call rides the int→long sign-extend); the §6
@@ -835,7 +862,10 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
                        else None)
         sret_off = self._sret_pre(sret_sz, self._decay(ret), n) \
             if sret_sz is not None else None
-        self._stage_call(n.args, want, decl_params, variadic, name,
+        # M6j (MC 12404.27): nm-parity rewrite — __builtin_strcmp CALLS
+        # the `strcmp` symbol (measured gcc nm; leg m6j_e41).
+        self._stage_call(n.args, want, decl_params, variadic,
+                         CALL_SYMBOLS.get(name, name),
                          hidden=sret_off if sret_sz and sret_sz > 16
                          else None)
         if sret_sz is not None:

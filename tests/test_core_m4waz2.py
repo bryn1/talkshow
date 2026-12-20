@@ -160,7 +160,10 @@ WORLD_OFF = ("arch/x86/boot/", "arch/x86/entry/vdso/")
 # prior waves' K7 410 read rode a TMP cache the engine-stamp law never
 # wiped (stamp file absent -> no wipe) — named here as the gate flaw the
 # fresh harvest exposed, priced in the verdict, NOT this wave's drift.
-TOTAL_F4 = 451  # W21h: 454 -> 451 — the three mm_vmscan __compiletime_assert
+TOTAL_F4 = 441  # M6j (card 13633): 451 -> 441 — the TEN PCI __compiletime_
+                # assert refs ELIMINATED BY NAME, ALL TEN TWIN-EQUAL GONE
+                # (gcc twins never referenced any; receipts-31-m6j law row).
+                # W21h: 454 -> 451 — the three mm_vmscan __compiletime_assert
                     # DEAD refs fold away at the narrow-cast fix (NAMED retirement,
                     # SUPERSEDED header above; safe direction, link never carried them)
 # SUPERSEDED W19-era (card 13216): 497 = 563 - 66 ELIMINATED dead-reference
@@ -176,7 +179,8 @@ K7_COUNT = 409                # M4 W20d: 410 -> 409, the __retpoline_sites
                               #   K7-partition item ELIMINATED (header above)
 TWIN_ITEMS = 41               # W21h: 44 -> 41 (three vmscan K3 rows retired, see
                                 # TWIN_RECEIPTS).
-TWIN_RECEIPTS = 36   # 31 twin-nm + 5 TU-outside (receipts-44 hist) — W21h:
+TWIN_RECEIPTS = 26   # M6j: 36 -> 26 (twin-nm 31 -> 21 + 5 TU-outside;
+                     # receipts-31-m6j hist). W21h:
                     # 39 -> 36, three mm_vmscan __compiletime_assert_33x K3 rows RETIRED
                     # BY NAME (the narrow-cast fold now answers `zid <= zone_idx` FALSE, the
                     # dead ASSERT calls fold away — safe direction, the full link never
@@ -283,7 +287,17 @@ except OSError:
     _STREAMS = []
 _HAVE = os.path.isdir(LAB) and os.path.isdir(STREAMS) and len(_STREAMS) == 706
 
-RECEIPTS = json.load(open(os.path.join(FIX, "receipts-44.json")))
+RECEIPTS = json.load(open(os.path.join(FIX, "receipts-31-m6j.json")))
+# SUPERSEDED (M6j, card 13633 / MC 12404.27): receipts-44.json. THE
+# {M6J-BIT-BUILTIN-CONST-FOLD} law (LEVER-2: types._fold_const answers the
+# clz/clzll/ctz/ctzll/ffs PATTERN of a folded operand) RETIRED TEN K3 rows
+# BY NAME — the FIELD_GET/BUILD_BUG_ON family
+# `__builtin_constant_p(0U) ? ~(M >> __builtin_ctzll(M)) & 0U : 0` folds to
+# FALSE, the dead assert CALL — and with it its reference — disappears, TWIN-
+# EQUAL GONE (MEASURED: gcc lab twins nm -u AND nm carry ZERO of the ten;
+# old-vs-new nm comm diff = EXACTLY those ten; receipt logs/m6j-frozen-
+# reseal-receipt.txt). pci 244/245, probe 236/237, quirks 837/838/842/843,
+# rebar 220/221. K3 22 -> 12, twin-nm 31 -> 21; K1b 11 + K6 8 UNMOVED.
 # SUPERSEDED (M4 W19, card 13216 / MC 12404.2.226): receipts-144.json.
 # The dead-reference/section emission laws (COMMIT-1 CL-5..CL-8) ELIMINATED
 # 58/139 twin receipts + ALL 5 W8-live items + ALL 3 W15c items from the
@@ -336,7 +350,17 @@ S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
 # resolution was already correct — pp4/pp6/pp9 measured GREEN at base), and
 # the 18-leg reloc lost-set receipted PRE-EXISTING IDENTICAL at pin-era
 # bytes (section-form display, SHIFT-TOLERANT TARGET law).
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-w21h.json")))
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-m6j.json")))
+# SUPERSEDED (M6j, card 13633 / MC 12404.27): accepted-672-shas-w21h.json.
+# THE {M6J-BIT-BUILTIN-CONST-FOLD} FIX (LEVER-2, the DATA-side fold row) moved
+# EXACTLY 4 objects BY NAME (drivers/pci pci, probe, quirks, rebar — the TUs
+# with FIELD_GET-on-const BUILD_BUG_ON call refs folded to death; the same
+# W21h-shape move, driven by the ctzll fold arm), shared 668 byte-IDENTICAL
+# (receipt m6j-reseal: logs/m6j-frozen-reseal-receipt.txt, banked at the bench);
+# census f4 451->441: the TEN __compiletime_assert DEAD refs the PCI TUs used
+# to emit are TWIN-EQUAL GONE (gcc twins reference NONE — nm -u AND nm empty,
+# MEASURED at own hands); names SET-EQUAL 672, rc-hist EXACT {0:672,3:5,2:29},
+# timer.o pin 3c1bd01585c14db9 UNMOVED.
 # SUPERSEDED (M4 W21h, card 13375 / MC 12404.{next}): accepted-672-shas-w21g.json.
 # THE {N-NARROWCAST-FOLD-SYSCTL-MAX-MAP-COUNT} FIX (the fold Cast row and
 # the data Cast arm answer with the TARGET width) moved EXACTLY 4 objects
@@ -822,7 +846,10 @@ def test_wbz2_why_face_holders_and_class_partition_pinned():
     # retpoline quartet + 3 THIS wave (fxsr pair + cpu_llc_shared_map).
     # W21h (card 13375): K3 25 -> 22 — the three mm_vmscan
     # __compiletime_assert_33x rows RETIRED BY NAME at the narrow-cast fold.
-    assert dict(hist) == {"K3-ASSERT-DEAD-BRANCH": 22, "K1b-DEAD-COPY-UNUSED-STATIC": 11,
+    # m6j (card 13633): K3 22 -> 12 — the TEN PCI __compiletime_assert rows
+    # RETIRED BY NAME at the bit-builtin const fold (TWIN-EQUAL, see the
+    # receipts-31-m6j law row).
+    assert dict(hist) == {"K3-ASSERT-DEAD-BRANCH": 12, "K1b-DEAD-COPY-UNUSED-STATIC": 11,
                           "K6-LIVE-DATA-NO-DEFINER": 8}, dict(hist)  # W20d 44-row face
     vh = sum(1 for r in RECEIPTS if "DEAD-VIA-HOLDER" in r[4])
     assert vh == 11, vh   # W20d fresh face (W19-era 35 over the 86-row fixture)

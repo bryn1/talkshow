@@ -216,16 +216,16 @@ ASSERT_U = {
  "__compiletime_assert_289",],
  "arch_x86_mm_pkeys.c.i": [],  # W20d: face EMPTY (all items ELIMINATED at base)
  "arch_x86_mm_tlb.c.i": [],  # W20d: face EMPTY (all items ELIMINATED at base)
- "drivers_pci_pci.c.i": [
- "__compiletime_assert_244", "__compiletime_assert_245",],
- "drivers_pci_probe.c.i": [
- "__compiletime_assert_236", "__compiletime_assert_237",],
- "drivers_pci_quirks.c.i": [
- "__compiletime_assert_837", "__compiletime_assert_838",
-                              "__compiletime_assert_842",
-                              "__compiletime_assert_843",],
- "drivers_pci_rebar.c.i": [
- "__compiletime_assert_220", "__compiletime_assert_221",],
+ "drivers_pci_pci.c.i": [],  # m6j (card 13633): face EMPTY (244/245 TWIN-EQUAL
+ # GONE at the ctzll const fold — W21h-pattern FRESH-FACE RETARGET, re-measured
+ # LIVE on BOTH engines; gcc lab twins nm -u AND full-nm carry ZERO of the ten
+ # (quoted table .tmp/m6j-build/logs/m6j-twin-nm-proof.txt + receipt
+ # logs/m6j-frozen-reseal-receipt.txt; lead ruling ratified the retarget). The
+ # W3 KEEP-arm law moves WITH the fold law exactly as W21h moved mm_vmscan
+ # 331/332; face law = TWIN-EQUALITY. Ratified by lead ruling 16:3xZ.
+"drivers_pci_probe.c.i": [],  # m6j: face EMPTY (236/237 GONE)
+"drivers_pci_quirks.c.i": [],  # m6j: face EMPTY (837/838/842/843 GONE)
+"drivers_pci_rebar.c.i": [],  # m6j: face EMPTY (220/221 GONE)
  "drivers_tty_serial_earlycon.c.i": [
  "__compiletime_assert_195",],
  "fs_libfs.c.i": [

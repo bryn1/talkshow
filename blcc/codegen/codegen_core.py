@@ -115,7 +115,17 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
                     if d.name in self.aliases:
                         self._err(d, "duplicate 'alias' for '{}'".format(
                                   d.name), d.name)
-                    self.aliases[d.name] = (d.alias_of, d.is_static, d)
+                    self.aliases[d.name] = (d.alias_of, d.is_static, d,
+                                            False)
+            elif isinstance(d, ast.VarDecl) and d.alias_of is not None:
+                # M6j (MC 12404.27 / card 13633): the OBJECT spelling of
+                # the SAME ledger — extern-only (parser law), no storage,
+                # `.set` emission below, letters from its own declaration.
+                if d.name in self.aliases:
+                    self._err(d, "duplicate 'alias' for '{}'".format(
+                              d.name), d.name)
+                self.aliases[d.name] = (d.alias_of, d.is_static, d, True)
+            if isinstance(d, ast.FuncDecl):
                 _s = tuple(a for a in getattr(d, "attrs", ())
                            if a[0] == "section")
                 if d.body is None:
@@ -698,18 +708,27 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             if fsec:
                 block.append("    .text")   # the NEXT fn is not misplaced
             fnblocks.append((name, fd, block))
+        # M6j: OBJECT storage homes for the alias target law (a name
+        # with storage in THIS TU — extern refs never join).
+        obj_defs = {d.name for d in self.tu.decls
+                    if isinstance(d, ast.VarDecl) and not d.is_extern
+                    and d.alias_of is None}
         for name in self.aliases:
             # §6 nm-corner (M4 W2, MC 12545), MEASURED gcc form: the
             # alias symbol is a `.set` — never a second body. Linkage
             # letters follow EACH symbol's own declaration (static alias
             # = local `t`, external = `.globl` + `T`). gcc rc1-twins
             # when the target has no definition in this TU — LOUD here.
-            tgt, is_static, node = self.aliases[name]
-            if tgt not in self.funcs:
+            # M6j (card 13633): the OBJECT form rides the SAME loop and
+            # the SAME sentences; the target law reads the OBJECT
+            # storage homes instead of self.funcs (measured gcc:
+            # "'x' aliased to undefined symbol", probes p_alias3).
+            tgt, is_static, node, is_obj = self.aliases[name]
+            if tgt not in (obj_defs if is_obj else self.funcs):
                 self._err(node, "alias target '{}' declared but not "
                           "defined in this TU (§6 twin of the gcc "
                           "error)".format(tgt), name)
-            if name in self.funcs:
+            if name in (obj_defs if is_obj else self.funcs):
                 self._err(node, "'{}' cannot be both a definition and "
                           "an 'alias'".format(name), name)
             if not is_static:
@@ -998,15 +1017,16 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         # not a new mechanism).
         self._static_labels[id(self.fn)] = (self.fn_labels, self.fn)
         self._se_depth = 0        # statement-expression nesting (§2.4d)
-        if fd.variadic and len(fd.params) > 6:
-            # M4 W-L (MC 12665): >6 params SHIP through the stack block —
-            # EXCEPT the variadic form: the kernel's va_start is the
-            # `&last + sizeof(last)` ADJACENCY law, which with >6 named
-            # needs the INCOMING area to BE the params (measured gcc rc0
-            # accepts; volume 0 in the 706 — a NAMED LOUD-DIV twin, pinned
-            # in tests/test_core_m4wl1.py, retires with the va law).
-            self._err(fd, "a variadic function with more than 6 NAMED "
-                      "parameters is beyond the §6 call ABI", fd.name, "asm")
+        # M6j (MC 12404.27 / card 13633): THE VARIADIC >6-NAMED LAW
+        # SHIPS — the W-L comment named its retirement condition ("retires
+        # with the va law") and this wave pays it: named args 7+ ride the
+        # W-L incoming-area read-back (the ONE prologue spill loop,
+        # UNMOVED), and va_start(ap, LAST-NAMED) answers gp_offset
+        # min(8*named,48) with the overflow area at 16+8*max(named-6,0)
+        # (%rbp) — measured gcc 11.4 run-pair, probes/p_v6a (exit 118
+        # both engines). The W-L LOUD-DIV twin test was RENAMED _SHIPS_
+        # FLIPPED (rename, never delete). Volume: 3 defconfig files
+        # (drm_plane.o, ext4/super.o, nf_log.o).
         # M4 W-M (MC 12670): the §5 RETURN wall is the measured size-class
         # law now (≤8 RAX / 9-16 RAX:RDX / >16 hidden pointer — the table
         # in tests/test_core_m4wm2.py); an fp-bearing struct is the

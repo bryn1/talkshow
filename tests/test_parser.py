@@ -417,19 +417,24 @@ def test_unsized_array_file_scope_defers_local_stays_diagnostic():
     assert "'array'" in d.message
 
 
-def test_builtins_are_known_callable_and_non_fn_redecl_is_loud():
+def test_builtins_are_known_callable_and_typedef_redecl_is_loud():
     # M4 W3 COMMIT-0 (MC 12563) SUPERSEDES the old "…not_redeclarable"
     # pin: the BLANKET wall died — a FUNCTION re-declaration of a builtin
     # is measured-gcc rc0 (accepted, the user prototype wins the call
-    # law; every arm pinned in tests/test_core_m4w3.py). What survives —
-    # and what this pin now holds — is the §6 sentence for the NON-FUNCTION
-    # spellings (typedef/var/enum collisions are not re-declarations;
-    # measured gcc rc1-class, corpus volume 0).
+    # law; every arm pinned in tests/test_core_m4w3.py).
+    # M6j (MC 12404.27 / card 13633) RENAMES this pin again: the VAR
+    # spelling JOINS the accepted side — measured gcc rc0 BOTH scopes
+    # (`unsigned int strlen;` block-scope nfs4xdr.c:3223, file-scope
+    # trace_events_filter.c:869; probes p_strl1/2; legs m6j_e30/e31) —
+    # the W3 text's "var … measured gcc rc1-class" claim was FALSE at
+    # the defconfig face. What survives is the §6 sentence for the
+    # TYPEDEF/ENUM spellings (the named stricter arm, volume 0).
     parse("int main(void){ char buf[8]; long n = _sys_write(1, \"hi\\n\", 3); "
           "_sys_read(0, buf, 4); long m = strlen(buf); "
           "m += strcmp(buf, buf); _sys_exit(n + m); }")
     parse("long strlen(const char *s);")            # accepted (W3 law)
-    d = diag("int strcmp;")
+    parse("int strcmp;")                            # accepted (M6j law)
+    d = diag("typedef int strcmp;")
     assert "builtin" in d.message
 
 

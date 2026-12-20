@@ -45,7 +45,7 @@ class InlinerMixin:
         cands = {n: fd for n, fd in self.funcs.items()
                  if fd.is_static and fd.inline_kind == "static-inline"
                  and fd.body is not None and not fd.variadic}
-        alias_tgt = {t for t, _s, _n in self.aliases.values()}
+        alias_tgt = {t for t, _s, _n, _o in self.aliases.values()}
         for n, fd in list(cands.items()):
             why = self._inl_universe(fd)
             if why:

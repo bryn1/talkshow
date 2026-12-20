@@ -844,7 +844,17 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
         # a typedef/var/enum collision is NOT a re-declaration shape
         # (gcc rc1; the kernel corpus spells none) and keeps the §6
         # sentence verbatim — the law is never blanket-permissive.
-        if name in BUILTINS and sym[0] != "fn":
+        # M6j (MC 12404.27 / card 13633): the VAR spelling JOINS the fn
+        # winner law. MEASURED (gcc 11.4, probes p_strl1/p_strl2): a
+        # block-scope `unsigned int strlen;` (nfs4xdr.c:3223) and a
+        # file-scope `static unsigned int strlen = 3;` are BOTH rc0 — the
+        # W3 text's "kernel corpus spells none" claim is FALSE at the
+        # defconfig face (2 files: nfs4xdr.o, trace_events_filter.o). A
+        # shadowed name CALLED answers the shipped §8 called-object law
+        # (twin leg m6j_e32). The typedef/enum spellings keep the §6
+        # sentence — the named stricter arm (gcc rc0, blcc LOUD, volume 0,
+        # W3) rides UNMOVED: sym[0] not fn/var reaches here.
+        if name in BUILTINS and sym[0] not in ("fn", "var"):
             self._sema(at, "cannot re-declare the implicit builtin '{}' (§6)".format(name))
         self.scopes[-1][name] = sym
 
@@ -1053,7 +1063,12 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
 
     def callable_known(self, name: str) -> bool:
         if name in BUILTINS:
-            return True
+            # M6j (MC 12404.27 / card 13633): the table answers the
+            # UNBOUND spelling only — a name SHADOWED by a variable is
+            # not callable through the builtin table (measured gcc,
+            # p_strl1 + twin leg m6j_e32: the §8 called-object law).
+            sym = self.lookup(name)
+            return sym is None or sym[0] == "fn"
         if name in predef.VA_FOLDS:
             # §2.7: the va intrinsics are FOLDS, not callables (row 19
             # "folds, not callables" posture) — no symbol, no sigs entry.
@@ -3377,10 +3392,36 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             bind = None
             alias = next((v for k, v in sink if k == "alias"), None)
             if alias is not None and not is_fn:
-                self._sema(pos, "'alias' attribute on an OBJECT declarator "
-                           "is not in the subset (§5 — the §6 nm-corner is "
-                           "the FUNCTION form; object volume in the kernel "
-                           "universe is 0, measured)")
+                # M6j (MC 12404.27 / card 13633): the OBJECT alias SHIPS
+                # through the ONE §6 alias ledger. MEASURED (gcc 11.4,
+                # probes p_alias1..7): the EXTERN form `extern T n
+                # __attribute__((alias("tgt")));` is rc0 — the alias
+                # symbol is GLOBAL (letters follow EACH symbol's own
+                # declaration), the target keeps its own letter, same
+                # address, `.set` form, no .type/.size row for the alias;
+                # a TYPE mismatch is IGNORED rc0 (p_alias5 — never a
+                # judge gcc does not have); a later plain extern re-decl
+                # merges (p_alias6). The shipped sentence's "object
+                # volume in the kernel universe is 0, measured" claim is
+                # FALSE at the defconfig face (2 files: lib/crypto/aes.o
+                # crypto_aes_sbox, x86_pkg_temp_thermal's
+                # MODULE_DEVICE_TABLE typeof form) — the non-extern
+                # spelling stays LOUD, the MEASURED gcc rc1 twin
+                # ("defined both normally and as 'alias'"): a
+                # non-extern object declarator IS a definition.
+                if not is_extern:
+                    self._sema(pos, "'{}' cannot be both a definition and "
+                               "an 'alias' (§6 twin of the gcc error)"
+                               .format(name), "alias")
+                elif not at_file:
+                    # Measured law range: the extern object alias rides
+                    # FILE SCOPE (p_alias1..7 all file-scope; the defconfig
+                    # carriers too). A block-scope extern alias reaches a
+                    # silent no-register on the _ext_refs skip-path — LOUD
+                    # instead (volume 0, honest subset; leg m6j_e35).
+                    self._sema(pos, "'alias' on a block-scope extern "
+                               "object is outside the measured law (file-"
+                               "scope carriers only)", "alias")
             if self._at("asm", "__asm__"):
                 # M3 §3.10 (L10): the `register T name asm("reg")` bind
                 # suffix. Any OTHER use — a function declarator, or a
@@ -3622,7 +3663,8 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 out.append(ast.VarDecl(pos.file, pos.line, pos.col, name, ty,
                                        init, is_static,
                                        is_extern=(is_extern and init is None),
-                                       asm_bind=bind, attrs=oattr))
+                                       asm_bind=bind, attrs=oattr,
+                                       alias_of=alias))
             if self.s.accept_punct(","):
                 continue
             self.s.expect_punct(";")
@@ -4178,10 +4220,19 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             # array row, initializes ONE element wholesale.
             if isinstance(it, ast.InitList):
                 return True
-            return (isinstance(it, ast.StrLit)
-                    and isinstance(inner, ast.ArrayType)
-                    and isinstance(inner.inner, ast.BuiltinType)
-                    and TYPE_SIZE.get(inner.inner.name) == 1)
+            if not (isinstance(it, ast.StrLit)
+                    and isinstance(inner, ast.ArrayType)):
+                return False
+            # M6j (card 13633): unwrap the Qualified the storage
+            # convention carries on `const char rows[][N]` ROW ELEMENTS
+            # (the M6h law text names the convention; this mirror never
+            # saw it — the e1000/e1000e gstrings census face). ONE law
+            # with types._whole_elem, both homes unwrapped.
+            el = inner.inner
+            while isinstance(el, ast.Qualified):
+                el = el.inner
+            return (isinstance(el, ast.BuiltinType)
+                    and TYPE_SIZE.get(el.name) == 1)
 
         def unq_elem(t):
             while isinstance(t, ast.Qualified):
