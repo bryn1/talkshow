@@ -1178,6 +1178,26 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             # sizeof mirror the operand's own type is what decays — the
             # `sizeof(*(u++))` dispatch (ptrace.c:441 corpus row).
             return self.expr_type(node.operand)
+        if isinstance(node, ast.Unary) and node.op in ("+", "-", "~", "!"):
+            # M6l {DOOR-11} ADDITIVE arm (W17b precedent: it types ONLY
+            # shapes that answered None at base): the §6.5.3.2 types —
+            # `!` is int; unary `+`/`-`/`~` answer the PROMOTED operand
+            # (gcc gnu89 measured; `-1` and `~0U` are the fold's own
+            # carrier traffic: an unsigned compare with a `-1` operand
+            # needs both operand types to NAME its carrier, C3). A
+            # pointer operand (the `+`/`-`/`~`/`!` on a pointer is not
+            # valid C anyway) and an untypeable operand stay None —
+            # the §2.12 safe direction, never a guessed type.
+            ot = self.expr_type(node.operand)
+            if ot is None:
+                return None
+            ot = self._unqual(ot)
+            if node.op == "!":
+                return ast.BuiltinType(node.file, node.line, node.col,
+                                       "int")
+            if isinstance(ot, ast.BuiltinType):
+                return self._promote_light(ot)
+            return None
         if isinstance(node, ast.Cond):
             # M4 W-Z COMMIT-CH37T (MC 12774, SIMS-LAW MEASURED at card
             # 12768): the §6.5.15p5 conditional TYPING the Linus
@@ -1587,14 +1607,23 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
         """M4 W-X COMMIT-0 (MC 12756, gate F6) — the light INTEGER twin of
         the engine's _binary_ty arithmetic law, reached from expr_type.
         Comparisons answer int; a shift takes its promoted LEFT operand;
-        `+ - * / %` take the §2.2 UAC over the promoted operands using the
-        ENGINE'S OWN rank/signedness tables (imported, never copied).
+        `+ - * / %` AND the bitwise trio `& | ^` take the §2.2 UAC over the
+        promoted operands using the ENGINE'S OWN rank/signedness tables
+        (imported, never copied). M6l {DOOR-11} ADDITIVE (W17b precedent;
+        the engine's _binary_ty has always typed them): without the
+        bitwise trio in this whitelist the fold's carrier DROPPED after
+        every `|` step — the fixmap-enum chain `(A-1) | mask ... >> 12`
+        rode the legacy sign-canonical negative through a legacy
+        arithmetic shift and answered -4503599627369986 where gcc says
+        510 (the m3 probe; the same chain stands in the shipped
+        vsyscall_64/apic/io_apic/pgtable streams).
         None = this mirror cannot type the shape (fp, void, struct,
         pointers that are not the +/− arms above, unresolvable names):
         the §2.12 safe direction stays None, never a guess."""
         if node.op in ("==", "!=", "<", "<=", ">", ">=", "&&", "||"):
             return ast.BuiltinType(node.file, node.line, node.col, "int")
-        if node.op not in ("+", "-", "*", "/", "%", "<<", ">>"):
+        if node.op not in ("+", "-", "*", "/", "%", "<<", ">>",
+                           "&", "|", "^"):
             return None
         if node.op in ("<<", ">>"):
             # a shift's result type is its promoted LEFT ALONE — the
@@ -1610,17 +1639,30 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
         lt, rt = self._promote_light(left), self._promote_light(right)
         if lt.name not in _RANK or rt.name not in _RANK:
             return None                      # fp/void: None, never a lie
-        if lt.name == rt.name:
-            return lt
-        lu, ru = lt.name in UNSIGNED_NAMES, rt.name in UNSIGNED_NAMES
-        lr, rr = _RANK[lt.name], _RANK[rt.name]
-        if lu == ru:
-            name = lt.name if lr >= rr else rt.name
-        else:
-            un, ur = (lt.name, lr) if lu else (rt.name, rr)
-            sn, sr = (rt.name, rr) if lu else (lt.name, lr)
-            name = un if ur >= sr else sn
+        name = self._uac_name_light(lt.name, rt.name)
+        if name is None:
+            return None
         return ast.BuiltinType(node.file, node.line, node.col, name)
+
+    def _uac_name_light(self, ln, rn):
+        """M6l {DOOR-11} EXTRACTION (behavior-preserving): the §2.2 usual
+        arithmetic conversions NAME over the two promoted rank-names —
+        the engine's tables (`_RANK`/`UNSIGNED_NAMES`, imported never
+        copied) exactly as the W-X COMMIT-0 arm always ran them. The
+        light mirror and the parse fold's COMPARISON carrier
+        (blcc/parse_fold.py `_fold_cmp_light`) share this ONE text; a
+        name pair outside the integer ranks answers None, never a lie."""
+        if ln not in _RANK or rn not in _RANK:
+            return None
+        if ln == rn:
+            return ln
+        lu, ru = ln in UNSIGNED_NAMES, rn in UNSIGNED_NAMES
+        lr, rr = _RANK[ln], _RANK[rn]
+        if lu == ru:
+            return ln if lr >= rr else rn
+        un, ur = (ln, lr) if lu else (rn, rr)
+        sn, sr = (rn, rr) if lu else (ln, lr)
+        return un if ur >= sr else sn
 
     def _light_null_ptr_const(self, node) -> bool:
         """M4 W-Z COMMIT-CH37T (MC 12774): a NULL POINTER CONSTANT is an

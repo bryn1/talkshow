@@ -51,6 +51,16 @@ their true prices (card 13632 / MC 12404.26; m6h combo precedent).
   one. leg m6i_e20 below PINS the refusal posture (gcc builds, blcc
   refuses with the door's own sentence) so a future half-arm cannot
   churn the sentence without paying the full wrap-law price.
+
+  SUPERSEDED (M6l {DOOR-11}, card 13690 / MC 12404.29, LEAD GRANT
+  2026-12-21 in-card): the full price IS paid — the ONE-SHOT numeric
+  wrap law (C1 unsigned LOGICAL `>>`, C2 cast-width wrap mod 2^N
+  unsigned, C3 unsigned comparison truth, ONE law with the M6j-pattern
+  ctz arm) shipped in blcc/parse_fold.py and the e20 witness above
+  RETARGETED to ACCEPTANCE form BY NAME (refusal rc=2 at base banked:
+  .tmp/m6l-build/logs/leg2-clause-probes-base.txt c4 row). The law +
+  the 9 opened i915 bitfield files are named in the SUPERSEDED-MARKER
+  header of tests/test_core_m4whgb2.py.
 """
 import os
 import subprocess
@@ -368,16 +378,27 @@ def test_m6i_e23_newline_open_with_spanning_args(tmp_path):
     pair_exit(src, "m6i_e23", 0)
 
 
-# ============ LEVER-1 — the refusal pin (door priced, NOT opened) ========
+# ============ LEVER-1 — the priced door, OPENED by M6l (M4WHGB2 grant) ===
 
-# e20 THE bitfield-width door PINS ITS REFUSAL: gcc builds a width
-# spelled from a folded constant ctzll (its fold answers the full wrap
-# law); blcc REFUSES with the door's own census sentence — honest wall,
-# not a mis-answer (the §4 WIDTH/WRAP fold surface is the M4WHGB2-sealed
-# different door; see the module docstring's measured retraction). GREEN
-# at base AND candidate: the posture must not churn without the full
-# price. Sentence VERBATIM from the defconfig census row.
+# e20 THE bitfield-width door — PRICED here at m6i, OPENED by M6l
+# {DOOR-11} (card 13690, LEAD GRANT 2026-12-21; SUPERSEDED note in the
+# module docstring). Base history kept honest: at m6i and at e67e843 this
+# row was the REFUSAL pin (gcc built the ctz-spelled width, blcc LOUDed
+# its census sentence — honest wall, never a mis-answer; RED receipt
+# .tmp/m6l-build/logs/leg2-clause-probes-base.txt c4). The e20 body now
+# rides ACCEPTANCE form BY NAME: the shipped wrap law folds the width.
 def test_m6i_e20_bitfield_width_refusal_posture(tmp_path):
+    # M6l {DOOR-11} RETARGET BY NAME (card 13690 / MC 12404.29, LEAD
+    # GRANT 2026-12-21 in-card): this was the LEVER-1 REFUSAL pin — gcc
+    # built the ctz-spelled width, blcc LOUDed the census sentence. The
+    # door it priced is now OPENED (the M4WHGB2 wrap law shipped in
+    # blcc/parse_fold.py — see the module SUPERSEDED note and
+    # tests/test_core_m4whgb2.py's retarget header for the law + the 9
+    # i915 files). ACCEPTANCE form now, INTENT preserved (the pin always
+    # said: gcc's truth is the answer, half-arms are forbidden): gcc rc0
+    # at base AND here; blcc rc2 at base (logs/leg2-clause-probes-base.txt
+    # c4 row), blcc rc0 HERE — the width folds 5, the member fits, the
+    # posture no longer churns because the FULL law paid the price.
     s = tmp_path / "m6i_e20.c"
     s.write_text(
         "struct S { unsigned int f : (__builtin_ctzll(16ULL) + 1);"
@@ -388,7 +409,6 @@ def test_m6i_e20_bitfield_width_refusal_posture(tmp_path):
     g = gcc(["-c", str(s), "-o", str(tmp_path / "m6i_e20.g.o")])
     assert g.returncode == 0, "gcc builds it (measured):\n" + g.stderr
     b = blcc(["-c", str(s), "-o", str(tmp_path / "m6i_e20.b.o")])
-    assert b.returncode == 2, \
-        "blcc must REFUSE the width, rc={}".format(b.returncode)
-    assert "bitfield width" in b.stderr and "found '('" in b.stderr, \
-        "refusal must carry the census sentence:\n" + b.stderr
+    assert b.returncode == 0, \
+        "the wrap law opened the width fold, rc={}: {}".format(
+            b.returncode, b.stderr)

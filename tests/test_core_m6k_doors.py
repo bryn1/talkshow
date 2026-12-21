@@ -436,6 +436,11 @@ int main(void){ return 0; }
 def test_m6k_e90_sealed_wrap_refuse_unmoved():
     # m6j_e99 SHAPE (lead-held sealed door, wrap/width answer-surface of
     # the PARSE kernel): the refusal posture must speak UNMOVED.
+    # [SUPERSEDED-MARKER M6l {DOOR-11}, card 13690 / LEAD GRANT
+    # 2026-12-21: the door was OPENED by the named wrap law — the ride
+    # below now carries the BY-NAME-retargeted witness in ACCEPTANCE
+    # form (tests/test_core_m4whgb2.py SUPERSEDED-MARKER header: law +
+    # the 9 i915 files). The RIDE (this pin asks e99) is UNMOVED.]
     import test_core_m6j_doors as m6j
     m6j.test_m6j_e99_sealed_door_still_green()
 

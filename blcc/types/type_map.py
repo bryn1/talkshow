@@ -498,6 +498,10 @@ class TypeMap(CompatLawMixin):
             # global-init family (3 defconfig files) lands here. The PARSE
             # kernel keeps its sealed refuse posture (M4WHGB2 door, m6i
             # LEVER-1 precedent): this is the DATA-side engine only.
+            # [SUPERSEDED-SUFFIX M6l {DOOR-11}, card 13690 / LEAD GRANT
+            # 2026-12-21: the PARSE kernel now RIDES this law too — the
+            # same table answers at blcc/parse_fold.py's bit-builtin arm
+            # (one law, two doors, AM31 shape).]
             width, kind = _BIT_BUILTINS[n.callee.name]
             v = self._fold_const(n.args[0], at) & ((1 << width) - 1)
             if kind == "ffs":

@@ -310,7 +310,22 @@ MOVED_18 = {
         "are not in the M3 SUPPORT set",
     "arch_x86_kernel_cpu_cyrix.c.i": "unbraced",
     "arch_x86_kernel_cpu_transmeta.c.i": "Assembler messages",
-    "arch_x86_kernel_doublefault_32.c.i": "control is not a compile-time constant expression",
+    # SUPERSEDED (M6l {DOOR-11}, card 13690 / MC 12404.29, LEAD ruling
+    # 18:1xZ): the {M6L-WRAP-LAW} parse fold (C1 unsigned LOGICAL `>>` /
+    # C2 cast-wrap / C3 unsigned truth + the D-11 bitwise carrier) ANSWERS
+    # the constant chains of the W-AK-era `__builtin_choose_expr` control
+    # sites (test_bit/BCP macro chains on constants) — those controls now
+    # fold, so blcc PASSES the old first wall (BASE receipts, banked
+    # 18:2xZ: doublefault_32 @57770:753, mm_init_32 @47259:753,
+    # mm_pgtable_32 @46589:753 `sema: '__builtin_choose_expr' control is
+    # not a compile-time constant expression (§2.6)`) and moves to the
+    # TRUE i386-boot structural walls NAMED below (all three streams are
+    # DEAD-IN-CORPUS — gcc 11.4 REC refuses them too, the era n=20 class;
+    # rc-hist EXACT {2:29} UNMOVED — the leg's teeth, the wall MUST have
+    # moved and be exactly this one, STAND; root-cause receipts
+    # .tmp/m6l-build/logs/wak2-retarget-rootcause.txt).
+    "arch_x86_kernel_doublefault_32.c.i":
+        "sema: undefined struct 'doublefault_stack",  # retargeted M6l BY NAME
     "arch_x86_kernel_dumpstack_32.c.i":
         "sema: 'softirq_stack_ptr' undeclared",   # retargeted BY VALUE 12931
     "arch_x86_kernel_head32.c.i": "no declaration for callable 'PAGE_TABLE_SIZE",
@@ -321,9 +336,11 @@ MOVED_18 = {
     "arch_x86_kernel_tls.c.i":
         "no member 'lm' in struct 'user_desc'",   # retargeted BY VALUE 12931
     "arch_x86_lib_usercopy_32.c.i": "Assembler messages",
-    "arch_x86_mm_init_32.c.i": "control is not a compile-time constant expression",
+    "arch_x86_mm_init_32.c.i":
+        "no declaration for callable 'setup_bootmem_allocator'",  # M6l BY NAME
     "arch_x86_mm_iomap_32.c.i": "no declaration for callable 'kmap_atomic_idx_push",
-    "arch_x86_mm_pgtable_32.c.i": "control is not a compile-time constant expression",
+    "arch_x86_mm_pgtable_32.c.i":
+        "'VMALLOC_OFFSET' undeclared",             # retargeted M6l BY NAME
     "arch_x86_pci_pcbios.c.i": "redefinition of function 'pci_pcbios_init",
 }
 

@@ -367,10 +367,39 @@ S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
 # the wrong-8 answer. Deterministic both-ends reproduction banked (base
 # engine git-archive 07d191a -> OLD row shas byte-exact; candidate ->
 # NEW shas byte-exact). rc-hist EXACT {0:672,3:5,2:29}, names
-# SET-EQUAL, SHARED-BYTE-IDENTICAL 668/672, timer.o 3c1bd01585c14db9
+# SET-EQUAL, rc-hist EXACT {0:672,3:5,2:29}, SHARED-BYTE-IDENTICAL 668/672, timer.o 3c1bd01585c14db9
 # UNMOVED. Lead ruling 02:4xZ GRANTED the named retarget (W21h-chain
 # fourth instance, m6j {L-2 moved 4} precedent).
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-m6k.json")))
+# SUPERSEDED (M6l {DOOR-11}, card 13690 / MC 12404.29): accepted-672-shas-m6k.json.
+# THE {M6L-WRAP-LAW} parse-kernel fold (blcc/parse_fold.py C1 unsigned LOGICAL
+# `>>` / C2 cast-wrap mod 2^N / C3 unsigned comparison truth, + the D-11
+# carrier extension `& | ^` UAC) moved EXACTLY 7 frozen TUs BY NAME, two
+# classes named (receipts .tmp/m6l-build/logs/attribution-m6l-fixed-v2.txt):
+# VALUE-class — kernel_time_timer.c.i 3c1bd01585c14db9 -> 5b0196ccbee80ec0:
+# `(long)(~0UL >> 1)` LONG_MAX, the OLD fold answered -1 (cmp $-1 family),
+# the law answers gcc's 0x7fffffffffffffff (RED witness c7 base rc=2 ->
+# green run-pair 0=0; the gcc REC twin materializes the same movabs);
+# MATERIALIZATION-class — block blk-core/blk-flush/blk-mq/blk-mq-sched/
+# blk-mq-tag + kernel_events_callchain: the SAME values in the UNSIGNED
+# materialization the law now ships (BLK_MQ_NO_TAG = -1U as raw unsigned-32
+# + zero-use chain instead of the sign-canonical mov $-1 family — c8 parity
+# witness, gcc passes all four asserts, blcc green both builds; callchain's
+# 0xffffffffffffff80 immediate IDENTICAL, encoding-class only). The
+# NINE first-generation candidates (vsyscall_64, apic, apic_flat_64, io_apic,
+# ipi, mm_ioremap, pgtable, earlycon, early_ioremap) named UNMOVED at FIXED
+# BYTES — mid-wave they moved through the D-11 carrier bug; with the carrier
+# surviving `|` their bytes RETURN to the m6k pins (parity receipt: harvest2
+# moved-set = 7, the nine came off). rc-hist EXACT {0:672,3:5,2:29}, names
+# SET-EQUAL, SHARED-BYTE-IDENTICAL 665/672, harvest frozen leg RED
+# PRE-retarget (logs/harvest-final.txt 14:35Z 1 failed 1 passed — the
+# population leg GREEN incl. TOTAL_F4 441 UNMOVED), receipts-31-m6j.json
+# UNMOVED (all 31 F4 receipt items measured TWIN-PRESENT in the moved
+# objects' nm — logs/moved-rows-measure.txt RECEIPT-TWIN-EQUAL-GONE=0; K3 12
+# / K1b 11 / K6 8 stand). CANARY RETARGET BY NAME (lead ruling 13:0xZ
+# ratified, re-measured at fixed bytes): timer.o
+# 3c1bd01585c14db9 -> 5b0196ccbee80ec0, BYTE-IDENTICAL across the harvest
+# gate face AND the march objtree posture (march2 re-verifies; walk too).
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-m6l.json")))
 # SUPERSEDED (M6j, card 13633 / MC 12404.27): accepted-672-shas-w21h.json.
 # THE {M6J-BIT-BUILTIN-CONST-FOLD} FIX (LEVER-2, the DATA-side fold row) moved
 # EXACTLY 4 objects BY NAME (drivers/pci pci, probe, quirks, rebar — the TUs

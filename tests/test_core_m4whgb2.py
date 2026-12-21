@@ -1,6 +1,40 @@
 """M4 WHG-B COMMIT-2 pins (MC 12765 / job 12765): the FOLD ORACLE answers
 with the SHIPPED width and signedness law.
 
+SUPERSEDED-MARKER (M6l {DOOR-11}, card 13690 / MC 12404.29, LEAD GRANT
+2026-12-21 in-card: "THE LEAD-GRANTED OPENING of SEALED DOOR M4WHGB2 via
+the ONE-SHOT numeric wrap law in blcc/parse_fold.py"): the file's own
+parse-door witness test_parse_time_fold_door_is_a_different_door below is
+RETARGETED BY NAME from refusal form to ACCEPTANCE form — the PARSE
+kernel (blcc/parse_fold.py) now rides the SAME numeric wrap law (C1
+unsigned LOGICAL `>>`, C2 cast-width wrap mod 2^N unsigned, C3 unsigned
+comparison truth, all three ONE law), which opens the SEALED 9 i915
+bitfield files: drivers/gpu/drm/i915/display/intel_combo_phy.o,
+drivers/gpu/drm/i915/display/intel_ddi.o,
+drivers/gpu/drm/i915/display/intel_display.o,
+drivers/gpu/drm/i915/display/intel_display_power.o,
+drivers/gpu/drm/i915/display/intel_dp.o,
+drivers/gpu/drm/i915/display/intel_fbc.o,
+drivers/gpu/drm/i915/display/intel_lvds.o,
+drivers/gpu/drm/i915/gt/intel_workarounds.o,
+drivers/gpu/drm/i915/gt/uc/intel_guc.o.
+The INTENT of the sealed pin is PRESERVED, not deleted: it always said a
+fold that answers a different value than the code it replaces is a wrong
+answer that picks a branch — that law now holds on BOTH doors, so the
+witness rides ACCEPTANCE (gcc builds, blcc builds, same value 0).
+
+CARRIER EXTENSION (same card, same law, found by MY OWN wave's RED gate):
+the fold's type carrier must SURVIVE bitwise steps — parser_core's light
+mirror `_arith_ty_light` now types `& | ^` through the USUAL ARITHMETIC
+CONVERSION (the engine's `_binary_ty` has always typed them; W17b
+additive precedent). Without it the fixmap-enum chain `(A-1) | mask ...
+>> 12` (12 shipped TUs) lost its carrier at the `|` and answered a legacy
+sign-canonical negative where base and gcc answer 510 — the f30 row is
+that chain's PARITY witness, f29/r12/r13 pin the LONG_MAX family, and the
+RED weight of the parse-side law rides the c7 probe (base rc=2 refusal,
+rc=0 green at these bytes, run-pair rc0=rc0; receipts
+.tmp/m6l-build/logs/leg2c-probes-base.txt / leg2c-probes-fixed.txt).
+
 WHY THIS FILE EXISTS. COMMIT-1's fold made `TypeMap._fold_const` a BRANCH
 oracle: a folded value now CHOOSES which arm is emitted. The engine had been
 a VALUE oracle for array sizes, case labels and asm 'i' immediates, and its
@@ -84,6 +118,44 @@ int f(void) { if (7 / -2 == -3) live_here(); else dead_here(); return 0; }
         WRAP_HEAD + """
 int f(void) { if ((7u % -2) > 0) live_here(); else dead_here(); return 0; }
 """, {"dead_here"}, {"live_here"}),
+    "f29-longmax-carrier": (
+        # clause-C1 PARITY witness at test level: `(long)(~0UL >> 1)` =
+        # LONG_MAX = 0x7FFFFFFFFFFFFFFF (unsigned LOGICAL shift, cast
+        # keeps the value). The parse-side fold answered -1 at base — the
+        # RED witness for THAT is the c7 probe (refusal form, rc=2 at
+        # base, rc=0 GREEN at these bytes, run-pair rc0=rc0: receipts
+        # .tmp/m6l-build/logs/leg2c-probes-base.txt / -fixed.txt). This
+        # row pins the END-TO-END value the emitted code carries (the
+        # codegen fold was always right; a fold that disagreed ate the
+        # relocation on the mid-wave bytes — receipts
+        # logs/leg2d-base-red-fixedset.txt, all rows green at true base
+        # = PARITY witnesses, the RED weight rides c7).
+        WRAP_HEAD + """
+int *out;
+int f(void) { int *p = 0;
+              if ((long)(~0UL >> 1) == 9223372036854775807L) { p = &foreign_data; }
+              else { dead_here(); }
+              out = p; return 0; }
+""", {"dead_here"}, {"foreign_data"}),
+    "f30-bitwise-carrier-survives": (
+        # REGRESSION witness of the wave's own bug (fixed before ship):
+        # the REAL 5.10 fixmap-enum chain (VSYSCALL_PAGE family) folds
+        # through a `|` step; the carrier must SURVIVE it (parser_core
+        # _arith_ty_light types `& | ^` UAC = the engine's _binary_ty).
+        # gcc 11.4 folds this to 510; a fold that answers any other value
+        # (the mid-wave bug answered -4503599627369986) takes the wrong
+        # arm and eats the relocation. Base ALSO answered 510 (unbounded
+        # legacy algebra by luck) — this row pins PARITY, not a door.
+        WRAP_HEAD + """
+enum { A = (-10UL << 20) + (1UL << 12) };
+enum { IDX = (((((A - 1) | ((unsigned long)((1 << 21) - 1))) + 1)
+               - (1UL << 12)) - A) >> 12 };
+int *out2;
+int f(void) { int *p = 0;
+              if (IDX == 510) { p = &foreign_data; }
+              else { dead_here(); }
+              out2 = p; return 0; }
+""", {"dead_here"}, {"foreign_data"}),
 }
 
 RUNS = {
@@ -118,6 +190,16 @@ int main(void) { int r = 0;
     "r11-switch-in-wrapped-type": """
 int main(void) { switch (0xFFFFFFFFU + 1U) { case 0: return 5;
                                             default: return 6; } }
+""",
+    "r12-longmax-runtime": """
+int main(void) { return ((long)(~0UL >> 1) == 9223372036854775807L)
+                         ? 0 : 9; }
+""",
+    "r13-fixmap-chain-runtime": """
+enum { A = (-10UL << 20) + (1UL << 12) };
+enum { IDX = (((((A - 1) | ((unsigned long)((1 << 21) - 1))) + 1)
+               - (1UL << 12)) - A) >> 12 };
+int main(void) { return (IDX == 510) ? 2 : 8; }
 """,
 }
 
@@ -205,17 +287,28 @@ def test_fold_oracle_runtime_value(name):
 
 
 def test_parse_time_fold_door_is_a_different_door():
-    """NAMED, PRE-EXISTING, NOT FIXED HERE. The asm `'i'` operand path
-    (`_asm_fold`) prefers the PARSER's parse-time `folded` annotation, which
-    comes from `Parser.fold_truthy` — a second constant kernel with the SAME
-    python-integer arithmetic COMMIT-2 removed from the codegen engine. So
-    gcc builds `"i" (0xFFFFFFFFU + 1U)` (its fold wraps to 0, in range) while
-    blcc LOUDs at the un-wrapped 4294967296. Measured IDENTICAL at 1977c82
-    (logs/whgb2-base-f29.txt): this is BASE posture, it refuses rather than
-    mis-answers, the corpus accepts set does not move over it, and this wave
-    does not reach it — the dead-branch fold entry (`Codegen._asm_const`)
-    calls ONLY `TypeMap._fold_const` and never reads `folded`, which is what
-    makes COMMIT-2's law sufficient for the branch decision.
+    """M6l {DOOR-11} RETARGET BY NAME (card 13690 / MC 12404.29, LEAD
+    GRANT 2026-12-21 in-card; module SUPERSEDED-MARKER carries the law +
+    the 9 files). NOT a different door anymore: the asm `'i'` operand
+    path (`_asm_fold`) reads the PARSER's `folded` annotation from
+    `Parser.fold_truthy` (blcc/parse_fold.py), and M6l ships the ONE-SHOT
+    numeric wrap law THERE too — unsigned LOGICAL `>>`, cast-width wrap
+    modulo 2^N unsigned, unsigned comparison truth (all three, one law;
+    the m6i LEVER-1 measured retraction forbids a half-arm). So gcc and
+    blcc BOTH build `"i" (0xFFFFFFFFU + 1U)`: the fold answers 0 (32-bit
+    wrap), in range for 'i' — the value the emitted code would have
+    produced, which is the INTENT this refusal pin always guarded (a fold
+    that answers a different value than the code it replaces is a wrong
+    answer that picks a branch).
+
+    SUPERSEDED refusal form (base e67e843 and every byte before this
+    card): blcc LOUDed `out of range for constraint 'i'` at the
+    un-wrapped 4294967296 — honest refusal, pinned so a half-arm could
+    not churn it without paying the full wrap-law price. THE PRICE IS
+    PAID HERE; the witnesses test_m6i_e20 / test_m6j_e99 / test_m6k_e90
+    retarget with it. RED-first: base rc=2 banked at
+    .tmp/m6l-build/logs/leg2-clause-probes-base.txt (c1/c2/c3 rows, gcc
+    rc0 twins) and the 9-file wall at logs/leg1-base-red.txt.
     """
     src = WRAP_HEAD + """
 int f(void) { __asm__ __volatile__("" :: "i" (0xFFFFFFFFU + 1U));
@@ -234,9 +327,9 @@ int f(void) { __asm__ __volatile__("" :: "i" (0xFFFFFFFFU + 1U));
                         capture_output=True, text=True,
                         env={"PYTHONPATH": REPO, "PATH": "/usr/bin:/bin",
                              "LC_ALL": "C"})
-    assert rb.returncode == 2, "expected the LOUD refusal, got rc=%d" \
-        % rb.returncode
-    assert "out of range for constraint 'i'" in rb.stderr, rb.stderr
+    assert rb.returncode == 0, "the parse kernel now rides the wrap law — " \
+        "expected ACCEPTANCE (fold answers 0, in range), got rc=%d: %s" \
+        % (rb.returncode, rb.stderr)
 
 
 def test_switch_dispatch_uses_the_same_wrap_law():

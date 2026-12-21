@@ -22,7 +22,10 @@ L-2  __builtin_clz/__builtin_clzll/__builtin_ctz/__builtin_ctzll/
      through the shipped §4 sentence; gcc rc0 accepts the -O0 spelling —
      NAMED LOUD-DIV, volume 0 in the universe). The WRAP/WIDTH answer-
      surface of the PARSE kernel stays refused (sealed M4WHGB2 door, m6i
-     LEVER-1 precedent) — leg m6j_e99 pins it UNMOVED.
+     LEVER-1 precedent) — leg m6j_e99 pins it UNMOVED. [SUPERSEDED M6l
+     {DOOR-11}, card 13690 / LEAD GRANT 2026-12-21: the wrap law SHIPPED
+     in blcc/parse_fold.py; e99 now rides the BY-NAME-retargeted witness
+     in ACCEPTANCE form — header in tests/test_core_m4whgb2.py.]
 L-3  'alias' attribute on an OBJECT declarator (2 defconfig files; the
      shipped sentence's "object volume in the kernel universe is 0,
      measured" claim is FALSE at the defconfig face — disclosed row). THE
@@ -555,10 +558,16 @@ def test_m6j_e60_trace_fields_resume_retraction_pin(tmp_path):
 
 # ---------------------------------------------------------------- pins ---
 def test_m6j_e99_sealed_door_still_green():
-    # LEVER-0 (the sealed wrap-law bitfield class, DOOR-1 — 9 i915 files):
-    # the M4WHGB2 sealed door test rides UNTOUCHED — GREEN at base AND
-    # candidate. The lead holds that door's opening decision (m6i LEVER-1
-    # precedent): the refusal posture is pinned BY THE SEALED TEST ITSELF.
+    # M6l {DOOR-11} RETARGETED (card 13690 / MC 12404.29, LEAD GRANT
+    # 2026-12-21): the M4WHGB2 sealed-door witness it rides was flipped
+    # from REFUSAL form to ACCEPTANCE form BY NAME (the wrap law shipped
+    # in blcc/parse_fold.py; law + the 9 i915 files named in
+    # tests/test_core_m4whgb2.py's SUPERSEDED-MARKER header). The RIDE
+    # ITSELF is UNMOVED — this pin still asks the same question ("does
+    # the sealed-door witness hold its posture GREEN?"), it just rides
+    # the witness's NEW posture: refusal rc=2 was GREEN at every byte up
+    # to e67e843 (banked: .tmp/m6l-build/logs/leg2-clause-probes-base.txt),
+    # acceptance rc=0 is GREEN from this card.
     r = subprocess.run([sys.executable, "-m", "pytest", "-q",
                         "tests/test_core_m4whgb2.py::"
                         "test_parse_time_fold_door_is_a_different_door"],
