@@ -2188,6 +2188,31 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
         if attr_sink is None:
             self._take_qualifiers(quals)
             self._skip_gnu_attrs(attr_sink)
+        else:
+            # M6k K-4 (card 13665 / MC 12404.28): the STAR-FORM take.
+            # The W13 DROPPED posture stays byte-EXACT for the object
+            # spelling `T const name` (the 19-moduleparam lesson above,
+            # UNCHANGED); but a trailing qual run FOLLOWED BY `*`
+            # qualifies the POINTEE, not the object being laid out —
+            # `u8 const *buffer` (lib/crc16.c:55, drivers/net/.../
+            # nf_conntrack_sip twin law lib/crc-ccitt.c) vs the header's
+            # `const u8 *buffer` IS ONE type (gcc rc0, probes p_k4a/b:
+            # the drop posture made the m6j `_fn_redecl_law` LOUD
+            # `conflicting types` on the two spellings). Same tokens,
+            # same ast.Qualified wrapper the leading spelling already
+            # builds (M6j L-7: ONE node for the pair), only taken in
+            # the DECL position when the declarator walks through a
+            # `*` — no object gains a qualifier, so the moduleparam
+            # byte posture cannot move. `struct S const *p` rides the
+            # same law (pointee view now MATCHES the leading spelling;
+            # the harvest face carries the verdict).
+            _k = 0
+            while self.s.peek(_k).kind == "kw" and \
+                    self.s.peek(_k).text in _QUAL_WORDS:
+                _k += 1
+            if _k and self.s.at_punct("*", _k):
+                self._take_qualifiers(quals)
+                self._skip_gnu_attrs(attr_sink)
         for q, qt in sorted(set(quals)):
             ty = ast.Qualified(qt.file, qt.line, qt.col, q, ty)
         return ty
@@ -3573,11 +3598,20 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                 self.s.expect_punct(";")
                 break
             if (isinstance(ty, ast.ArrayType) and ty.size is None
-                    and not isinstance(init, (ast.InitList, ast.StrLit))
+                    and not isinstance(init, (ast.InitList, ast.StrLit,
+                                               ast.WStrLit))
                     and not is_extern):
                 # T+10b: `extern unsigned char _ctype[];` declares without
                 # defining — no size is needed here (the §1 row 10 walk
                 # hit this wall on 7 corpus files behind the fn-ptr gate).
+                # M6k K-5 (card 13665): the WIDE literal joins the
+                # completing-initializer family (quirks.c:80
+                # `static const efi_char16_t efi_dummy_name[] =
+                # L"DUMMY"`): C 6.7.9p14 sizes the array from it under
+                # the kernel -fshort-wchar law; without this row the
+                # decl fell into the TENTATIVE defer and the parsed
+                # initializer was DROPPED (measured: init=None, size
+                # None, no symbol — the base never reached here).
                 if at_file:
                     # M4 W-AE COMMIT-2 (MC 12404.2.141 / job 12819): a
                     # file-scope TENTATIVE `[]` array without initializer
@@ -4264,6 +4298,16 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             # ONE law it mirrors, widened IN LOCKSTEP there; the sized
             # node re-joins every shipped consumer unsized-only-was-LOUD.
             n = len(init.value.encode("utf-8", "surrogateescape")) + 1
+        elif isinstance(init, ast.WStrLit) and \
+                isinstance(unq_elem(ty.inner), ast.BuiltinType) and \
+                TYPE_SIZE.get(unq_elem(ty.inner).name) == 2:
+            # M6k K-5 (card 13665): the wide-literal mirror of arm (b)
+            # — `static const efi_char16_t efi_dummy_name[] = L"DUMMY"`
+            # (quirks.c:80) sizes to len+1 TWO-BYTE elements under the
+            # kernel -fshort-wchar law (gcc 11.4 measured, probes
+            # p3.c/p4.c); the mirror follows the ONE law it mirrors
+            # (types._sized_array_decl), widened IN LOCKSTEP there.
+            n = len(init.value) + 1
         if n is None:
             return ty
         return ast.ArrayType(ty.file, ty.line, ty.col, ty.inner,

@@ -67,6 +67,14 @@ INTRINSIC_FOLDS = frozenset({
     # the DATA-side const fold rides _BIT_BUILTINS (types), the runtime
     # arm is the §1 row 19 bsf+1 sequence (leg m6j_e12b run-pair).
     "__builtin_ffs",
+    # M6k K-1 (card 13665 / MC 12404.28): the ADD-OVERFLOW PREDICATE —
+    # i915_utils.h:86 `add_overflows_t(T, A, B)` =
+    # `__builtin_add_overflow_p((A), (B), (T)0)` (i915_gem_region.o).
+    # MEASURED law (probes/p_aop.c): 1 iff the MATHEMATICAL sum of the
+    # first two operands lies OUTSIDE the THIRD operand's type range;
+    # int result. Data-side fold + purity-gated i128 rewrite in the
+    # emitter (legs m6k_e01-e04); the seven-pin §6 table UNMOVED.
+    "__builtin_add_overflow_p",
 })
 MEM_FOLDS = frozenset({"__builtin_memcpy", "__builtin_memset",
                        "__builtin_memcmp", "__builtin_memmove"})

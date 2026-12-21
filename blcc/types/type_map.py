@@ -343,6 +343,31 @@ class TypeMap(CompatLawMixin):
             return True
         return False
 
+    def _aop_bounds(self, ty, at):
+        """M6k K-1 (card 13665 / MC 12404.28): the ONE bounds law of
+        `__builtin_add_overflow_p(A, B, (T)0)` — the third operand's
+        TYPE RANGE, measured truth table (gcc 11.4 -Os, probes
+        p_aop.c): the predicate answers 1 iff the MATHEMATICAL sum
+        lies outside [lo, hi] of T. Returns (width_bytes, signed) for
+        the integer witness types (1/2/4/8; 16 raises — the rewrite
+        door has no wider arm and the fold keeps the same honest
+        surface: ONE law, both doors, no second oracle) or raises the
+        engine's constant-expression LOUD for a non-integer witness."""
+        t = self._untype(ty)
+        while isinstance(t, ast.Qualified):
+            t = t.inner
+        if not isinstance(t, ast.BuiltinType):
+            self._err(at, "array size must be a compile-time constant "
+                      "expression (§4: literals, enum constants, + - * /)",
+                      self._what(at))
+        w = self._size(t, at)
+        if w == 16 or t.name == "void":
+            self._err(at, "array size must be a compile-time constant "
+                      "expression (§4: literals, enum constants, + - * /)",
+                      self._what(at))
+        signed = not (t.name.startswith("unsigned") or t.name == "_Bool")
+        return (w, signed)
+
     # ------------------------------------------------------ ICE questions --
     def _fold_ice(self, n, at) -> int:
         """M4 W20b D1 (MC 12404.2.231 / card 13255): the fold answers an
@@ -490,6 +515,32 @@ class TypeMap(CompatLawMixin):
             return (v & -v).bit_length() - 1
         if (isinstance(n, ast.Call)
                 and isinstance(n.callee, ast.Ident)
+                and n.callee.name == "__builtin_add_overflow_p"
+                and len(n.args or ()) == 3):
+            # M6k K-1 (card 13665 / MC 12404.28): the ADD-OVERFLOW
+            # PREDICATE const fold — the fold door of the ONE law (the
+            # runtime door is the emitter's i128 rewrite, same bounds
+            # through `_aop_bounds`). MEASURED truth table (gcc 11.4
+            # -Os, probes p_aop.c banked): the result is 1 iff the
+            # MATHEMATICAL sum of operands 1-2 lies OUTSIDE the third
+            # operand's TYPE range — `(i32)-5 + (i32)10` into a u32
+            # witness IS 0 (sum +5: NOT the naive unsigned wrap the
+            # macro's #else fallback computes); u64 + 1 at U64_MAX IS
+            # 1; INT_MAX + 1 IS 1. A non-constant operand raises
+            # through `_fold_const` (the runtime door answers); a
+            # witness type outside the integer width set raises too —
+            # the CALLER's own LOUD speaks (engine contract, m6j).
+            bnd = self._aop_bounds(self._ty(n.args[2]), at or n)
+            va = self._fold_const(n.args[0], at)
+            vb = self._fold_const(n.args[1], at)
+            w, sgn = bnd
+            s = va + vb                      # PYTHON int: the
+            #                    mathematical sum — the measured law
+            lo = -(1 << (8 * w - 1)) if sgn else 0
+            hi = (1 << (8 * w - 1)) - 1 if sgn else (1 << 8 * w) - 1
+            return 0 if lo <= s <= hi else 1
+        if (isinstance(n, ast.Call)
+                and isinstance(n.callee, ast.Ident)
                 and n.callee.name == "__builtin_constant_p"
                 and len(n.args or ()) == 1):
             # M4 W20d D-E2b (MC 12404.2.233 / card 13328): the
@@ -627,6 +678,22 @@ class TypeMap(CompatLawMixin):
             self._sizeof_obj_law(n, at or n)
             if n.typ is not None:
                 return self._size(n.typ, at or n)
+            if isinstance(n.arg, ast.StrLit):
+                # M6k K-2 (card 13665 / MC 12404.28): sizeof of a
+                # STRING LITERAL is the ARRAY extent len+1 (C 6.5.3.4:
+                # the operand's type; the literal is char[N]). `_ty`
+                # answers the DECAYED pointer — measured QUIET-8 at the
+                # base fold (`sizeof("f")` answered 8, gcc 2, probes
+                # p1.c/sz1 face banked), the same QUIET class the W-V
+                # line above discloses. The sip __SIP_HDR
+                # `.clen = ("f") ? sizeof("f") - 1 : 0` family is the
+                # volume (1 file, nf_conntrack_sip.o).
+                return len(n.arg.value) + 1
+            if isinstance(n.arg, ast.WStrLit):
+                # M6k K-5: sizeof(L"AB") IS 6 — the 2-byte element
+                # count law above, one element wider per char
+                # (gcc -fshort-wchar, probes p4.c).
+                return 2 * (len(n.arg.value) + 1)
             return self._size(self._ty(n.arg), at or n)
         if isinstance(n, ast.Alignof):
             # M4 W2.5 (MC 12557): alignof folds through the SAME
@@ -913,6 +980,18 @@ class TypeMap(CompatLawMixin):
             # with the parser mirror `_complete_unsized` (one law,
             # both homes see it the same).
             n = len(init.value.encode("utf-8", "surrogateescape")) + 1
+        elif isinstance(init, ast.WStrLit) \
+                and isinstance(_el, ast.BuiltinType) \
+                and TYPE_SIZE[_el.name] == 2:
+            # M6k K-5 (card 13665 / MC 12404.28): the wide-literal size
+            # law — `L"DUMMY"` over a 2-byte element (efi_char16_t is a
+            # u16 typedef; short/unsigned short ride too) is short[6]:
+            # ELEMENT COUNT len+1 (gcc -fshort-wchar measured, probes
+            # p3.c/p4.c). A 4-byte element (plain int[], gcc's
+            # no-short-wchar shape) does NOT size through this arm and
+            # keeps the §4 wall (gcc twin measured on p3: rc1 for the
+            # int-element spell outside the -fshort-wchar law).
+            n = len(init.value) + 1
         if n is None:
             return t0                       # scalar init: the loud §4 reject owns
         inner = ty.inner
@@ -1999,6 +2078,19 @@ class TypeMap(CompatLawMixin):
         st = getattr(self.fn, "statics", None)
         if st is not None and n.name in st:
             return st[n.name][1]
+        # M6k K-3 (card 13665 / MC 12404.28): the FOLD-TIME twin of the
+        # W21f group law — while an object of a function's S1c group
+        # folds (the `_fold_static` emit-scope anchor is set), the
+        # group's own declared statics answer their DECLARED (sized)
+        # types. The NAME row already bound (`_static_sibling`); this
+        # is the TYPE row the emit-time fn.statics carries for a LIVE
+        # body but the fold-time `_FnState("<none>")` stub cannot
+        # (intel_dpll_mgr ARRAY_SIZE(sibling) wall, probes p_k3c/b).
+        # BEFORE the enums/globals arms (group binds first, W21f).
+        if getattr(self, "_fold_static", None) is not None:
+            stys = getattr(self, "_fold_sib_tys", None)
+            if stys is not None and n.name in stys:
+                return stys[n.name]
         if n.name in self.enums:
             return self._int(n)
         gd = self.globals.get(n.name)

@@ -30,6 +30,12 @@ BUILTINS = {
     # object). int return (the kernel strcmp law, NOT the runtime blob's
     # long leaf — the emitter rewrites the call symbol, CALL_SYMBOLS).
     "__builtin_strcmp": (2, "int"),
+    # M6k K-1 (MC 12404.28 / card 13665): __builtin_add_overflow_p is a
+    # FOLD, not a callable — it rides predef.INTRINSIC_FOLDS (the §1 row
+    # 19 family: no symbol, no sigs entry; the data-side fold + the
+    # emitter's purity-gated i128 rewrite answer; measured truth table
+    # probes/p_aop.c, nm face m6k_e03). The SEVEN-pin table below is
+    # UNMOVED BY LAW (leg test_builtin_symbol_table_matches_seven_pin).
 }
 
 # M6j: call-symbol rewrites — the codegen direct arm calls through this

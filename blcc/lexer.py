@@ -176,6 +176,22 @@ class Lexer:
                     while j < n and text[j] in ID_CHARS:
                         j += 1
                     word = text[i:j]
+                    if word == "L" and j < n and text[j] == '"':
+                        # M6k K-5 (card 13665 / MC 12404.28): the L
+                        # prefix glued to a string is the WIDE literal
+                        # (quirks.c:80 `= L"DUMMY"`, the base read `L`
+                        # as an identifier and walled `expected ';',
+                        # found '"DUMMY"'`). Same escape scanner, kind
+                        # "wstr"; the kernel -fshort-wchar law lives
+                        # downstream (WStrLit). U"/u"/u8" spellings are
+                        # volume 0 in the measured universe and keep
+                        # the base posture (named LOUD, not lexed).
+                        return_i = self._literal(src, text, j, toks)
+                        toks[-1] = Token("wstr", "L" + toks[-1].text,
+                                         src.file, src.line, i + 1,
+                                         toks[-1].value)
+                        i = return_i
+                        continue
                     kind = "kw" if word in KEYWORDS else "id"
                     toks.append(Token(kind, word, src.file, src.line, i + 1))
                     i = j

@@ -350,7 +350,27 @@ S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
 # resolution was already correct — pp4/pp6/pp9 measured GREEN at base), and
 # the 18-leg reloc lost-set receipted PRE-EXISTING IDENTICAL at pin-era
 # bytes (section-form display, SHIFT-TOLERANT TARGET law).
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-m6j.json")))
+# SUPERSEDED (M6k, card 13665 / MC 12404.28): accepted-672-shas-m6j.json.
+# The {M6K-SIZEOF-STRING-LITERAL-FOLD} fix (the QUIET-8 correction,
+# type_map _fold_const Sizeof arm: the base folded sizeof of a STRING
+# LITERAL to 8 — the DECAYED POINTER SIZE, SILENTLY — now len+1, the
+# C/gcc answer) moved EXACTLY 4 objects BY NAME: arch_x86_kernel_traps.c.i,
+# init_version.c.i, kernel_panic.c.i, lib_vsprintf.c.i — the four TUs
+# whose ARRAY DIMENSIONS / ELF-NOTE HEADERS fold a string-literal sizeof
+# (measured sites: init/version.c `_note_55 = {sizeof("Linux")=6,
+# sizeof("")=1}`; traps note_buf_t via sizeof("CORE") and
+# desc[sizeof("general protection fault")+…]; panic buf[18+
+# sizeof("Tainted: ")]; vsprintf sym/mac_addr/ip6_addr rows). This is a
+# CORRECTED SILENT ENGINE BUG, not drift: the era gate's OWN gcc-ledger
+# objects answer the moved fields byte-equal to the candidate (obj-gcc/
+# init_version.c.o .note.Linux = 06000000 01000000); the OLD rows pinned
+# the wrong-8 answer. Deterministic both-ends reproduction banked (base
+# engine git-archive 07d191a -> OLD row shas byte-exact; candidate ->
+# NEW shas byte-exact). rc-hist EXACT {0:672,3:5,2:29}, names
+# SET-EQUAL, SHARED-BYTE-IDENTICAL 668/672, timer.o 3c1bd01585c14db9
+# UNMOVED. Lead ruling 02:4xZ GRANTED the named retarget (W21h-chain
+# fourth instance, m6j {L-2 moved 4} precedent).
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-m6k.json")))
 # SUPERSEDED (M6j, card 13633 / MC 12404.27): accepted-672-shas-w21h.json.
 # THE {M6J-BIT-BUILTIN-CONST-FOLD} FIX (LEVER-2, the DATA-side fold row) moved
 # EXACTLY 4 objects BY NAME (drivers/pci pci, probe, quirks, rebar — the TUs

@@ -217,14 +217,16 @@ int w15d_h;
 int w15d_h;
 int main(void) { return 0; }
 """, "redefinition of global 'w15d_h'", False),
-    # r05: a tentative AFTER a definition stays the LOUD (the rd06
-    # family's static twin, measured rc0 at gcc here) — the W-AC named
-    # residual stands through W15d.
-    "r05_def_then_tentative_stays": ("""
-static int w15d_g5 = 1;
-static int w15d_g5;
-int main(void) { return w15d_g5; }
-""", "redefinition of global 'w15d_g5'", False),
+    # r05 [SUPERSEDED M6k, card 13665]: this STATIC def+bare-re-decl
+    # shape was the NAMED LOUD-DIV (blcc LOUD, the fixture's own comment
+    # says "measured rc0 at gcc here"). M6k K-6 MEASURED the gcc law
+    # again (probes m1.c: rc0 SILENT, -fno-common included; C11
+    # 6.9.2p2's tentative-definition clause covers EXTERNAL linkage
+    # only, so a `static` no-init row after the definition is a plain
+    # RE-DECLARATION) and OPENED it. The run-pair face rides the new
+    # card's legs (test_core_m6k_doors.py e50/e51: pair rc0, single
+    # emission); the r04 EXTERNAL row and the r06 linkage-clash twin
+    # stand UNMOVED (both still refuse here).
     # r06: linkage clash is PAIR-LOUD (measured: gcc 11.4 refuses
     # "static declaration … follows non-static"; blcc refuses redef).
     "r06_extern_then_static_pair_loud": ("""

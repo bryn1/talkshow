@@ -13,6 +13,9 @@ from blcc import ast, predef
 from blcc.i128 import I128Mixin
 from blcc.memfold import MemFoldMixin
 from blcc.runtime import BUILTINS, CALL_SYMBOLS
+from blcc.types._fold_pure import _fold_pure   # M6k K-1: purity gate of
+#   the add_overflow_p rewrite (the SHIPPED purity question — type_map
+#   line 31 — no second oracle for "does this operand have effects").
 from blcc.types import TYPE_SIZE, is_i128, is_unsigned
 from blcc.types import _fold_unsafe   # M4 W20 DCE-1: the shared dead-arm
 #   guard (types.py, the module this file MAY import — its own header law
@@ -770,6 +773,60 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
                 self._e("bsrq %rax, %rcx")
                 self._e("movl $63, %eax")
                 self._e("subl %ecx, %eax")
+            return
+        if name == "__builtin_add_overflow_p":
+            # M6k K-1 (card 13665 / MC 12404.28): the RUNTIME door of
+            # the ONE add-overflow law (bounds home `_aop_bounds`; the
+            # constant fold at type_map answers the same question).
+            # i915_utils.h:86 `add_overflows_t` =
+            # `__builtin_add_overflow_p((A), (B), (T)0)`. The rewrite
+            # is the SHIPPED i128 lowering (M4 W-B, MC 12596 — the
+            # pair-cmp/cast family; own hands p_i128.c: the exact
+            # tree below COMPILES AT BASE and the e01 run-pair carries
+            # the truth table): cast both operands to SIGNED __int128
+            # (the mathematical embedding: sign-extend signed,
+            # zero-extend unsigned), sum, compare against the type's
+            # bounds — `sum > (i128)UMAX | (signed: sum < SMIN)`, the
+            # unsigned lower bound being `sum < 0` (the MEASURED row-4
+            # law: a negative operand into an unsigned witness answers
+            # only when the SUM is negative). Purity gate (the shipped
+            # `_fold_pure` question, no second oracle): `||`
+            # re-evaluates its arms, so an operand WITH effects stays
+            # the named LOUD — volume 0 in the defconfig universe
+            # (i915's operands: a pure member load, a local copy).
+            # nm parity: no `__builtin_add_overflow_p` symbol exists
+            # (m6k_e03, the m6j L-6 law).
+            if len(n.args) != 3:
+                self._err(n, "'__builtin_add_overflow_p' takes exactly "
+                          "3 arguments (§6 table, card 13665)", name)
+            w, sgn = self._aop_bounds(self._ty(n.args[2]), n)
+            if not (_fold_pure(n.args[0], self)
+                    and _fold_pure(n.args[1], self)):
+                self._err(n, "'__builtin_add_overflow_p' operands with "
+                          "effects (call/inc/dec) are the named LOUD — "
+                          "the || rewrite re-evaluates (§6, card 13665)",
+                          name)
+            f, l, c = n.file, n.line, n.col
+            i128 = ast.BuiltinType(f, l, c, "__int128")
+            suma = ast.Cast(f, l, c, i128, n.args[0])
+            sumb = ast.Cast(f, l, c, i128, n.args[1])
+            tot = ast.Binary(f, l, c, "+", suma, sumb)
+            if sgn:
+                hi = (1 << (8 * w - 1)) - 1
+                lo = -(1 << (8 * w - 1))
+                cmp1 = ast.Binary(f, l, c, ">", tot,
+                                  ast.IntLit(f, l, c, hi, "long"))
+                cmp2 = ast.Binary(f, l, c, "<", tot,
+                                  ast.IntLit(f, l, c, lo, "long"))
+                pred = ast.Binary(f, l, c, "||", cmp1, cmp2)
+            else:
+                umax = (1 << 8 * w) - 1
+                cmp1 = ast.Binary(f, l, c, ">", tot,
+                                  ast.IntLit(f, l, c, umax,
+                                             "unsigned long"))
+                cmp2 = ast.Binary(f, l, c, "<", tot, ast.IntLit(f, l, c, 0))
+                pred = ast.Binary(f, l, c, "||", cmp1, cmp2)
+            self._emit_expr(pred)
             return
         if name == "__builtin_unreachable":
             # §1 row 19: the hint emits NOTHING (gcc -Os measured: zero

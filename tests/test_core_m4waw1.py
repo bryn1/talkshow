@@ -283,9 +283,17 @@ def test_w2_fold_entry_consults_the_one_home():
     # …THREE consults at ship: the emitted fold, the parse kernel, and THE
     # FOLD ENTRY (this wave). A fourth consult without a law row is a new
     # door; zero fold-entry consult is the RAISE the wave fixes.
-    assert pkg.count("self._types_compatible(") == 3, (
-        "expected EXACTLY three consults of the one identity law (codegen "
-        "fold + parse kernel + fold ENTRY); found %d"
+    # M6k {DOOR-10} RETARGET BY NAME (card 13665 / MC 12404.28): FOUR.
+    # The 4th consult is the K-6 TU-static RE-DECLARATION arm of codegen
+    # `_collect` (prev.init/!extern pair + same-ty gate) — a consult of
+    # THIS SAME oracle with a law row (the hiddev door: measured gcc
+    # matrix probes m1..m6), not a private evaluator: the plant this
+    # guard kills (author a second evaluator, or bypass the oracle with
+    # an ad-hoc ty comparison) still goes RED. The ONE-def assert above
+    # is the plant's true teeth and stays UNMOVED.
+    assert pkg.count("self._types_compatible(") == 4, (
+        "expected EXACTLY four consults of the one identity law (codegen "
+        "fold + parse kernel + fold ENTRY + M6k K-6 re-decl arm); found %d"
         % pkg.count("self._types_compatible("))
     assert "return 1 if self._types_compatible(n.args[0], n.args[1]) " \
         "else 0" in types, (

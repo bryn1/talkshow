@@ -77,6 +77,12 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         # data._const's static-ctx door binds ONLY through it.
         self._static_sibs: Dict[int, Dict[str, str]] = {}
         self._static_group_of: Dict[str, int] = {}
+        # M6k K-3 (card 13665 / MC 12404.28): the same group's DECLARED
+        # (sized) TYPES, keyed the same way — the fold-time TYPE view
+        # the `_fold_siblings` symbol row never carried (intel_dpll_mgr
+        # ARRAY_SIZE(even_dividers) root cause, probes p_k3c/p_k3b: the
+        # name bound through W21f, the TYPE raised `'even' undeclared`).
+        self._static_sib_ty: Dict[int, Dict[str, object]] = {}
         # M4 W16: §1c static group -> (minted flat label map, _FnState
         # kept alive) — the `&&label`-in-static-initializer bind home.
         self._static_labels: Dict[int, tuple] = {}
@@ -218,6 +224,36 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
                         # twin, r05); the linkage-clash pair already
                         # answers the extern arms above (pair-LOUD with
                         # gcc, measured, r06).
+                        continue
+                    if (prev.init is not None and not prev.is_extern
+                            and d.init is None and not d.is_extern
+                            and d.is_static and prev.is_static
+                            and self._types_compatible(prev.type, d.type)):
+                        # M6k K-6 (card 13665 / MC 12404.28): the W15d
+                        # r05 NAMED residual door opens EXACTLY for the
+                        # measured hiddev shape (hiddev.c:926 bare
+                        # `static struct usb_class_driver hiddev_class;`
+                        # after the 865 DEFINITION). THE MEASURED LAW
+                        # (gcc 11.4 -std=gnu89 -Os -fno-common, probes
+                        # m1.c rc0 SILENT): C11 6.9.2p2's tentative
+                        # definition covers EXTERNAL linkage only — a
+                        # `static` no-init row after the definition is
+                        # a plain RE-DECLARATION, not a second
+                        # definition: the FIRST row (the definition)
+                        # stands, type/attrs/bytes UNMOVED, the single
+                        # globals walk still emits ONE object (e51).
+                        # Arms that stay LOUD, each gcc-rc1-measured:
+                        # DOUBLE DEFINITION `= {2}` (e52, m3.c), TYPE
+                        # CLASH (e53, m4.c — answered through the
+                        # shipped compat question before this row).
+                        # The EXTERNAL def+tentative row is gcc rc0
+                        # (m2.c measured, even -fno-common) but stays
+                        # the r05 NAMED residual here: the COMMON-merge
+                        # decision is the separately-priced card (r04
+                        # precedent). A re-decl of an incomplete-array
+                        # def (`static int a[];` after `a[2]`) keeps
+                        # the compat-LOUD (gcc rc0 — disclosed
+                        # LOUD-DIV, volume 0 at the defconfig face).
                         continue
                     self._err(d, "redefinition of global '{}'".format(d.name),
                               d.name)
@@ -811,6 +847,10 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             self._fold_static = vd
             self._fold_siblings = self._static_sibs.get(
                 self._static_group_of.get(vd.name))
+            # M6k K-3: the TYPE half of the same group view (guarded by
+            # `_fold_static` below — file-scope folds never see it).
+            self._fold_sib_tys = self._static_sib_ty.get(
+                self._static_group_of.get(vd.name))
             # M4 W16: the SAME group anchor answers `&&label` folds — the
             # object's initializer binds label names ONLY through its
             # owning function's minted map (None outside a group = the
@@ -825,6 +865,7 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             finally:
                 self._fold_static = None
                 self._fold_siblings = None
+                self._fold_sib_tys = None
                 self._fold_labels = None
             datablocks.append((vd.name, vd, lines))
             if isinstance(section, tuple) and section[0] == "sec":
@@ -2574,6 +2615,7 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             grp = id(self.fn)
             self._static_group_of[sym] = grp
             self._static_sibs.setdefault(grp, {})[vd.name] = sym
+            self._static_sib_ty.setdefault(grp, {})[vd.name] = ty
             # M4 W19 CL-1 (MC 13216): the rebuild RIDE-S the declarator's
             # attrs — a block-scope `static T x __section(".init.data")`
             # (kernel __quirk/int3_exception_nb/__warned-once shapes) is

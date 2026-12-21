@@ -370,6 +370,19 @@ class DataEmitter:
                 tv = self._fold_ice(n.test, None)
             except _DE:
                 tv = None
+            if not isinstance(tv, int):
+                # M6k K-2 (card 13665 / MC 12404.28): the POINTER-
+                # CONSTANT truth for the TEST slot only (nf_conntrack
+                # _SIP_HDR's `.clen = (__cname) ? sizeof(__cname) - 1
+                # : 0`, the m6j-NAMED non-foldable-condition residual).
+                # MEASURED gcc -Os rc0 (probes/p1.c): a string literal
+                # is a TRUE test (its address is never null). Only the
+                # SELECTED arm is demanded constant (m6g law UNMOVED);
+                # a RUNTIME-variable test keeps the §4 LOUD (e11 =
+                # gcc's own rc1 twin, measured rc1). NULL spellings
+                # already answer 0 through `_fold_ice` above.
+                if isinstance(n.test, ast.StrLit):
+                    tv = 1
             if isinstance(tv, int):
                 pick = n.test if (n.gnu and n.arm1 is None) else \
                     (n.arm1 if tv != 0 else n.arm2)
@@ -1179,6 +1192,41 @@ class DataEmitter:
                 out = [("b", b) for b in raw]
                 if n - len(raw) > 0:
                     out.append(("z", n - len(raw)))
+                return out
+            if isinstance(init, ast.WStrLit):
+                # M6k K-5 (card 13665 / MC 12404.28): the wide-literal
+                # BYTES law — kernel -fshort-wchar (Makefile:506):
+                # each char IS a 2-byte little-endian element plus the
+                # 2-byte NUL. The declared element must be 2 bytes
+                # (efi_char16_t == u16; short family rides): any other
+                # element keeps the NAMED LOUD (the int-element row is
+                # gcc's own rc1 outside -fshort-wchar, and a 1-byte
+                # element carrying a wide literal has no measured gcc
+                # ACCEPT twin at the kernel recipe — probes p3.c).
+                # The fits law rides the StrLit arm above (terminator
+                # stored only if it fits, element-count units).
+                el = self._untype(ty.inner)
+                while isinstance(el, ast.Qualified):
+                    el = el.inner
+                from blcc.types import TYPE_SIZE
+                if not (isinstance(el, ast.BuiltinType)
+                        and TYPE_SIZE.get(el.name) == 2):
+                    self._err(init, "wide string initializer needs a "
+                              "2-byte (short/u16) element array "
+                              "(§4, -fshort-wchar law)", "initializer")
+                raw = b"".join(
+                    (ord(ch) & 0xFFFF).to_bytes(2, "little")
+                    for ch in init.value) + b"\0\0"
+                nel = len(init.value) + 1
+                if ty.size is not None and len(init.value) > n:
+                    self._err(init, "string initializer longer than "
+                              "{}-element array (§4)".format(n),
+                              "initializer")
+                if ty.size is not None and nel > n:
+                    raw = raw[:2 * n]     # exact fit: terminator not stored
+                out = [("b", b) for b in raw]
+                if n - nel > 0:
+                    out.append(("z", 2 * (n - nel)))
                 return out
             items = init.items if isinstance(init, ast.InitList) else \
                 ([] if init is None else None)

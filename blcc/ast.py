@@ -445,6 +445,19 @@ class StrLit(Node):
 
 
 @dataclass(frozen=True)
+class WStrLit(Node):
+    # M6k K-5 (card 13665 / MC 12404.28): an L-prefixed wide string
+    # literal at the kernel -fshort-wchar law (Makefile:506): wchar_t
+    # IS 2 bytes, `L"DUMMY"` IS short[6] with the 2-byte LE per-char
+    # payload (gcc 11.4 measured, probes p3.c/p4.c: sizeof IS 12, the
+    # .rodata bytes ARE 440055004d004d0059000000). The u16/short
+    # element array ACCEPTS it (rc0); element sizes other than 2 keep
+    # the named §4 LOUD. ONE node for the two spellings' family: the
+    # char StrLit law above is UNMOVED.
+    value: str
+
+
+@dataclass(frozen=True)
 class Ident(Node):
     name: str
 

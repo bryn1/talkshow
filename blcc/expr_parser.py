@@ -663,6 +663,10 @@ class ExprParser:
                                 4 if t.itype == "float" else 8)
         if t.kind == "str":
             return ast.StrLit(t.file, t.line, t.col, t.value)
+        if t.kind == "wstr":
+            # M6k K-5 (card 13665): the L-prefix wide literal node
+            # (kernel -fshort-wchar law lives in WStrLit's consumers).
+            return ast.WStrLit(t.file, t.line, t.col, t.value)
         if t.kind == "id":
             return ast.Ident(t.file, t.line, t.col, t.text)
         if t.kind == "kw" and t.text == "_Generic":
