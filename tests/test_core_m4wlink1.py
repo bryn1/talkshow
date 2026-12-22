@@ -379,18 +379,29 @@ def test_wlink1_h04_asm_weak_set_rail_untouched(tmp_path):
 
 
 def test_wlink1_h05_weak_declaration_not_an_emission(tmp_path):
-    # §2.8 UNMOVED: a weak-attributed DECLARATION with no body emits NO
-    # symbol (a re-decl is not an emission); parse rc0 through the same
-    # capture rail (the kernel's weak prototypes).
+    # SUPERSEDED {M6o DOOR-14 LEVER-A} RETARGET-BY-NAME — the weak-binding now
+    # propagates to the reference. §2.8 said a weak-attributed DECLARATION with
+    # no body "emits NO symbol (reference stays a reference)" — that held while
+    # the binding was LOST (blcc emitted a PLAIN `U wf3`). LEVER-A emits the
+    # trailing `.weak wf3` so a weak-declared-and-CALLED name carries WEAK
+    # BINDING: nm shows `w wf3` (weak-UNDEFINED — still not a definition, so
+    # "not an emission" is preserved), which is EXACTLY the gcc -Os twin
+    # (`w wf3`, measured this card). Same U→w class as the A8 kallsyms
+    # crosswalk rows. LEAD GRANT 03:1xZ verbatim: "(2) m4wlink1::test_wlink1_h05
+    # (U→w, gcc nm w wf3 identical — same class as A8 crosswalk)".
     src = ("extern int __attribute__((weak)) wf3(void);\n"
            "int ref(void) { return wf3(); }\n")
     br, bo = _cc(src, "h05", tmp_path)
     assert br.returncode == 0, br.stderr
     letters = _nm(bo)
-    assert letters.get("wf3", "U") == "U", \
-        "the declaration emits nothing (reference stays a reference):\n" +\
+    assert letters.get("wf3", "U") == "w", \
+        "a weak-declared-and-called name carries weak binding (`w`), " \
+        "gcc-twin parity; still not a definition (no `T`):\n" +\
         subprocess.run(["nm", bo], capture_output=True,
                        text=True).stdout
+    assert letters.get("wf3") != "T", \
+        "weak declaration must NOT define the symbol:\n" + \
+        subprocess.run(["nm", bo], capture_output=True, text=True).stdout
 
 
 def test_wlink1_h06_marked_rails_coexist(tmp_path):
@@ -458,10 +469,19 @@ def test_wlink1_oh1_one_home_capture():
 
 
 def test_wlink1_oh2_three_binding_homes():
-    # The emission law lives at the THREE binding homes and nowhere
-    # else: exactly three `.weak {}` format sites in codegen (fn head,
-    # object, alias), ZERO directive emission in the parser (the parser
-    # only CAPTURES; binding is codegen's).
+    # The emission law lives at the FOUR binding homes and nowhere
+    # else: exactly four `.weak {}` format sites in codegen (fn head,
+    # object, alias, + the M6o trailing weak-TU-undefined emitter), ZERO
+    # directive emission in the parser (the parser only CAPTURES; binding is
+    # codegen's).
+    # SUPERSEDED {M6o DOOR-14 LEVER-A} RETARGET-BY-NAME 3→4: LEVER-A added the
+    # fourth `.weak {}` emission home in blcc/codegen/codegen_core.py — the
+    # trailing-line emitter for weak-TU-undefined names (gcc's `.weak`-tail
+    # form), the same lever behind the h05 U→w flip and the A8 kallsyms
+    # crosswalk rows. New home = blcc/codegen/codegen_core.py, trailing weak-
+    # TU-undefined emitter. LEAD GRANT 03:1xZ verbatim: "(3) m4wlink1::
+    # test_wlink1_oh2 (structural pin 3→4, new home = disclosed lever-A emitter,
+    # name the file+site in the SUPERSEDED header)".
     # M4 W23d {CLEAN-3} {F-03} RETARGET BY NAME: blcc/codegen.py moved into
     # the blcc/codegen/ package byte-verbatim (harvest 706 MOVED=EMPTY,
     # verdict .tmp/evidence/m4-w23d-verdict.md); the joined package is the
@@ -471,7 +491,7 @@ def test_wlink1_oh2_three_binding_homes():
                 for f in sorted(os.listdir(os.path.join(REPO, "blcc",
                                                         "codegen")))
                 if f.endswith(".py"))
-    assert cg.count('"    .weak {}"') == 3
+    assert cg.count('"    .weak {}"') == 4
     # M4 W23e {CLEAN-4} {F-04} RETARGET BY NAME: blcc/parser.py moved into
     # the blcc/parser/ package byte-verbatim (harvest 706 MOVED=EMPTY,
     # verdict .tmp/evidence/m4-w23e-verdict.md); the joined package is the

@@ -200,9 +200,18 @@ int f(int rt) {
     assert gr.returncode == 0, gr.stderr
     br = blcc(["-c", str(s), "-o", str(tmp_path / "w20n2.o")])
     assert br.returncode == 0, br.stderr
-    assert refs(tmp_path / "w20n2.o", "gone") >= 1, \
-        "the guard let a label-carrying arm be dropped: its labels would " \
-        "dangle (WHG-B class C, `_fold_unsafe`)"
+    # M6o {DOOR-14} RETARGET BY NAME/VALUE (MC 13713, this leg's ID kept
+    # in the battery): the flat label-refusal this leg pinned is REPLACED
+    # by the precise M6o answer — the arm's label `one` is defined AND
+    # referenced ONLY inside the arm (fn_refs(one)==drop-internal==1), so
+    # the drop is sound and the reference rides with it. MEASURED twin
+    # (own hands, this shape): gcc -Os nm -u = `U keep` ONLY — the twin
+    # never referenced `gone`; blcc now PARITIES the twin instead of
+    # over-keeping. A label with a LIVE user outside the drop still
+    # refuses (m6o battery e2 leg pins that answer).
+    assert refs(tmp_path / "w20n2.o", "gone") == 0, \
+        "the precise drop law must drop the arm whose labels are all " \
+        "arm-internal (gcc-twin parity, M6o)"
 
 
 def test_w20_definition_survives_a_dead_reference(tmp_path):

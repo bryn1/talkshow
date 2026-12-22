@@ -2213,7 +2213,8 @@ class ExprEmitter(MemFoldMixin, I128Mixin):
         if (not n.gnu and not isinstance(ty, ast.StructType)
                 and not _fp(ty) and not is_i128(ty)):
             k = self._asm_const(n.test)
-            if k is not None and not _fold_unsafe(n.arm2 if k != 0 else n.arm1):
+            if k is not None and not _fold_unsafe(n.arm2 if k != 0 else n.arm1,
+                                    getattr(self, "_fn_lref", None)):
                 arm = n.arm1 if k != 0 else n.arm2
                 d_keep = self._discarded_parent   # W-V e19: caller's context
                 self._discarding = d_keep

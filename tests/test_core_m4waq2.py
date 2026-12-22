@@ -231,20 +231,24 @@ def test_waq_saturating_pairs_stand(name):
 
 
 def test_waq_c09_dead_branch_named_overrefusal():
-    # NAMED (refuse-with-receipt posture, brief COMMIT-2): gcc DROPS the
-    # if(0) branch and accepts; blcc's conservative dead-branch fold keeps
-    # volatile asm, the raw `%%al` reaches gas, rc3. Corpus volume ZERO at
-    # these bytes (sims §6 scanner + this card's blast). The day the dead-
-    # branch drop law lands, this row flips BY NAME.
+    # SUPERSEDED {M6o DOOR-14 LEVER-C} RETARGET-BY-NAME — the dead-branch drop
+    # law LANDED: blcc's dead-run pass (blcc/codegen/tail_reachable.py + the
+    # broadened const map) now folds `if (0) …` at compile time and DROPS the
+    # dead volatile-asm arm, exactly as gcc -Os does. Twin measured this card:
+    # gcc -Os rc=0 exit=22 == blcc rc=0 exit=22. LEAD GRANT 03:1xZ verbatim:
+    # "(1) m4waq2::test_waq_c09 (if(0) dead volatile-asm drop, gcc rc=0 twin
+    # measured, test's own comment pre-scheduled the flip)". Original NAMED
+    # posture (base kept the dead asm, `%%al` reached gas, rc3) is retired; the
+    # author's own pre-scheduled flip is what this row now performs.
     SRC = 'int answer(void) { if (0) asm volatile ("movb $15, %%al"); return 22; }\n'
     grc, g = _side("c09", SRC, "gcc")
     assert grc == 0 and g == 22, ("c09: gcc moved off rc0 exit=22 — re-"
                                   "measure (" + str(grc) + " " + repr(g) + ")")
     brc, b = _side("c09", SRC, "blcc")
-    assert brc != 0, ("c09: the dead-branch drop law landed (blcc accepts) — "
-                      "retarget this pin BY NAME, do not delete it")
-    assert "%%al" in str(b) or "§3.5" not in str(b), (
-        "c09: refusal arrived without the raw-text receipt:\n" + str(b)[:300])
+    assert brc == 0 and b == 22, ("c09: M6o dead-branch-drop law — blcc drops "
+                                  "the if(0) asm arm and accepts, twin-parity "
+                                  "with gcc rc0 exit=22 (" + str(brc) + " " +
+                                  repr(b) + ")")
 
 
 def test_waq_coexistence_zero_operand_both_arms_print_raw():

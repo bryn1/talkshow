@@ -17,7 +17,8 @@ from blcc.types.stmt_children import stmt_children
 from blcc.types.compat_law import CompatLawMixin
 from blcc.types._collect_idents import _collect_idents
 from blcc.types._fold_unsafe import (_FOLD_UNSAFE,
-                                    _FOLD_BARE_DECL, _fold_unsafe)
+                                    _FOLD_BARE_DECL, _fold_unsafe,
+                                    label_ref_counts)
 from blcc.types._fold_pure import _FOLD_IMPURE, _fold_pure
 from blcc.types._and_zero_side import _and_zero_side
 from blcc.types.type_map import TypeMap

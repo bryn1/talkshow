@@ -11,7 +11,7 @@ THE LAW AT THIS COMMIT: a control that folds at the ONE fold-entry law
 (`_asm_const`, the same home the W-O constant-switch dispatch ships on)
 keeps the taken arm on the SHIPPED emitter and DISCARDS the other arm
 ENTIRELY — no test, no body, no reference. Rows f01-f04/f09-f12/f15-f19
-below are that posture; rows f05-f06/f13-f14/f20 are the NAMED refusals,
+below are that posture; rows f06/f13-f14/f20 are the NAMED refusals (f05 MOVED to the FOLD side at M6o),
 where the guard keeps the shipped emission UNTOUCHED (asm/goto/label/switch
 in the discarded subtree, a bare-declaration arm, or a layout/enum fact the
 W-T hoist stack registers at emission).
@@ -90,7 +90,12 @@ ROWS = {
     "f02-live-taken": (F02, {"live_callee"}, {"live_callee"}),
     "f03-dead-write": (F03, set(), set()),
     "f04-dead-volatile-read": (F04, set(), set()),
-    "f05-dead-asm-KEEP": (F05, {"magic_reg_here"}, set()),
+    "f05-dead-asm-FOLD": (F05, set(), set()),  # M6o RETARGET BY
+    #   NAME (MC 13713): the flat AsmStmt refusal this row pinned is
+    #   REPLACED by the precise M6o answer — a dead arm's PLAIN asm never
+    #   reaches gas, its refs die with it, blcc now PARITIES the twin's
+    #   measured set() (the over-keep {"magic_reg_here"} divergence is
+    #   CLOSED; asm-goto rows f06/f13-f14 ride UNMOVED).
     "f06-dead-asm-goto-KEEP": (F06, set(), set()),
     "f07-bcp-const-local": (F07, {"lean"}, {"fat"}),
     "f08-bcp-runtime": (F08, {"lean"}, {"lean"}),

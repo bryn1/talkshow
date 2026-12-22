@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import dataclasses
+import re
 
 from typing import Dict, List, Optional, Tuple
 
@@ -18,7 +19,8 @@ from blcc.expr_codegen import REG_ARGS, ExprEmitter, _fp
 from blcc.i128 import mem8   # W-B: hi-limb address form (i128.py law)
 from blcc.inliner import InlinerMixin   # M4 W-P (MC 12705): THE inline pass
 from blcc.types import stmtexprs_in_expr, TypeMap, _roundup8, is_i128, is_unsigned, stmt_children
-from blcc.types import _fold_unsafe, _collect_idents  # W20 DCE-1: the
+from blcc.types import (_fold_unsafe, _collect_idents,  # W20 DCE-1: the
+                            label_ref_counts)  # M6o: fn-wide label refs
 #   dead-arm guard trio MOVED to types.py, the module both blcc.codegen and
 #   blcc.expr_codegen import (expr_codegen's own header law forbids it from
 #   importing this one) — ONE guard, consulted now by the statement `if`
@@ -30,7 +32,7 @@ from blcc import predef
 from blcc.codegen.cg_tables import _W20D_PURE_BUILTINS, _STORE_OP, _REG, _W20D_MISS
 from blcc.codegen.fnstate import _FnState
 from blcc.codegen.fold_ok import _fold_ok
-from blcc.codegen.tail_reachable import _tail_reachable
+from blcc.codegen.tail_reachable import _dead_run_to_marker, _tail_reachable
 from blcc.codegen.w20_written import _w20_written
 from blcc.codegen.w20_qualified import _w20_qualified
 from blcc.codegen.switch_fallback import _SwitchFallback
@@ -878,8 +880,25 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         # tty_ldisc table chain dies only when the last text that NAMES
         # it dies, and a live table revives the statics it points at (the
         # same text proof, one question: "who still NAMES you").
+        #   M6o D-B (MC 13713): the proof text gains the §1-row-11
+        # ANONYMOUS compound literals. The hoisted `&(struct T){…}` file
+        # objects (`_blcc_clit_N`) were EMITTED AFTER the fixpoint, so a
+        # static function named ONLY inside such an initializer died to
+        # the law and the literal's `.quad` then named a corpse — a
+        # SELF-INFLICTED undefined (measured: net/ipv6/addrconf_core.c
+        # `const struct ipv6_stub *ipv6_stub = &(struct ipv6_stub){
+        # .ipv6_dst_lookup_flow = eafnosupport_… }` — 10 U rows the gcc
+        # twin does not carry). The fix is the SAME question, asked
+        # earlier: the anon text is part of "who still NAMES you" — it
+        # rides the fixpoint's tail text (no second liveness model; the
+        # emission below is UNMOVED and the anons themselves stay
+        # always-emitted, exactly the shipped posture).
+        _clit_text = "\n".join(
+            l for (_lab, _lit) in getattr(self, "_clit_anons", ())
+            for l in self._emit_anon(_lab, _lit))
         fnsurv, datalive = self._live_blocks(fnblocks, datablocks,
-                                             "\n".join(out))
+                                             "\n".join(out) + "\n"
+                                             + _clit_text)
         keep = {n for (n, _vd, _l) in datalive}
         # M4 W20c FIX (the io_delay.o march face): a custom-section FLAGS
         # directive must ride the first EMITTED block of that section.
@@ -928,6 +947,46 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             if n in keep:
                 out.extend(l)
         out[1:1] = body
+        # M6o D-A (MC 13713 / card 13713): THE WEAK-DECL BINDING RIDES
+        # THE REFS — W-LINK-1 shipped the DEFINITION side (`.weak name`
+        # on a weak definition, parser capture at parser_core); the
+        # other side of the kernel's override model is the REFERENCE:
+        # `extern const unsigned long kallsyms_addresses[] __weak;`
+        # (kernel/kallsyms.c:34, the eight-array family whose real
+        # definitions live in the NOT-BUILT generated .s) — gcc's
+        # measured answer for a weak-declared symbol this TU REFERENCES
+        # but does not define is a file-scope `.weak name` with NO
+        # `.globl` (own-hands probe $S/red/w2: nm letter `w`, the link
+        # silently resolves it to 0; an UNREFERENCED weak decl gets no
+        # directive at all — the twin emits nothing). blcc at base
+        # emitted a strong `U`: the same not-built definition that the
+        # override model makes legal became a link FAIL (the m6n
+        # defconfig census's 8-row kallsyms class). One question, the
+        # shipped text: does the FINAL TU text name the weak-declared
+        # name (string literal CONTENTS never name — quoted runs are
+        # stripped before the word scan, the W20b fixpoint's own
+        # token discipline)? Emit at the tail — the measured gcc
+        # placement — for every weak-declared, TU-UNDEFINED,
+        # TEXT-REFERENCED name, declaration order, once.
+        _wk_defined = set(self.funcs)
+        _wk_defined |= {d.name for d in self.tu.decls
+                       if isinstance(d, ast.VarDecl) and not d.is_extern
+                       and d.alias_of is None}
+        _wk_seen: List[str] = []
+        for d in self.tu.decls:
+            if isinstance(d, (ast.FuncDecl, ast.VarDecl)) \
+                    and any(_k == "weak"
+                            for _k, _a in getattr(d, "attrs", ())) \
+                    and d.name not in _wk_defined \
+                    and d.name not in self.aliases \
+                    and d.name not in _wk_seen:
+                _wk_seen.append(d.name)
+        if _wk_seen:
+            _wk_txt = re.sub(r'"[^"]*"', '""', "\n".join(out))
+            for _w in _wk_seen:
+                if re.search(r"(?<![\w.$])" + re.escape(_w) + r"(?![\w$])",
+                             _wk_txt):
+                    out.append("    .weak {}".format(_w))
         return "\n".join(out) + "\n"
 
     def _live_blocks(self, fnblocks, datablocks, tailtext):
@@ -1028,6 +1087,14 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
 
     def _emit_func(self, fd: ast.FuncDecl):
         self.fn = fn = _FnState(fd.name)
+        # M6o D-E (MC 13713): the function's label-REFERENCE view, built
+        # ONCE per function before any fold can run (every fold entry
+        # consults it: dead-arm drop + the two while/for body laws + the
+        # Cond arm). SPLICED bodies run inside the CALLER's _emit_func —
+        # the clone's statements are the caller's, the caller's counts
+        # are the right ones (W-P splice law). None elsewhere (parse-side
+        # doors, expr-only hosts) = the sealed WHG-B flat refusal.
+        self._fn_lref = label_ref_counts(fd.body) if fd.body else {}
         # M4 W19 CL-2 (MC 13216): the function's OWN section, known to
         # the body emitter — the L9 section belt restores THIS (never a
         # hardcoded `.text`, which stranded the tail of a section-
@@ -1327,9 +1394,23 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             self._w20_pre(s)
             self._stmt(s)
             self._w20_post(s)
-            if (self._ends_unconditional(s)
-                    and not _tail_reachable(stmts[i + 1:])):
-                return
+            if self._ends_unconditional(s):
+                tail = stmts[i + 1:]
+                if not _tail_reachable(tail):
+                    return
+                # M6o D-C2 (MC 13713): the refusal above is blunt — a
+                # later case MARKER must keep its chain-label, but the
+                # statements BEFORE the first marker sit behind the
+                # transfer that just fired: no chain jumps into them and
+                # no fallthrough crosses it. The dead run to the marker
+                # emits NOTHING (measured twin: the mesh arms of net/
+                # mac80211/{rx,iface}.c drop `mesh_work`/`mesh_action_
+                # is_path_sel` while the chain survives); a surface
+                # anywhere in that run keeps the shipped UNMOVED answer
+                # (`_dead_run_to_marker`, tail_reachable.py).
+                cut = _dead_run_to_marker(tail)
+                if cut:
+                    del stmts[i + 1:i + 1 + cut]
 
     # ---------------------------------- M4 W20 DCE-1 ROOT-3: constprop --
     # CONSTPROP THROUGH AN OPEN BODY (MC 12404.2.230 / card 13247). THE
@@ -1424,6 +1505,28 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
                     return
                 for o in tuple(n.outs) + tuple(n.ins):
                     _collect_idents(o, off)     # the asm NAMES it
+                return
+            if isinstance(n, ast.Unary) and n.op == "*" \
+                    and isinstance(n.operand, ast.Unary) \
+                    and n.operand.op == "&" \
+                    and isinstance(n.operand.operand, ast.Ident):
+                # M6o {DOOR-14} C-3 (MC 13713): the SET_PTR idiom `*(&x) = v`
+                # — `spinlock_t *__ptl = pte_lockptr(...); *(&ptl) = __ptl;`
+                # in the pte_offset_map_lock macros (fs/proc/task_mmu.c
+                # clear_refs_pte_range). The address `&x` is formed and
+                # IMMEDIATELY dereferenced: it never lands in storage, never
+                # reaches a call, never aliases — gcc treats `*(&x)` as the
+                # plain object `x`. It is therefore NOT an address escape and
+                # must NOT blacklist x from the const map: that is what kept
+                # `ptl = pmd_trans_huge_lock(…)`→NULL from answering the
+                # `if (ptl)` guard EARLIER in the body (the guard runs before
+                # any address is even formed). This mirrors the write-forget
+                # law that already treats `&x` as a write (`_w20_written`,
+                # UNMOVED) — the map forgets x at THIS statement, so a later
+                # read never sees the stale constant; only the pre-guard read
+                # folds. A genuine escape elsewhere (`f(&x)`, `p = &x`) is a
+                # SEPARATE `&x` occurrence and still lands on the never-track
+                # list below (the refusal is UNMOVED for every real escape).
                 return
             if isinstance(n, ast.Unary) and n.op == "&" \
                     and isinstance(n.operand, ast.Ident):
@@ -1792,7 +1895,7 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         `do { } while (0)`/loop shapes never enter this door)."""
         if isinstance(s, ast.If):
             k = self._asm_const(s.cond)
-            if k is not None and _fold_ok(s, k):
+            if k is not None and _fold_ok(s, k, getattr(self, "_fn_lref", None)):
                 keep = s.then if k != 0 else s.orelse
                 return keep if keep is not None else s.cond
         return s
@@ -2203,7 +2306,7 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             # with live records that the join could re-bless.
             if isinstance(s, ast.If):
                 k = self._asm_const(s.cond)
-                if k is not None and _fold_ok(s, k):
+                if k is not None and _fold_ok(s, k, getattr(self, "_fn_lref", None)):
                     return
             for nm in _w20_written(s):
                 m.pop(nm, None)
@@ -2297,11 +2400,52 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         answers through its LAST statement only — conservative, named."""
         if isinstance(s, (ast.Return, ast.Goto)):
             return True
+        if isinstance(s, (ast.Case, ast.CaseRange, ast.Default)):
+            # M6o D-C2 (MC 13713): the unbraced `case X: stmt;` shape
+            # hangs the arm INSIDE the marker node (the parser wraps only
+            # the first statement — `_arm_terminates` walks the very same
+            # shape from the other side). The marker emits its chain
+            # label and then its arm; the arm’s unconditionality IS the
+            # statement’s (mesh: `case WLAN_CATEGORY_MESH_ACTION: if
+            # (!ieee80211_vif_is_mesh(…)) break; …` in net/mac80211/
+            # rx.c:173673, iface.c:1485/1506). The tail after the marker
+            # is dead by CL-6 exactly as after a bare statement — and
+            # the CL-7 refusal rides UNMOVED: `_tail_reachable` keeps any
+            # tail holding a later MARKER, and the M6o dead-run prefix
+            # (`_dead_run_to_marker`) only ever drops the surface-free
+            # run BEFORE the next marker (measured twin: mesh_work/
+            # mesh_action_is_path_sel relocations die; the chain’s `je`
+            # survives — c2/c4 legs).
+            return s.stmt is not None and self._ends_unconditional(s.stmt)
+        # M6o D-C (MC 13713): THE BREAK/CONTINUE TAIL LAW — CL-6's tail
+        # law counted return/goto; in a loop/switch the `break` leaves
+        # the sequence with the SAME unconditionality (it jumps to the
+        # shipped end label — measured here in `_stmt`: jmp
+        # self.loops[-1][0]), and the kernel's guard idiom is exactly
+        # this shape: `if (!ieee80211_vif_is_mesh(&sdata->vif)) break;`
+        # with the closed stub folded to 0 (net/mac80211/{rx,iface}.c)
+        # and the trace_assign_type IF_ASSIGN chain (kernel/trace/
+        # trace.h) — the matched arm's `break` leaves the do-while, the
+        # tail (`mesh_action_is_path_sel(…)`, `__ftrace_bad_type();`)
+        # is dead, and the gcc twin emits NOTHING for it (own-hands
+        # twins). blcc at base folded the guard (the stub/compatible_p
+        # answers ALREADY land) and then EMITTED THE TAIL: the wall was
+        # this predicate, not the fold. Context guards mirror the
+        # shipped emission (`break` outside a loop/switch and
+        # `continue` outside a loop are the §4 LOUD errors — the
+        # predicate answers False for them, the emission's LOUD
+        # speaks). The rest of the CL-6 law rides UNMOVED: a tail
+        # holding a Label, `&&label`, or a later case MARKER stays
+        # UNMOVED (`_tail_reachable`, CL-7).
+        if isinstance(s, ast.Break):
+            return bool(self.loops)
+        if isinstance(s, ast.Continue):
+            return bool(self.loops) and self.loops[-1][1] is not None
         if isinstance(s, ast.Compound):
             return bool(s.body) and self._ends_unconditional(s.body[-1])
         if isinstance(s, ast.If):
             k = self._asm_const(s.cond)
-            if k is None or not _fold_ok(s, k):
+            if k is None or not _fold_ok(s, k, getattr(self, "_fn_lref", None)):
                 return False
             arm = s.then if k != 0 else s.orelse
             return arm is not None and self._ends_unconditional(arm)
@@ -2363,7 +2507,7 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             # CONSERVATIVE fallbacks (NAMED, the shipped posture rides — the
             # W-O `_SwitchFallback`/bare-decl family mirrored): see `_fold_ok`.
             k = self._asm_const(n.cond)
-            if k is not None and _fold_ok(n, k):
+            if k is not None and _fold_ok(n, k, getattr(self, "_fn_lref", None)):
                 keep = n.then if k != 0 else n.orelse
                 if keep is not None:
                     self._stmt(keep)
@@ -2384,7 +2528,7 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             # infinite loop, and a `do … while (0)` body runs ONCE — neither
             # is reachable here (named limit, pinned).
             k = self._asm_const(n.cond)
-            if k is not None and k == 0 and not _fold_unsafe(n.body):
+            if k is not None and k == 0 and not _fold_unsafe(n.body, getattr(self, "_fn_lref", None)):
                 return
             l_top, l_end = self._label("while"), self._label("endwhile")
             self.fn.lines.append("{}:".format(l_top))
@@ -2415,7 +2559,7 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
             # named): the fold never eats a loop's own evaluation.
             if n.init is None and n.cond is not None:
                 k = self._asm_const(n.cond)
-                if k is not None and k == 0 and not _fold_unsafe(n.body):
+                if k is not None and k == 0 and not _fold_unsafe(n.body, getattr(self, "_fn_lref", None)):
                     return
             self._stmt_for(n)
         elif isinstance(n, ast.Return):

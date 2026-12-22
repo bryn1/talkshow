@@ -160,6 +160,22 @@ def derive_expected(build_dir):
                     or (cls == "sprod")):
                 continue                      # not a compile leg (link/tool)
             out[norm_target(target, build_dir)] = cls
+
+    # ACCEPT-RUNG link-pass asm temps (M6o {DOOR-14}, LEAD RULING 03:5xZ, the
+    # corrected LOCATION): the kbuild kallsyms 2-pass assembles
+    # .tmp_vmlinux.kallsyms{1,2}.S (emitted by the HOST scripts/kallsyms tool)
+    # with a builtin AS rule that writes NO .cmd file, so the .cmd walk above
+    # cannot see them — yet the shipped wrapper DID see them and §3.4-asm-
+    # DELEGATED them to gcc-as (observed in the delegate ledger). They surface
+    # ONLY when the vmlinux LINK SUCCEEDS (m6n was UNDEF-26-blocked so this
+    # pass never ran). Declare them expected class "asm" (present in build_dir
+    # as .o). This is kernel-tier wrapper-delegated asm, NOT host-out-of-scope
+    # traffic (§0.1): the host list would mislabel it "host crossed boundary".
+    for name in os.listdir(build_dir):
+        if (name.startswith(".tmp_vmlinux.kallsyms")
+                and name.endswith(".o")
+                and os.path.isfile(os.path.join(build_dir, name))):
+            out[name] = "asm"
     return out
 
 

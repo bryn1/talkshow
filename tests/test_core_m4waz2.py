@@ -399,7 +399,29 @@ S2REL = json.load(open(os.path.join(FIX, "stream2real.json")))
 # ratified, re-measured at fixed bytes): timer.o
 # 3c1bd01585c14db9 -> 5b0196ccbee80ec0, BYTE-IDENTICAL across the harvest
 # gate face AND the march objtree posture (march2 re-verifies; walk too).
-SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-m6l.json")))
+# SUPERSEDED (M6o {DOOR-14}, card 13713 / MC 12404.32): accepted-672-shas-m6l.json.
+# THE {M6o-CONST-MAP-BROADENING + DEAD-ARM FOLD} (LEVER-C tail_reachable dead-run
+# + _fold_unsafe PRECISE fn_refs + the SET_PTR const-map) moved EXACTLY 134 frozen
+# TUs BY NAME toward the gcc -Os march twin: base materialised a runtime
+# `mov $imm;test` const-guard for a provably-false guard and kept the dead arm (
+# with its referenced .rodata / __ex_table rows); the broadened const map now
+# folds the guard and DROPS the dead arm. Boot gcc-twin UNIFORMITY instrument
+# (moved_ground-m6o.py, gcc-march twin CONFIG 3651587e7a7adc00) grounded every
+# member: MOVED-ROWS-CLASSIFIED=133/133 UNCLASSIFIED=0 (130 CLASS-A const-guard-
+# fold, 3 CLASS-B dead-region-removal: random/vc_screen/reboot). The ONE corpus-
+# only row (kernel_ksysfs.c.i) is CODE-IDENTICAL base-vs-new (objdump -d diff =
+# header only, receipt logs/ksysfs-ground-receipt.txt) — a non-.text reloc delta,
+# NOT a code move. rc-hist EXACT {0:672,3:5,2:29}; names SET-EQUAL; timer.o
+# 5b0196ccbee80ec0 UNMOVED (byte-identical harvest AND march posture); SHARED
+# byte-IDENTICAL 538/672, MOVED 134 (receipt
+# fixtures/m4waz2/accepted-672-shas-m6o-moved.txt, per-row old16->new16+class).
+# LEAD GRANT 03:1xZ item 4 verbatim: "harvest manifest retarget proceeds under
+# cond-4 exactly as you stated — instrument enumerates, per-row law+old16->
+# new16+why-old-was-wrong, manifest accepted-672-shas-m6o.json, nothing touched
+# pre-enumeration."
+SHA_MANIFEST = json.load(open(os.path.join(FIX, "accepted-672-shas-m6o.json")))
+# SUPERSEDED (M6l {DOOR-11}, card 13690 / MC 12404.29): accepted-672-shas-m6l.json
+# (retargeted up to accepted-672-shas-m6o.json above by the M6o const-map move).
 # SUPERSEDED (M6j, card 13633 / MC 12404.27): accepted-672-shas-w21h.json.
 # THE {M6J-BIT-BUILTIN-CONST-FOLD} FIX (LEVER-2, the DATA-side fold row) moved
 # EXACTLY 4 objects BY NAME (drivers/pci pci, probe, quirks, rebar — the TUs
