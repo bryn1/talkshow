@@ -4203,6 +4203,41 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
         self._sema(at, "designator: no member '{}' in the initialized "
                    "aggregate (§1 row 10)".format(name))
 
+    def _desig_owner(self, ty, name, lit):
+        """M6m {DOOR-12} (card 13709 / MC 12404.30) positional-RESUME map:
+        the INNERMOST aggregate that DIRECTLY declares field `name` (the T+7
+        hoist-descent, walked through anonymous members), with its ordered
+        init-slot names and the index of `name`. A positional initializer that
+        follows a designator which landed in THIS aggregate continues at the
+        NEXT slot of THIS aggregate (C 6.7.9p18 + gnu89), not at the OUTER
+        slot re-count. `(None, None, None)` when `name` is not a direct member
+        of any reachable aggregate (the caller keeps the shipped posture — the
+        resume NEVER fabricates a slot it cannot name)."""
+        def search(t):
+            t = self._unqual(t)
+            if not isinstance(t, ast.StructType):
+                return None
+            sl = self._init_slots(t, lit)
+            if sl is None:
+                return None
+            names = [s[0] for s in sl]
+            for i, sname in enumerate(names):
+                if sname == name:
+                    return (t, names, i)
+            members = self.struct_tags.get(t.tag)
+            if members is None:
+                return None
+            for m in members:
+                if getattr(m, "name", None) is not None:
+                    continue
+                if isinstance(self._unqual(m.type), ast.StructType):
+                    r = search(m.type)
+                    if r is not None:
+                        return r
+            return None
+        r = search(ty)
+        return r if r is not None else (None, None, None)
+
     def _merge_init(self, a, b, pos):
         """Two normalizations of the SAME subobject merge per C: a later
         designation overwrites leaf-by-leaf (redesignation last-wins), a
@@ -4546,6 +4581,22 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
             return init                          # non-aggregate: as written
         out = [None] * len(slots)
         cur = 0
+        # M6m {DOOR-12} (card 13709 / MC 12404.30) positional-RESUME law: a
+        # designator that DESCENDED into an anonymous member (`.name/.size/
+        # .align` into the anon union->struct of `struct trace_event_fields`,
+        # `descend` non-empty) OPENS a run: the next positional item continues
+        # positionally INSIDE the innermost descended aggregate (C 6.7.9p18 +
+        # gnu89 hoist), instead of the OUTER re-count that answered gcc-legal
+        # `__field_struct_ext` rows `excess elements` (the m6j L-5 RETRACTED
+        # wall). A DIRECT designator CLOSES the run (its positional resume is
+        # the shipped outer `cur`). ONE mechanism: the resume is re-spelled as
+        # a designator of the next named member and rides the SAME descent +
+        # `_merge_init` the designators themselves use — no second walk. A run
+        # that cannot name its next slot (owner exhausted / anonymous) CLOSES
+        # and falls to the shipped outer path (NEVER a fabricated slot).
+        open_slot = None
+        open_names = None
+        open_pos = 0
         for it in init.items:
             if isinstance(it, ast.Desig):
                 kind = it.desigs[0][0]
@@ -4563,12 +4614,38 @@ class Parser(ParseFoldMixin, AsmParseMixin, CompatLawMixin):
                                   it.value) if rest else it.value,
                         at, lit), pos)
                 cur = s_i + 1
+                open_slot = None
+                if descend:
+                    _oty, _onames, _oidx = self._desig_owner(
+                        slots[s_i][1], it.desigs[0][1], lit)
+                    if _onames is not None and _oidx + 1 < len(_onames) \
+                            and _onames[_oidx + 1] is not None:
+                        open_slot, open_names, open_pos = \
+                            s_i, _onames, _oidx + 1
             else:
-                if cur >= len(slots):
-                    self._sema(at, "excess elements in struct initializer "
-                               "(§4)")
-                out[cur] = self._norm_init(slots[cur][1], it, at, lit)
-                cur += 1
+                if open_slot is not None and open_pos < len(open_names) \
+                        and open_names[open_pos] is not None:
+                    # RESUME at the refusal point: re-spell `it` as a
+                    # designator of the next member of the open aggregate; the
+                    # shipped descent routes it to the SAME slot the next
+                    # designator would target (last-wins via `_merge_init`).
+                    _fname = open_names[open_pos]
+                    s_i, descend = self._find_field_slot(slots, ty,
+                                                         _fname, at)
+                    out[s_i] = self._merge_init(
+                        out[s_i], self._norm_init(
+                            slots[s_i][1],
+                            ast.Desig(pos.file, pos.line, pos.col, descend,
+                                      it) if descend else it,
+                            at, lit), pos)
+                    open_pos += 1
+                else:
+                    open_slot = None
+                    if cur >= len(slots):
+                        self._sema(at, "excess elements in struct initializer "
+                                   "(§4)")
+                    out[cur] = self._norm_init(slots[cur][1], it, at, lit)
+                    cur += 1
         if lit:
             # M4 W15d: a designated run (or its positional resume) that
             # lands on the flex slot SUPPLIES it — §5 §1 row 13 LOUD.

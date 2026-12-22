@@ -446,8 +446,12 @@ def test_m6k_e90_sealed_wrap_refuse_unmoved():
 
 
 def test_m6k_e91_l5_excess_elements_refusal_unmoved(tmp_path):
-    # m6j_e60 shape (L-5 RETRACTED, other card): the positional-descent
-    # refusal must still wall UNMOVED.
+    # M6m {DOOR-12} RETARGETED (card 13709 / MC 12404.30, LEAD GRANT
+    # 2026-12-21): rode m6j_e60's L-5 refusal posture; the witness it rides
+    # was flipped to ACCEPTANCE form BY NAME (the positional-RESUME law
+    # shipped, parser `_norm_init` + data `_place_desigs` lockstep). The RIDE
+    # itself is UNMOVED — it still asks "does the L-5 shape hold its posture
+    # GREEN?" and rides the witness's NEW accepted posture (m6l e99 precedent).
     import test_core_m6j_doors as m6j
     m6j.test_m6j_e60_trace_fields_resume_retraction_pin(tmp_path)
 

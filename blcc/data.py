@@ -910,6 +910,43 @@ class DataEmitter:
         self._err(at, "designator: no member '{}' in the initialized "
                   "aggregate (§1 row 10)", name)
 
+    def _place_desig_owner(self, ty, name, at):
+        """M6m {DOOR-12} (card 13709 / MC 12404.30) positional-RESUME map,
+        the DATA mirror of the parser's `_desig_owner` — the m4wae1 two-home
+        agreement invariant: the designator law is ONE law across both the
+        §2.13 light parser and this shipped §4 layout home; a change to one
+        home without the other turns that pin RED (the silent byte-identical
+        wrong layout = the harvest law's worst class). Returns `(ordered
+        slot-names, index-of-name)` for the innermost aggregate that directly
+        declares `name`, or `(None, None)` so the caller keeps the shipped
+        posture. The layout lookup is guarded: a level this home cannot size
+        returns None (the resume never fabricates a slot it cannot name)."""
+        def search(t):
+            t = self._untype(t)
+            if not isinstance(t, ast.StructType):
+                return None
+            try:
+                _sl = self._struct_layout(t, at)[2]
+            except Exception:
+                return None
+            names = [s[0] for s in _sl]
+            for i, sname in enumerate(names):
+                if sname == name:
+                    return (names, i)
+            members = self.structs.get(t.tag)
+            if members is None:
+                return None
+            for m in members:
+                if getattr(m, "name", None) is not None:
+                    continue
+                if isinstance(self._untype(m.type), ast.StructType):
+                    r = search(m.type)
+                    if r is not None:
+                        return r
+            return None
+        r = search(ty)
+        return r if r is not None else (None, None)
+
     def _place_desigs(self, ty, init, at):
         """M4 W15b (MC 12404.2.214) — THE GLOBAL-DATA DESIGNATOR LAW.
 
@@ -990,8 +1027,30 @@ class DataEmitter:
         total, slots = self._struct_layout(ty, at)[1:]
         out = [None] * len(slots)
         cur = 0
+        # M6m {DOOR-12} (card 13709 / MC 12404.30) positional-RESUME law —
+        # the DATA mirror of the parser struct branch, IDENTICAL posture (the
+        # m4wae1 two-home agreement: ONE designator law, both homes). A
+        # descending designator opens a run; the next positional continues
+        # inside the innermost descended aggregate. This home places (it does
+        # not recurse — `_bytes_of` re-enters at the raw-Desig depth), so the
+        # resume is re-spelled as the SAME `ast.Desig(rest, value)` the
+        # designators produce and merged via `_merge_place`.
+        open_slot = None
+        open_names = None
+        open_pos = 0
         for it in init.items:
             if not isinstance(it, ast.Desig):
+                if open_slot is not None and open_pos < len(open_names) \
+                        and open_names[open_pos] is not None:
+                    _fname = open_names[open_pos]
+                    s_i, descend = self._place_field_slot(slots, _fname, at)
+                    out[s_i] = self._merge_place(
+                        out[s_i],
+                        ast.Desig(pos.file, pos.line, pos.col, descend,
+                                  it) if descend else it, pos)
+                    open_pos += 1
+                    continue
+                open_slot = None
                 if cur >= len(slots):
                     self._err(at, "excess elements in struct initializer "
                               "(§4)", self._what(init))
@@ -1009,6 +1068,13 @@ class DataEmitter:
                 ast.Desig(pos.file, pos.line, pos.col, rest,
                           it.value) if rest else it.value, pos)
             cur = s_i + 1
+            open_slot = None
+            if descend:
+                _onames, _oidx = self._place_desig_owner(
+                    slots[s_i][1], it.desigs[0][1], at)
+                if _onames is not None and _oidx + 1 < len(_onames) \
+                        and _onames[_oidx + 1] is not None:
+                    open_slot, open_names, open_pos = s_i, _onames, _oidx + 1
         return ast.InitList(pos.file, pos.line, pos.col,
                             tuple(z if z is not None else
                                   ast.ZeroFill(pos.file, pos.line, pos.col)

@@ -64,7 +64,17 @@ L-5  RETRACTED (PARTIAL floor, card 13633): the trace_event_fields
      member-MISPLACEMENT class behind a wrong landing — the harvest
      byte-identity law's exact danger. Named residual + re-priced in
      the verdict; the refusal-pin leg m6j_e60 proves the wall still
-     speaks UNMOVED (GREEN base AND candidate).
+     speaks UNMOVED (GREEN base AND candidate). [SUPERSEDED M6m {DOOR-12
+     LAST WALL}, card 13709 / MC 12404.30 / LEAD GRANT 2026-12-21: the
+     positional-RESUME law SHIPPED — parser `parser_core._norm_init` struct
+     branch + the data `_place_desigs` mirror, ONE designator law across
+     both homes (the m4wae1 two-home agreement), the resume re-spelled as a
+     designator and riding the SAME descent + merge (no second walk). The 2
+     named files init/main.o + kernel/trace/trace_export.o now BUILD;
+     m6j_e60 retargeted BY NAME to ACCEPTANCE form, INTENT preserved (the
+     witness still asks: does the L-5 shape hold its posture GREEN — it now
+     rides ACCEPTED). Per-struct member placement proven vs gcc twins, ZERO
+     misplacements (.tmp/m6m-build/logs/misplace-gate.txt).]
 L-7  char rows[][N] = { "str", ... } first-dimension law (2 defconfig
      files, the e1000/e1000e gstrings). ROOT CAUSE: `const char rows[][32]`
      carries Qualified(char) ROW ELEMENTS (blcc's storage convention, the
@@ -539,10 +549,16 @@ def test_m6j_e54_e1000_shape(tmp_path):
 
 
 def test_m6j_e60_trace_fields_resume_retraction_pin(tmp_path):
-    # L-5 RETRACTION pin (GREEN both states): the positional-resume-at-
-    # descent spelling stays LOUD behind the shipped §4 sentence — the
-    # retractions bisect table lives in the verdict; this leg proves the
-    # wall UNMOVED and the class NAMED (never silently accepted).
+    # M6m {DOOR-12} RETARGETED (card 13709 / MC 12404.30, LEAD GRANT
+    # 2026-12-21): this was the L-5 RETRACTION refusal-pin (the positional-
+    # resume-at-descent spelling stayed LOUD behind the §4 sentence). The
+    # positional-RESUME law now SHIPS (parser `_norm_init` + data
+    # `_place_desigs`, lockstep) — the posture FLIPS to ACCEPTANCE BY NAME,
+    # INTENT preserved: the witness still asks the SAME question about the
+    # L-5 shape, it now rides the accepted answer. RED-at-base form banked
+    # (.tmp/m6m-build/logs/leg-red-at-base.txt); acceptance form here: the
+    # shape BUILDS and the bare positional `1` RESUMES into is_signed (read
+    # back = 1, gcc==blcc run-pair).
     s = tmp_path / "m6j_e60.c"
     s.write_text(
         "struct fields { const char *type; union { struct { const char"
@@ -550,10 +566,18 @@ def test_m6j_e60_trace_fields_resume_retraction_pin(tmp_path):
         " }; };\n"
         "static const struct fields f = { .type = \"int\", .name = \"x\","
         " .size = 4, .align = 4, 1, .filter_type = 0 };\n"
-        "int get(void) { return f.is_signed; }\n")
-    b = blcc(["-c", str(s), "-o", str(tmp_path / "m6j_e60.o")])
-    assert b.returncode != 0 and _loud("excess elements").search(b.stderr), \
-        b.stderr
+        "int main(void) { return f.is_signed; }\n")
+    bx = tmp_path / "m6j_e60.bx"
+    b = blcc([str(s), "-o", str(bx)])
+    assert b.returncode == 0, "law-implemented: must build\n" + b.stderr
+    gx = tmp_path / "m6j_e60.gx"
+    assert gcc(["-O0", str(s), "-o", str(gx)]).returncode == 0
+    import subprocess as _sp
+    br = _sp.run([str(bx)], capture_output=True, text=True, timeout=30)
+    gr = _sp.run([str(gx)], capture_output=True, text=True, timeout=30)
+    assert br.returncode == gr.returncode == 1, \
+        "run-pair resume->is_signed: gcc {} blcc {}".format(
+            gr.returncode, br.returncode)
 
 
 # ---------------------------------------------------------------- pins ---
