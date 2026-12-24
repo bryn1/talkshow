@@ -19,6 +19,11 @@ class _FnState:
         # same-name global (gcc w4 law).
         self.statics: Dict[str, tuple] = {}
         self.frame = 0
+        # Lowest frame extent that must remain allocated.  Inline argument
+        # evaluation can create storage whose address escapes the splice;
+        # the floor keeps those slots out of later reuse, including through
+        # nested splices.  Inline parameter/body slots stay reclaimable.
+        self.frame_floor = 0
         self.temp_top = 0
         self.temp_high = 0
         self.epilogue = ".Lep"

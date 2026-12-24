@@ -337,7 +337,11 @@ class InlinerMixin:
             self._err(call, "inline splice arity mismatch (internal law)",
                       call.callee.name)
         saved = (dict(self.fn.locals), self._fn_ret, self._sret,
-                 self.fn.epilogue, self.loops, self._inl_imm)
+                 self.fn.epilogue, self.loops, self._inl_imm, self.fn.frame)
+        # The splice restores the caller's local-name map on exit.  Its
+        # alpha-renamed parameter/local slots are therefore dead at that
+        # boundary too; reclaim them for later caller slots.  Nested splices
+        # save their own entry frame and keep the outer slots live.
         self.fn.epilogue = self._label("inlend")
         self._fn_ret = fd.ret_type
         self._sret = None
@@ -370,8 +374,15 @@ class InlinerMixin:
                 nm = "{}__blccinl{}".format(p.name, k)
             alpha[p.name] = nm
         for p, a in zip(fd.params, call.args):
+            arg_frame = self.fn.frame
             self._emit_expr(a)
             self._convert(p.type, a)     # §2.2 conversion, the call law
+            # Argument evaluation may allocate storage whose address escapes
+            # this splice (a compound literal, for example).  Pin only the
+            # growth from THIS argument; earlier inline parameter slots stay
+            # reclaimable when a later argument allocates nothing.
+            if self._sched_frame_reuse and self.fn.frame > arg_frame:
+                self.fn.frame_floor = max(self.fn.frame_floor, self.fn.frame)
             off = self._slot(p.type, a)
             self._e("movq %rax, {}(%rbp)".format(off))
             self.fn.locals[alpha.get(p.name, p.name)] = (off,
@@ -430,7 +441,9 @@ class InlinerMixin:
         self._const_loc, self._const_loc_off = _cw, _co
         self.fn.lines.append("{}:".format(self.fn.epilogue))
         (self.fn.locals, self._fn_ret, self._sret, self.fn.epilogue,
-         self.loops, self._inl_imm) = saved
+         self.loops, self._inl_imm, frame) = saved
+        if self._sched_frame_reuse:
+            self.fn.frame = max(frame, self.fn.frame_floor)
 
     def _inl_site_body(self, fd, idents=None):
         """THE per-site splice body. An asm-goto candidate gets a CLONE

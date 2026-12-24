@@ -37,9 +37,46 @@ from blcc.codegen.w20_written import _w20_written
 from blcc.codegen.w20_qualified import _w20_qualified
 from blcc.codegen.switch_fallback import _SwitchFallback
 
+
+_RBP_MEM = re.compile(
+    r"(-?(?:0x[0-9a-fA-F]+|\d+)(?:[+-](?:0x[0-9a-fA-F]+|\d+))*)\(%rbp\)")
+_RBP_TERM = re.compile(r"([+-]?)(0x[0-9a-fA-F]+|\d+)")
+
+
+def _emitted_rbp_highwater(lines):
+    """Largest negative rbp displacement in the final emitted lines.
+
+    Inline splice exits can move the allocation cursor backwards.  The
+    prologue must nevertheless cover slots referenced by earlier inline
+    bodies, so size it from the emitted text rather than that cursor alone.
+    Signed displacement expressions are included conservatively.
+    """
+    high = 0
+    for line in lines:
+        for match in _RBP_MEM.finditer(line):
+            expression = match.group(1)
+            terms = [(sign, int(digits, 0)) for sign, digits in
+                     _RBP_TERM.findall(expression)]
+            value = sum(-number if sign == "-" else number
+                        for sign, number in terms)
+            if value < 0:
+                high = max(high, -value)
+            if expression.startswith("-") or value < 0:
+                for sign, number in terms:
+                    if sign == "-":
+                        high = max(high, number)
+    return high
+
+
 class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
     def __init__(self, tu: ast.TranslationUnit):
         self.tu = tu
+        # M6q21 DOOR-21: the frame-slot reclamation lever is deliberately
+        # scheduler-TU scoped.  Other TUs, including the timer canary, keep
+        # the original inliner frame allocation path byte-for-byte.
+        tu_file = tu.file.replace("\\", "/")
+        self._sched_frame_reuse = (
+            tu_file.startswith("kernel/sched/") or "/kernel/sched/" in tu_file)
         self.funcs: Dict[str, ast.FuncDecl] = {}
         self.aliases: Dict[str, tuple] = {}   # M4 W2 §6 (MC 12545):
         # alias-name -> (target-name, is_static, decl-node); body-less
@@ -1329,7 +1366,17 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
         fn.lines += ["    movq %rbp, %rsp", "    popq %rbp", "    ret"]
         # temps live at 8,16,...(%rsp); +8 keeps the top temp strictly below
         # the lowest local slot, then round up to the §6 16-byte ABI frame.
-        frame = (fn.frame + 8 * (fn.temp_high + 1) + 15) & ~15
+        # Splice exits may reclaim the cursor, but no earlier emitted rbp
+        # reference may fall outside the final allocation (M6q21 DOOR-21).
+        # The rsp temporaries occupy the bottom of that same frame: reserve
+        # their complete area above the highest referenced rbp slot too.
+        referenced = _emitted_rbp_highwater(fn.lines)
+        if fn.var_save is not None:
+            referenced = max(referenced, -fn.var_save)
+        temp_area = 8 * (fn.temp_high + 1)
+        frame = max(
+            (fn.frame + temp_area + 15) & ~15,
+            (referenced + temp_area + 15) & ~15)
         head = ["{}:".format(fd.name),
                 "    pushq %rbp",
                 "    movq %rsp, %rbp"]
