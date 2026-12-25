@@ -93,8 +93,14 @@ def _frame_coverage(body):
 
 def _combined_layout(body):
     frame, highest_rbp = _frame_coverage(body)
+    # A positive %rsp reference at offset o sits at rbp-(frame-o).  When
+    # frame-o <= highest_rbp it aliases storage already accounted for by an
+    # rbp slot (call-staging idiom: the same slot, second addressing mode)
+    # and is not a separate temp.  Only refs BELOW the rbp-slot area join
+    # the temp term of the combined rule.
     temps = [int(value, 16) for value in
-             re.findall(r"(?<!-)0x([0-9a-f]+)\(%rsp\)", body)]
+             re.findall(r"(?<!-)0x([0-9a-f]+)\(%rsp\)", body)
+             if frame - int(value, 16) > highest_rbp]
     highest_rsp = max(temps, default=0)
     required = 0
     if highest_rbp or highest_rsp:
@@ -149,6 +155,49 @@ def test_rbtree_highest_referenced_slot_within_frame(rbtree):
             assert highest <= frame, (
                 "%s %s accesses rbp-%#x with only %#x frame bytes" %
                 (label, symbol, highest, frame))
+
+
+# Chain functions on the recorded boot fault path, with their sealed-base
+# blcc frames measured by the boot-chain frame census (logs/frame-census-
+# face.txt era).  Each leg is RED until the ratified batch lands.
+BATCH_CHAIN = (
+    # (unit, subdir, function, base_frame)
+    ("virtio_blk", "drivers/block", "virtblk_probe", 0x780),
+    ("buffer", "fs", "block_read_full_page", 0x600),
+    ("filemap", "mm", "do_read_cache_page", 0x5d0),
+    ("page_alloc", "mm", "rmqueue", 0x460),
+    ("blk-mq", "block", "blk_mq_submit_bio", 0x380),
+    ("blk-core", "block", "submit_bio_checks", 0x3e0),
+)
+
+
+@pytest.fixture(scope="module")
+def batch(tmp_path_factory):
+    if not KERNEL:
+        pytest.skip("KERNEL_510 must name the recorded objtree")
+    directory = tmp_path_factory.mktemp("m6q22-batch")
+    return {(unit, subdir): _compile(unit, "blcc", directory, subdir)
+            for unit, subdir, _fn, _base in BATCH_CHAIN}
+
+
+@pytest.mark.parametrize("unit,subdir,function,base_frame", BATCH_CHAIN)
+def test_boot_chain_frame_is_reduced(batch, unit, subdir, function,
+                                     base_frame):
+    body = _function(batch[(unit, subdir)], function)
+    assert _frame(body) < base_frame, (
+        "%s still carries the sealed-base frame %#x" % (function, base_frame))
+
+
+@pytest.mark.parametrize("unit,subdir,function,base_frame", BATCH_CHAIN)
+def test_batch_combined_layout_covered(batch, unit, subdir, function,
+                                       base_frame):
+    obj = batch[(unit, subdir)]
+    for symbol, body in _function_bodies(obj):
+        frame, rbp, rsp, required = _combined_layout(body)
+        assert frame >= required, (
+            "%s %s overlaps rbp/rsp storage: frame=%#x, highest_rbp=%#x, "
+            "highest_rsp=%#x, required=%#x" % (unit, symbol, frame, rbp, rsp,
+                                               required))
 
 
 UNRATIFIED = (
