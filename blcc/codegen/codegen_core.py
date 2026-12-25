@@ -72,11 +72,15 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
     def __init__(self, tu: ast.TranslationUnit):
         self.tu = tu
         # M6q21 DOOR-21: the frame-slot reclamation lever is deliberately
-        # scheduler-TU scoped.  Other TUs, including the timer canary, keep
-        # the original inliner frame allocation path byte-for-byte.
+        # scope-gated.  M6q22 DOOR-22 widens the SAME gate by one ratified
+        # TU (lib/rbtree.c, MC 13775 Harvest law item (b)): the recorded
+        # boot fault frame rb_insert_color overflowed the 16K task stack.
+        # All other TUs, including the timer canary, keep the original
+        # inliner frame allocation path byte-for-byte.
         tu_file = tu.file.replace("\\", "/")
         self._sched_frame_reuse = (
-            tu_file.startswith("kernel/sched/") or "/kernel/sched/" in tu_file)
+            tu_file.startswith("kernel/sched/") or "/kernel/sched/" in tu_file
+            or tu_file == "lib/rbtree.c" or tu_file.endswith("/lib/rbtree.c"))
         self.funcs: Dict[str, ast.FuncDecl] = {}
         self.aliases: Dict[str, tuple] = {}   # M4 W2 §6 (MC 12545):
         # alias-name -> (target-name, is_static, decl-node); body-less
