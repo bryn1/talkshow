@@ -42,6 +42,50 @@ _RBP_MEM = re.compile(
     r"(-?(?:0x[0-9a-fA-F]+|\d+)(?:[+-](?:0x[0-9a-fA-F]+|\d+))*)\(%rbp\)")
 _RBP_TERM = re.compile(r"([+-]?)(0x[0-9a-fA-F]+|\d+)")
 
+# M6q22 DOOR-22 {N-BOOT-CHAIN-FRAME-BLOAT}: the translation units the lead
+# ratified on card MC 13775 item (c) (ruling 2026-12-25) for the frame-slot
+# reclamation gate.  The recorded boot chain stack-overflowed the 16K task
+# stack (frame census: per-TU blcc frame sums 10-45KB over the GCC twins,
+# .tmp/m6q22-build/logs/frame-census-face.txt).  Each entry carries one
+# ratification; no other TU may join this tuple without a new lead ruling.
+# All other TUs, including the timer canary and the xarray/sort unratified
+# guards, keep the original inliner frame allocation path byte-for-byte.
+_BOOT_CHAIN_FRAME_REUSE_TUS = (
+    "lib/rbtree.c",  # item (b): the recorded fault frame rb_insert_color
+    "drivers/block/virtio_blk.c",
+    "fs/buffer.c",
+    "mm/filemap.c",
+    "mm/page_alloc.c",
+    "block/blk-mq.c",
+    "block/blk-core.c",
+    "fs/block_dev.c",
+    "block/bio.c",
+    "block/genhd.c",
+    "kernel/workqueue.c",
+    "drivers/base/core.c",
+    "drivers/base/dd.c",
+    "fs/inode.c",
+    "fs/kernfs/dir.c",
+    "lib/kobject.c",
+    "mm/vmalloc.c",
+    "arch/x86/kernel/apic/apic.c",
+    "arch/x86/kernel/alternative.c",
+    "block/blk-mq-sched.c",
+    "block/mq-deadline.c",
+    "block/partitions/core.c",
+    "block/partitions/efi.c",
+    "drivers/base/bus.c",
+    "drivers/base/cacheinfo.c",
+    "drivers/base/driver.c",
+    "drivers/virtio/virtio.c",
+    "fs/char_dev.c",
+    "fs/sysfs/symlink.c",
+    "init/main.c",
+    "lib/sbitmap.c",
+    "lib/vsprintf.c",
+    "mm/slob.c",
+)
+
 
 def _emitted_rbp_highwater(lines):
     """Largest negative rbp displacement in the final emitted lines.
@@ -72,15 +116,17 @@ class Codegen(TypeMap, ExprEmitter, DataEmitter, AsmGenMixin, InlinerMixin):
     def __init__(self, tu: ast.TranslationUnit):
         self.tu = tu
         # M6q21 DOOR-21: the frame-slot reclamation lever is deliberately
-        # scope-gated.  M6q22 DOOR-22 widens the SAME gate by one ratified
-        # TU (lib/rbtree.c, MC 13775 Harvest law item (b)): the recorded
-        # boot fault frame rb_insert_color overflowed the 16K task stack.
-        # All other TUs, including the timer canary, keep the original
-        # inliner frame allocation path byte-for-byte.
+        # scope-gated.  M6q22 DOOR-22 widens the SAME gate by the TUs the
+        # lead ratified on card MC 13775 items (b) and (c) — see
+        # _BOOT_CHAIN_FRAME_REUSE_TUS for the named ratification set.
+        # All other TUs, including the timer canary and the xarray/sort
+        # unratified guards, keep the original inliner frame allocation
+        # path byte-for-byte.
         tu_file = tu.file.replace("\\", "/")
         self._sched_frame_reuse = (
             tu_file.startswith("kernel/sched/") or "/kernel/sched/" in tu_file
-            or tu_file == "lib/rbtree.c" or tu_file.endswith("/lib/rbtree.c"))
+            or any(tu_file == tu_rel or tu_file.endswith("/" + tu_rel)
+                   for tu_rel in _BOOT_CHAIN_FRAME_REUSE_TUS))
         self.funcs: Dict[str, ast.FuncDecl] = {}
         self.aliases: Dict[str, tuple] = {}   # M4 W2 §6 (MC 12545):
         # alias-name -> (target-name, is_static, decl-node); body-less
