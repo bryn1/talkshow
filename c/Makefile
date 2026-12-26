@@ -3,17 +3,27 @@
 # 11.4.0 (PLAN-v2 §SEEDING row S1) and nothing else. The FINAL self-host
 # path (T12, noa) never invokes gcc, make, or this file — "No external
 # tools at all" (owner ruling 2026-12-25) binds that path, not this one.
+# T2 wiring (lead ruling, MC 13792 phase 2): the FOUNDATION module
+# sources (§3 row) compile here with the same flags and link into the
+# TEST binary only — c/build/blcc keeps the T1 skeleton face (main.o
+# alone) until the T8 driver; the harness seam is described in
+# c/src/test_main.c.
 CC ?= gcc
 CFLAGS := -std=gnu11 -O2 -Wall -Wextra
+INCLUDES := -Iinclude
 BUILD := build
+
+# §3 FOUNDATION row sources (files not named never exist).
+FOUND_OBJS := $(BUILD)/context.o $(BUILD)/arena.o $(BUILD)/diagnostic.o \
+              $(BUILD)/source.o $(BUILD)/argv.o
 
 all: $(BUILD)/blcc $(BUILD)/test_main
 
 $(BUILD):
 	mkdir -p $(BUILD)
 
-$(BUILD)/main.o: src/main.c | $(BUILD)
-	$(CC) $(CFLAGS) -c $< -o $@
+$(BUILD)/%.o: src/%.c | $(BUILD)
+	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
 
 $(BUILD)/blcc: $(BUILD)/main.o
 	$(CC) $(CFLAGS) $^ -o $@
@@ -22,12 +32,9 @@ $(BUILD)/blcc: $(BUILD)/main.o
 # can check the version/usage entry IN-PROCESS (the link seam is this
 # -D, not a copy of the logic).
 $(BUILD)/main_test.o: src/main.c | $(BUILD)
-	$(CC) $(CFLAGS) -Dmain=blcc_skel_main -c $< -o $@
+	$(CC) $(CFLAGS) $(INCLUDES) -Dmain=blcc_skel_main -c $< -o $@
 
-$(BUILD)/test_main.o: src/test_main.c | $(BUILD)
-	$(CC) $(CFLAGS) -c $< -o $@
-
-$(BUILD)/test_main: $(BUILD)/main_test.o $(BUILD)/test_main.o
+$(BUILD)/test_main: $(BUILD)/main_test.o $(BUILD)/test_main.o $(FOUND_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@
 
 test: all
