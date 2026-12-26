@@ -35,6 +35,12 @@ PP_OBJS := $(BUILD)/pp_text.o $(BUILD)/pp_eval.o $(BUILD)/pp_expand.o \
 # until the T8 driver.
 TY_OBJS := $(BUILD)/types.o $(BUILD)/type_layout.o
 
+# T5b wiring (lead ruling, MC 13792 phase 2 / card 13832): the
+# EXPRESSION-PARSER source (§3 PARSER-SEMA row, expression half) joins
+# the SAME seam — same flags, TEST binary only; c/build/blcc keeps the
+# T1 skeleton face until the T8 driver.
+EXPR_OBJS := $(BUILD)/expr_parser.o
+
 all: $(BUILD)/blcc $(BUILD)/test_main
 
 $(BUILD):
@@ -53,7 +59,7 @@ $(BUILD)/main_test.o: src/main.c | $(BUILD)
 	$(CC) $(CFLAGS) $(INCLUDES) -Dmain=blcc_skel_main -c $< -o $@
 
 $(BUILD)/test_main: $(BUILD)/main_test.o $(BUILD)/test_main.o $(FOUND_OBJS) \
-                $(LEX_OBJS) $(PP_OBJS) $(TY_OBJS)
+                $(LEX_OBJS) $(PP_OBJS) $(TY_OBJS) $(EXPR_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@
 
 test: all
