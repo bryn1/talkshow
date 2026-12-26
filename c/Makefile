@@ -45,8 +45,12 @@ EXPR_OBJS := $(BUILD)/expr_parser.o
 # DECLARATION-PARSER sources (§3 PARSER-SEMA row, declaration half) join
 # the SAME seam — same flags, TEST binary only; c/build/blcc keeps the
 # T1 skeleton face until the T8 driver.
+# T5e (card 13837): the FOLD kernel (c/src/parse_fold.c — the era
+# parse_fold.py + compat_law.py + parser_core offsetof/object_size
+# resolvers + memfold.py) joins the SAME seam — same flags, TEST binary
+# only.
 DECL_OBJS := $(BUILD)/parser.o $(BUILD)/parser_decl.o \
-             $(BUILD)/parser_stmt.o   # T5d: the statement face
+             $(BUILD)/parser_stmt.o $(BUILD)/parse_fold.o   # T5d + T5e
 
 all: $(BUILD)/blcc $(BUILD)/test_main
 

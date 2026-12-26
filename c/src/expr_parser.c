@@ -883,6 +883,30 @@ static int parse_type_args(BlccExpr *e, const Tok *open, NodeVec *out)
 
 /* ---- the §2 builtin-call intercepts + the fold windows (424-506) -------- */
 
+/* one chain slot: arena copy-doubling past the inline-8 seed; the old
+ * block stays owned by the arena (never freed). */
+static int off_push(BlccExpr *e, BlccOffItem **chain, BlccOffItem **grow,
+                    int *cap, int *n, BlccOffItem it)
+{
+	if (*n == *cap) {
+		BlccOffItem *ng = blcc_arena_alloc(&e->c->arena,
+		    (size_t)*cap * 2 * sizeof(*ng));
+		int i;
+
+		if (ng == 0) {
+			return 0;                           /* §4.1 */
+		}
+		for (i = 0; i < *n; i++) {
+			ng[i] = (*chain)[i];
+		}
+		*grow = ng;
+		*chain = ng;
+		*cap *= 2;
+	}
+	(*chain)[(*n)++] = it;
+	return 1;
+}
+
 static BlccNode *fold_offsetof(BlccExpr *e, const Tok *t,
                                const char *name)
 {
@@ -917,9 +941,17 @@ static BlccNode *fold_offsetof(BlccExpr *e, const Tok *t,
 		if (idt == 0) {
 			return 0;
 		}
+		/* the era chain: a member step (the name) FIRST, then ONE
+		 * index step per subscript. The resolver walks them in
+		 * order, so `a[1]` advances `cur` onto `a`'s ArrayType
+		 * BEFORE the index arm tests it — a single collapsed item
+		 * lost the member and made the index see a non-array. */
 		it.name = idt->text;
 		it.val = 0;
 		it.dyn = 0;
+		if (!off_push(e, &chain, &grow, &cap, &n, it)) {
+			return 0;
+		}
 		while (blcc_ts_accept_punct(&e->s, "[")) {
 			/* era min-precedence 1: a bare ',' inside the
 			 * subscript stays THE FOLD WALL (M4 W-J) — this
@@ -934,31 +966,17 @@ static BlccNode *fold_offsetof(BlccExpr *e, const Tok *t,
 				return 0;
 			}
 			it.name = 0;
+			it.val = 0;
+			it.dyn = 0;
 			if (h->fold_truthy != 0 && h->fold_truthy(h->ud, idx, &fv)) {
 				it.val = fv;
 			} else {
 				it.dyn = idx;                   /* ("dyn", i) */
 			}
+			if (!off_push(e, &chain, &grow, &cap, &n, it)) {
+				return 0;
+			}
 		}
-		if (n == cap) {
-			BlccOffItem *ng = blcc_arena_alloc(&e->c->arena,
-			    (size_t)cap * 2 * sizeof(*ng));
-			int i;
-
-			if (ng == 0) {
-				return 0;                           /* §4.1 */
-			}
-			for (i = 0; i < n; i++) {
-				ng[i] = chain[i];
-			}
-			if (grow != 0) {
-				/* arena copy-doubling; old block stays owned */
-			}
-			grow = ng;
-			chain = ng;
-			cap *= 2;
-		}
-		chain[n++] = it;
 		if (!blcc_ts_accept_punct(&e->s, ".")) {
 			break;
 		}
@@ -1569,6 +1587,567 @@ int blcc_ts_accept_punct(BlccTS *s, const char *text)
 	if (blcc_ts_at_punct(s, text)) {
 		blcc_ts_next(s);
 		return 1;
+	}
+	return 0;
+}
+
+/* ======================================================================
+ * THE LIGHT TYPE MIRROR — the C home of the era
+ * blcc/parser/parser_core.py:1164-1683 face (M8 T5e; DESIGN-v2 §3
+ * PARSER-SEMA row). The engine's full typing law stays where it is;
+ * this mirror answers ONLY what §5 struct checks and the parse-side
+ * constant fold (c/src/parse_fold.c) need, arm for arm, None-safe the
+ * whole way (the §2.12 safe direction: never a guessed type).
+ * §4.9: the TYPE_OF spellings never materialize in this tree (§4.9
+ * do-not-use), so the era's TypeOf arms are UNREACHED here — the walk
+ * arms stand in the era shape; disclosed (evidence ledger).
+ * ==================================================================== */
+
+BlccSym *blcc_lookup(BlccParser *p, const char *name);
+BlccNode *blcc_unqual(BlccNode *ty);
+BlccNode **blcc_tag_members(BlccParser *p, const char *ident, int *n);
+
+static BlccNode *mint_bty(BlccParser *p, const BlccNode *at,
+                          const char *nm)
+{
+	BlccNode *t = blcc_ast_new(p->c, BLCC_AST_BUILTIN_TYPE, at->file,
+	    at->line, at->col);
+
+	if (t != 0) {
+		t->text = nm;
+	}
+	return t;
+}
+
+static BlccNode *mint_ptr(BlccParser *p, const BlccNode *at, BlccNode *inner)
+{
+	BlccNode *t = blcc_ast_new(p->c, BLCC_AST_PTR_TYPE, at->file,
+	    at->line, at->col);
+
+	if (t != 0) {
+		blcc_ast_add(p->c, t, inner);
+	}
+	return t;
+}
+
+/* _promote_light: §2.2 integer promotion (the narrow scalars name int
+ * on LP64); non-narrow and unnamed shapes ride through UNCHANGED. */
+BlccNode *blcc_promote_light(BlccParser *p, BlccNode *ty)
+{
+	static const char *const NARROW[6] = {
+		"char", "signed char", "unsigned char", "short",
+		"unsigned short", "_Bool"
+	};
+	int i;
+
+	if (ty != 0 && ty->kind == BLCC_AST_BUILTIN_TYPE && ty->text != 0) {
+		for (i = 0; i < 6; i++) {
+			if (strcmp(NARROW[i], ty->text) == 0) {
+				return mint_bty(p, ty, "int");
+			}
+		}
+	}
+	return ty;
+}
+
+/* _light_type_view (parser_core.py:1507): the fold-side walk — an
+ * untouched node answers the SAME object (zero churn); a wrapper
+ * rebuilds ONLY when its inner resolved; an unresolvable inner
+ * answers None. The FAM marker survives the ArrayType rebuild. The
+ * TYPE_OF form is UNREACHED (§4.9): it answers None, disclosed. */
+BlccNode *blcc_light_type_view(BlccParser *p, BlccNode *ty)
+{
+	BlccNode *inner;
+
+	if (ty == 0) {
+		return 0;
+	}
+	if (ty->kind == BLCC_AST_TYPE_OF) {
+		return 0;
+	}
+	if (ty->kind == BLCC_AST_QUALIFIED) {
+		return blcc_light_type_view(p, ty->kids[0]);
+	}
+	if (ty->kind == BLCC_AST_PTR_TYPE) {
+		inner = blcc_light_type_view(p, ty->kids[0]);
+		if (inner == 0) {
+			return 0;
+		}
+		if (inner == ty->kids[0]) {
+			return ty;
+		}
+		return mint_ptr(p, ty, inner);
+	}
+	if (ty->kind == BLCC_AST_ARRAY_TYPE) {
+		inner = blcc_light_type_view(p, ty->kids[0]);
+		{
+			BlccNode *t;
+
+			if (inner == 0) {
+				return 0;
+			}
+			if (inner == ty->kids[0]) {
+				return ty;
+			}
+			t = blcc_ast_new(p->c, BLCC_AST_ARRAY_TYPE,
+			    ty->file, ty->line, ty->col);
+			if (t == 0) {
+				return 0;
+			}
+			t->imm = ty->imm;         /* FAM marker rides */
+			blcc_ast_add(p->c, t, inner);
+			blcc_ast_add(p->c, t, ty->n_kids > 1
+			    ? ty->kids[1] : 0);
+			return t;
+		}
+	}
+	return ty;
+}
+
+/* _uac_name_light (parser_core.py:1647, ONE text two hosts — the
+ * mirror's arith arm and the fold's comparison carrier). */
+int blcc_uac_name_light(const char *ln, const char *rn, const char **out)
+{
+	int lr, rr, lu, ru;
+
+	if (ln == 0 || rn == 0) {
+		return 0;
+	}
+	lr = blcc_type_rank(ln);
+	rr = blcc_type_rank(rn);
+	if (lr < 0 || rr < 0) {
+		return 0;
+	}
+	if (strcmp(ln, rn) == 0) {
+		*out = ln;
+		return 1;
+	}
+	lu = blcc_is_unsigned_name(ln);
+	ru = blcc_is_unsigned_name(rn);
+	if (lu == ru) {
+		*out = lr >= rr ? ln : rn;
+		return 1;
+	}
+	if (lu) {
+		*out = lr >= rr ? ln : rn;
+	} else {
+		*out = rr >= lr ? rn : ln;
+	}
+	return 1;
+}
+
+/* _arith_ty_light (parser_core.py:1606): comparisons/logicals answer
+ * int; a shift takes its promoted LEFT alone; the arithmetic and
+ * bitwise seven take the §2.2 UAC over promoted operands. fp/void/
+ * untypeable: None, never a lie. */
+static BlccNode *arith_ty_light(BlccParser *p, const BlccNode *node,
+                                BlccNode *left, BlccNode *right)
+{
+	static const char *const SEVEN[7] = { "+", "-", "*", "/", "%",
+	                                      "&", "|" };
+	int i;
+	BlccNode *lt, *rt;
+	const char *nm = 0;
+
+	if (node->text != 0 && (strcmp(node->text, "==") == 0
+	    || strcmp(node->text, "!=") == 0
+	    || strcmp(node->text, "<") == 0
+	    || strcmp(node->text, "<=") == 0
+	    || strcmp(node->text, ">") == 0
+	    || strcmp(node->text, ">=") == 0
+	    || strcmp(node->text, "&&") == 0
+	    || strcmp(node->text, "||") == 0)) {
+		return mint_bty(p, node, "int");
+	}
+	if (node->text == 0) {
+		return 0;
+	}
+	if (strcmp(node->text, "<<") == 0 || strcmp(node->text, ">>") == 0) {
+		if (left == 0 || left->kind != BLCC_AST_BUILTIN_TYPE
+		    || left->text == 0) {
+			return 0;
+		}
+		lt = blcc_promote_light(p, left);
+		if (lt->text == 0 || blcc_type_rank(lt->text) < 0) {
+			return 0;
+		}
+		return lt;
+	}
+	{
+		int known = strcmp(node->text, "^") == 0;
+
+		for (i = 0; i < 7; i++) {
+			if (strcmp(SEVEN[i], node->text) == 0) {
+				known = 1;
+			}
+		}
+		if (!known) {
+			return 0;
+		}
+	}
+	if (left == 0 || right == 0
+	    || left->kind != BLCC_AST_BUILTIN_TYPE
+	    || right->kind != BLCC_AST_BUILTIN_TYPE) {
+		return 0;
+	}
+	lt = blcc_promote_light(p, left);
+	rt = blcc_promote_light(p, right);
+	if (lt->text == 0 || rt->text == 0
+	    || blcc_type_rank(lt->text) < 0
+	    || blcc_type_rank(rt->text) < 0) {
+		return 0;
+	}
+	if (blcc_uac_name_light(lt->text, rt->text, &nm) == 0) {
+		return 0;
+	}
+	return mint_bty(p, node, nm);
+}
+
+/* _fn_decay_light (parser_core.py:1135): the arith VALUE view — an
+ * operand already typed rides UNCHANGED; a None Ident naming a known
+ * fn takes its declarator FuncType; a raw FuncType mints its
+ * Ptr(FuncType) (C 6.7.6.3p7). */
+static BlccNode *fn_decay_light(BlccParser *p, const BlccNode *node,
+                                BlccNode *ty)
+{
+	if (ty == 0 && node != 0 && node->kind == BLCC_AST_IDENT) {
+		BlccSym *sym = blcc_lookup(p, node->text);
+
+		if (sym != 0 && sym->kind == BLCC_SYM_FN
+		    && sym->fty != 0
+		    && sym->fty->kind == BLCC_AST_FUNC_TYPE) {
+			ty = sym->fty;
+		}
+	}
+	if (ty != 0 && ty->kind == BLCC_AST_FUNC_TYPE) {
+		return mint_ptr(p, ty, ty);
+	}
+	return ty;
+}
+
+/* call_target_ret (blcc/types/call_target_ret.py — ONE home): the
+ * callee DECAYS (array/func → Ptr), and Ptr(Func) answers the target's
+ * return. Every other shape answers None — each caller keeps its own
+ * refusal sentence. */
+static BlccNode *call_target_ret(BlccParser *p, BlccNode *ty)
+{
+	if (ty != 0 && (ty->kind == BLCC_AST_ARRAY_TYPE
+	    || ty->kind == BLCC_AST_FUNC_TYPE)) {
+		ty = mint_ptr(p, ty, ty);
+	}
+	if (ty != 0 && ty->kind == BLCC_AST_PTR_TYPE
+	    && ty->kids[0] != 0
+	    && ty->kids[0]->kind == BLCC_AST_FUNC_TYPE) {
+		return ty->kids[0]->kids[0];
+	}
+	return 0;
+}
+
+/* the walk_fields twin (blcc/types/walk_fields.py): flat (name, type)
+ * with anonymous nested members PROMOTED; named bitfields carry their
+ * UNIT type; an anonymous bitfield contributes NO name. */
+static BlccNode *walk_field_type(BlccParser *p, const char *tag,
+                                 const char *field)
+{
+	int n;
+	BlccNode **ms = blcc_tag_members(p, tag, &n);
+	int i;
+
+	if (ms == 0 || n == -1) {
+		return 0;
+	}
+	for (i = 0; i < n; i++) {
+		BlccNode *m = ms[i];
+
+		if (m->text != 0) {
+			if (strcmp(m->text, field) == 0) {
+				return m->kids[0];
+			}
+			continue;
+		}
+		if (m->imm > 0) {
+			continue;      /* anonymous bitfield: no name */
+		}
+		if (m->kids[0] != 0 && m->kids[0]->kind == BLCC_AST_STRUCT_TYPE) {
+			BlccNode *got = walk_field_type(p,
+			    m->kids[0]->text, field);
+
+			if (got != 0) {
+				return got;
+			}
+		}
+	}
+	return 0;
+}
+
+static int light_null_ptr_const(BlccParser *p, const BlccNode *node)
+{
+	__uint128_t bits;
+	int sgn;
+
+	return blcc_fold_truthy128(p, node, &bits, &sgn) != 0 && bits == 0;
+}
+
+static const char *light_ptr_key(BlccParser *p, BlccNode *ty)
+{
+	(void)p;
+	ty = blcc_unqual(ty);
+	if (ty == 0) {
+		return 0;
+	}
+	if (ty->kind == BLCC_AST_BUILTIN_TYPE) {
+		return ty->text;
+	}
+	if (ty->kind == BLCC_AST_STRUCT_TYPE) {
+		return ty->text;
+	}
+	return 0;
+}
+
+/* expr_type (parser_core.py:1164): the light type-of-expression. */
+BlccNode *blcc_expr_type_light(BlccParser *p, const BlccNode *node)
+{
+	BlccNode *ty, *ot;
+	BlccSym *sym;
+
+	if (node == 0) {
+		return 0;
+	}
+	if (node->kind == BLCC_AST_INT_LIT) {
+		/* M4 W-Z: the mirror TYPES literals — the itype the
+		 * lexer pinned (the signed-64 itype spelling is the
+		 * T5d-pinned face). */
+		if (node->text == 0) {
+			return 0;
+		}
+		return mint_bty(p, node, node->text);
+	}
+	if (node->kind == BLCC_AST_CHAR_LIT) {
+		return mint_bty(p, node, "int");
+	}
+	if (node->kind == BLCC_AST_INCDEC) {
+		return blcc_expr_type_light(p, node->kids[0]);
+	}
+	if (node->kind == BLCC_AST_UNARY && node->text != 0
+	    && node->n_kids == 1
+	    && (strcmp(node->text, "+") == 0
+	        || strcmp(node->text, "-") == 0
+	        || strcmp(node->text, "~") == 0
+	        || strcmp(node->text, "!") == 0)) {
+		/* M6l {DOOR-11} ADDITIVE arm: `!` is int; +/-/~
+		 * answer the PROMOTED operand — only builtin
+		 * operands (a pointer operand is not valid C
+		 * anyway); untypeable stays None. */
+		ty = blcc_expr_type_light(p, node->kids[0]);
+		if (ty == 0) {
+			return 0;
+		}
+		ty = blcc_unqual(ty);
+		if (strcmp(node->text, "!") == 0) {
+			return mint_bty(p, node, "int");
+		}
+		if (ty->kind == BLCC_AST_BUILTIN_TYPE) {
+			return blcc_promote_light(p, ty);
+		}
+		return 0;
+	}
+	if (node->kind == BLCC_AST_COND) {
+		/* §6.5.15p5 typing the __is_constexpr crowd rides. A
+		 * test the fold cannot resolve answers None. */
+		__uint128_t bits;
+		int sgn, zero;
+		BlccNode *chosen, *other;
+
+		if (blcc_fold_truthy128(p, node->kids[0], &bits, &sgn) == 0) {
+			return 0;
+		}
+		zero = bits == 0;
+		if (node->n_kids == 2) {
+			chosen = zero ? node->kids[1] : node->kids[0];
+			other = zero ? 0 : node->kids[1];
+		} else {
+			chosen = zero ? node->kids[2] : node->kids[1];
+			other = zero ? node->kids[1] : node->kids[2];
+		}
+		ty = blcc_expr_type_light(p, chosen);
+		if (ty == 0) {
+			return 0;
+		}
+		if (other == 0) {
+			return ty;
+		}
+		ot = blcc_expr_type_light(p, other);
+		if (ot == 0) {
+			return ty;
+		}
+		ty = blcc_unqual(ty);
+		ot = blcc_unqual(ot);
+		if (ty->kind == BLCC_AST_PTR_TYPE && ot->kind == BLCC_AST_PTR_TYPE) {
+			if (light_null_ptr_const(p, chosen)) {
+				return ot;
+			}
+			if (light_null_ptr_const(p, other)) {
+				return ty;
+			}
+			{
+				const char *ka = light_ptr_key(p, ty);
+				const char *kb = light_ptr_key(p, ot);
+
+				if (ka != 0 && strcmp(ka, kb) == 0) {
+					return ty;
+				}
+			}
+			return mint_ptr(p, node, mint_bty(p, node, "void"));
+		}
+		return ty;
+	}
+	if (node->kind == BLCC_AST_GENERIC) {
+		/* W10: the selection LAW is the shared compat face
+		 * (parse_fold.c) — the mirror adds NO LOUD face: dup,
+		 * un-typeable control or no-match answers None (the
+		 * §8 gate sentences stay UNMOVED). */
+		BlccNode *cty, *sel;
+
+		if (blcc_generic_dup_light(p, node)) {
+			return 0;
+		}
+		cty = blcc_expr_type_light(p, node->kids[0]);
+		if (cty == 0) {
+			return 0;
+		}
+		sel = blcc_generic_match_light(p, node,
+		    blcc_lvalue_convert_light(p, cty));
+		if (sel == 0) {
+			return 0;
+		}
+		return blcc_expr_type_light(p, sel);
+	}
+	if (node->kind == BLCC_AST_IDENT) {
+		sym = blcc_lookup(p, node->text);
+		if (sym != 0 && sym->kind == BLCC_SYM_VAR) {
+			return blcc_unqual(sym->ty);
+		}
+		return 0;   /* fn/enum carry no expression TYPE here */
+	}
+	if (node->kind == BLCC_AST_CAST && node->n_kids == 2) {
+		/* W3: the value of a cast is its TYPE; W10: the cast
+		 * TYPE materializes through the light view. */
+		return blcc_light_type_view(p, node->kids[0]);
+	}
+	if (node->kind == BLCC_AST_INDEX) {
+		ty = blcc_expr_type_light(p, node->kids[0]);
+		if (ty != 0 && ty->kind == BLCC_AST_QUALIFIED) {
+			ty = blcc_unqual(ty);
+		}
+		if (ty != 0 && (ty->kind == BLCC_AST_ARRAY_TYPE
+		    || ty->kind == BLCC_AST_PTR_TYPE)) {
+			return blcc_unqual(ty->kids[0]);
+		}
+		return 0;
+	}
+	if (node->kind == BLCC_AST_BINARY && node->n_kids == 2) {
+		BlccNode *left = blcc_expr_type_light(p, node->kids[0]);
+		BlccNode *right = blcc_expr_type_light(p, node->kids[1]);
+		int is_ptr, is_ptr_r;
+
+		if (node->text != 0
+		    && (strcmp(node->text, "+") == 0
+		        || strcmp(node->text, "-") == 0)) {
+			is_ptr = left != 0
+			    && left->kind == BLCC_AST_PTR_TYPE;
+			is_ptr_r = right != 0
+			    && right->kind == BLCC_AST_PTR_TYPE;
+			if (is_ptr && !is_ptr_r) {
+				return blcc_unqual(left);
+			}
+			if (strcmp(node->text, "+") == 0 && is_ptr_r && !is_ptr) {
+				return blcc_unqual(right);
+			}
+			/* W17b: a FUNCTION base enters the same ptr
+			 * test through the shipped decay view. */
+			left = fn_decay_light(p, node->kids[0], left);
+			right = fn_decay_light(p, node->kids[1], right);
+			is_ptr = left != 0
+			    && left->kind == BLCC_AST_PTR_TYPE;
+			is_ptr_r = right != 0
+			    && right->kind == BLCC_AST_PTR_TYPE;
+			if (is_ptr && !is_ptr_r) {
+				return blcc_unqual(left);
+			}
+			if (strcmp(node->text, "+") == 0 && is_ptr_r && !is_ptr) {
+				return blcc_unqual(right);
+			}
+		}
+		return arith_ty_light(p, node, left, right);
+	}
+	if (node->kind == BLCC_AST_SELECT) {
+		ty = blcc_expr_type_light(p, node->kids[0]);
+		if (ty != 0 && ty->kind == BLCC_AST_QUALIFIED) {
+			ty = blcc_unqual(ty);
+		}
+		if (node->imm != 0 && ty != 0
+		    && ty->kind == BLCC_AST_PTR_TYPE) {
+			ty = blcc_unqual(ty->kids[0]);
+		}
+		if (ty != 0 && ty->kind == BLCC_AST_STRUCT_TYPE) {
+			return walk_field_type(p, ty->text, node->text);
+		}
+		return 0;
+	}
+	if (node->kind == BLCC_AST_CALL && node->n_kids >= 1) {
+		/* W-AA: the NAMED fn rides the symbol return; every
+		 * other callee DELEGATES to call_target_ret — one
+		 * home, never a restated decay law. */
+		if (node->kids[0]->kind == BLCC_AST_IDENT) {
+			sym = blcc_lookup(p, node->kids[0]->text);
+			if (sym != 0 && sym->kind == BLCC_SYM_FN) {
+				return sym->ty;
+			}
+		}
+		return call_target_ret(p,
+		    blcc_expr_type_light(p, node->kids[0]));
+	}
+	if (node->kind == BLCC_AST_UNARY && node->text != 0
+	    && strcmp(node->text, "*") == 0 && node->n_kids == 1) {
+		ty = blcc_expr_type_light(p, node->kids[0]);
+		if (ty != 0 && ty->kind == BLCC_AST_QUALIFIED) {
+			ty = blcc_unqual(ty);
+		}
+		if (ty != 0 && (ty->kind == BLCC_AST_PTR_TYPE
+		    || ty->kind == BLCC_AST_ARRAY_TYPE)) {
+			return blcc_light_type_view(p, ty->kids[0]);
+		}
+		return 0;
+	}
+	if (node->kind == BLCC_AST_STMT_EXPR) {
+		/* W-AF {T1}: the group's type IS its LAST value; a
+		 * value referring to group-locals answers None
+		 * naturally (this mirror looks variables up in the
+		 * OUTER scope only). */
+		if ((node->imm & 1) != 0 && node->n_kids >= 1) {
+			return blcc_expr_type_light(p,
+			    node->kids[node->n_kids - 1]);
+		}
+		return 0;
+	}
+	if (node->kind == BLCC_AST_UNARY && node->text != 0
+	    && strcmp(node->text, "&") == 0 && node->n_kids == 1) {
+		/* W3 S22: ADDRESS-OF builds the pointer view;
+		 * M6e {DOOR-4}: `&f` of a function designator
+		 * points at the FuncType itself. */
+		ty = blcc_expr_type_light(p, node->kids[0]);
+		if (ty == 0 && node->kids[0]->kind == BLCC_AST_IDENT) {
+			sym = blcc_lookup(p, node->kids[0]->text);
+			if (sym != 0 && sym->kind == BLCC_SYM_FN
+			    && sym->fty != 0
+			    && sym->fty->kind == BLCC_AST_FUNC_TYPE) {
+				ty = sym->fty;
+			}
+		}
+		if (ty != 0) {
+			return mint_ptr(p, node, ty);
+		}
+		return 0;
 	}
 	return 0;
 }

@@ -1685,6 +1685,52 @@ static void mode_decl(void)
 	fflush(stderr);
 }
 
+/* T5e helpers: the FULL era python-int print (128-bit decimal, sign
+ * kept — the era prints str(python int) for the fold face; the signed-
+ * 64 Tok.imm ceiling is T5d-disclosed) and the literal door the mem
+ * law's size/fill reads ride (the stub host's _fold_const). */
+static void print_u128(__uint128_t v)
+{
+	char buf[40];
+	int i = 0;
+
+	do {
+		buf[i++] = (char)('0' + (int)(v % 10));
+		v /= 10;
+	} while (v != 0);
+	while (i > 0) {
+		putchar(buf[--i]);
+	}
+}
+
+static void print_i128(__uint128_t bits, int sgn)
+{
+	if (sgn && ((__int128_t)bits) < 0) {
+		putchar('-');
+		print_u128((__uint128_t)0 - bits);
+		return;
+	}
+	print_u128(bits);
+}
+
+static long lit_door(void *ud, const BlccNode *n, int *ok)
+{
+	(void)ud;
+	if (n->kind == BLCC_AST_INT_LIT || n->kind == BLCC_AST_CHAR_LIT) {
+		*ok = 1;
+		return n->imm;
+	}
+	if (n->kind == BLCC_AST_UNARY && n->n_kids == 1
+	    && n->text != 0 && strcmp(n->text, "-") == 0
+	    && (n->kids[0]->kind == BLCC_AST_INT_LIT
+	        || n->kids[0]->kind == BLCC_AST_CHAR_LIT)) {
+		*ok = 1;
+		return -n->kids[0]->imm;
+	}
+	*ok = 0;
+	return 0;
+}
+
 /* ---- mode_stmt: the STATEMENT-face differential harness (T5d) ---------
  * The mode_decl session face UNCHANGED (one BlccParser across the whole
  * script, fresh token streams per row) with the two new row kinds: `T`
@@ -1738,7 +1784,7 @@ static void mode_stmt(void)
 			continue;
 		}
 		if (line[0] != 'D' && line[0] != 'E' && line[0] != 'T'
-		    && line[0] != 'U') {
+		    && line[0] != 'U' && line[0] != 'F' && line[0] != 'M') {
 			continue;
 		}
 		id = line + 2;
@@ -1820,7 +1866,11 @@ static void mode_stmt(void)
 			printf("RC 0\n");
 			continue;
 		}
-		/* E row: the era expression face rides the SAME parser */
+		/* E/F/M rows: the era expression face rides the SAME
+		 * parser. T5e adds F (fold_truthy of the parsed
+		 * expression, the FULL era python-int print) and M
+		 * (the memfold law through the stub host pinned by
+		 * tests/test_c_rewrite_fold.py). */
 		{
 			BlccNode *node = blcc_expr_comma(&sp.expr);
 			Tok *trail;
@@ -1835,6 +1885,73 @@ static void mode_stmt(void)
 				    trail->col, trail->text,
 				    "expected end of expression");
 				printf("RC 2\n");
+				continue;
+			}
+			if (line[0] == 'F') {
+				__uint128_t bits;
+				int sgn;
+
+				if (blcc_fold_truthy128(&sp, node, &bits,
+				    &sgn) == 0) {
+					printf("FOLD -\n");
+				} else {
+					printf("FOLD ");
+					print_i128(bits, sgn);
+					printf("\n");
+				}
+				printf("RC 0\n");
+				continue;
+			}
+			if (line[0] == 'M') {
+				int defined;
+				const char *name;
+				BlccMemHost mh;
+				int fr;
+
+				defined = src[0] == '1' ? 1 : 0;
+				if (node->kind != BLCC_AST_CALL
+				    || node->n_kids < 1
+				    || node->kids[0]->kind
+				    != BLCC_AST_IDENT) {
+					printf("CALL ?\n");
+					printf("RC 0\n");
+					continue;
+				}
+				name = node->kids[0]->text != 0
+				    ? node->kids[0]->text : "";
+				if (!blcc_mem_visible(name, defined)) {
+					printf("CALL %s\n", name);
+					printf("RC 0\n");
+					continue;
+				}
+				memset(&mh, 0, sizeof(mh));
+				mh.c = &sc;
+				mh.p = &sp;
+				mh.path = "e.c";
+				fr = blcc_mem_fold(&mh, 0, lit_door, node);
+				if (fr < 0) {
+					blcc_diag(&sc, "sema", "e.c",
+					    mh.err_line, mh.err_col,
+					    mh.err_found, "%s",
+					    mh.err_msg);
+					printf("RC 2\n");
+					continue;
+				}
+				if (fr == 0) {
+					printf("CALL %s\n", name);
+					printf("RC 0\n");
+					continue;
+				}
+				printf("MEM %s\n", name);
+				{
+					int k;
+
+					for (k = 0; k < mh.n_lines; k++) {
+						printf("%s\n",
+						    mh.lines[k]);
+					}
+				}
+				printf("RC 0\n");
 				continue;
 			}
 			ser_node(node);

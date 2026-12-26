@@ -441,7 +441,7 @@ int blcc_parse_int_constant(BlccParser *p, const char *msg, long *out)
 	if (node == 0) {
 		return 0;
 	}
-	if (blcc_fold_lit(p, node, &v) == 0) {
+	if (blcc_fold_truthy(p, node, &v) == 0) {
 		blcc_sema_tok(p, t, msg);
 		return 0;
 	}
@@ -806,7 +806,7 @@ int blcc_parse_static_assert(BlccParser *p)
 	if (pd_expect_punct(p, ";") == 0) {
 		return 0;
 	}
-	if (blcc_fold_lit(p, cond, &v) == 0) {
+	if (blcc_fold_truthy(p, cond, &v) == 0) {
 		blcc_sema_tok(p, t, "expression in static assertion is not "
 		    "constant (measured gcc twin, sa_j/sa_s)");
 		return 0;
@@ -902,12 +902,20 @@ static BlccNode *parse_type_cast(BlccParser *p)
 		}
 		star = 0;
 		if (AT_P("*")) {
+			BlccNode *pointee = ty, *ptr;
+
 			star = NEXT();
-			ty = blcc_ast_new(p->c, BLCC_AST_PTR_TYPE, 0,
+			ptr = blcc_ast_new(p->c, BLCC_AST_PTR_TYPE, 0,
 			    star->line, star->col);
-			if (ty == 0) {
+			if (ptr == 0) {
 				return 0;
 			}
+			/* the era PtrType(star.loc, ty): the OLD type is the
+			 * pointee kid — the compat law (§2.12) reads it; the
+			 * prior port dropped it (latent: no T5c dump row
+			 * reached a cast-face pointer). */
+			blcc_ast_add(p->c, ptr, pointee);
+			ty = ptr;
 			{
 				QualPair q[8];
 				int nq = 0;
@@ -2487,7 +2495,7 @@ static void fmt_idx(BlccParser *p, BlccNode *n, const char **out)
 {
 	long v;
 
-	if (n != 0 && blcc_fold_lit(p, n, &v)) {
+	if (n != 0 && blcc_fold_truthy(p, n, &v)) {
 		char tmp[24];
 		char *d;
 		int i = 0, m = 0;
@@ -2733,7 +2741,7 @@ static long desig_idx(BlccParser *p, BlccNode *node, const Tok *at)
 {
 	long v;
 
-	if (blcc_fold_lit(p, node, &v) == 0) {
+	if (blcc_fold_truthy(p, node, &v) == 0) {
 		blcc_sema_tok(p, at, "array designator requires a constant "
 		    "index (\xc2\xa7""1 row 10)");
 		return -2;
@@ -3504,7 +3512,7 @@ static BlccNode *complete_desig_char_rows(BlccParser *p, BlccNode *ty,
 		if (it->kind != BLCC_AST_DESIG || desig_code(it) != 1) {
 			return init;   /* mixed/field/path: shipped posture */
 		}
-		if (blcc_fold_lit(p, it->kids[1], &v) == 0) {
+		if (blcc_fold_truthy(p, it->kids[1], &v) == 0) {
 			return init;   /* un-foldable: §1 row 10 answers */
 		}
 		if (v > mx) {
@@ -3915,7 +3923,7 @@ int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
 					long v = 16;
 
 					if (a->arg != 0) {
-						if (!blcc_fold_lit(p,
+						if (!blcc_fold_truthy(p,
 						    a->arg, &v)) {
 							v = -1;
 						}
@@ -4236,18 +4244,20 @@ static int hook_callable_known(void *ud, const char *name)
 	return blcc_callable_known((BlccParser *)ud, name);
 }
 
-static BlccNode *hook_expr_type(void *ud, BlccNode *e)
+static BlccNode *hook_expr_type(void *ud, const BlccNode *e)
 {
-	/* the LIGHT mirror: the T5c corpus never drives an expression-
-	 * typed door; "no view" keeps the era None-safe posture
-	 * (disclosed trim, evidence file). */
-	(void)ud; (void)e;
-	return 0;
+	/* T5e: the FULL light mirror (the era parser_core.expr_type port,
+	 * c/src/expr_parser.c) replaces the T5c "no view" trim — the
+	 * fold's carrier traffic (cast targets, cond typing, the
+	 * __builtin_types_compatible_p arms) rides it; every shape it
+	 * cannot type still answers the era None (the §2.12 safe
+	 * direction UNMOVED; the rewrite gates re-run BY NAME). */
+	return blcc_expr_type_light((BlccParser *)ud, e);
 }
 
 static int hook_fold_truthy(void *ud, const BlccNode *n, long *out)
 {
-	return blcc_fold_lit((BlccParser *)ud, n, out);
+	return blcc_fold_truthy((BlccParser *)ud, n, out);
 }
 
 static BlccNode *hook_parse_init(void *ud)
@@ -4270,10 +4280,10 @@ void blcc_parser_wire(BlccParser *p)
 	p->hooks.expr_type = hook_expr_type;
 	p->hooks.parse_stmt_expr = blcc_stmt_expr_host;
 	p->hooks.fold_truthy = hook_fold_truthy;
-	p->hooks.fold_offset = 0;       /* T5e §2.13 door answers the era
-	                                 * "unavailable" face in T5b */
+	p->hooks.fold_offset = blcc_resolve_offsetof;   /* §2.13: the era
+	                                 * resolver, parser_core.py port */
 	p->hooks.parse_init = hook_parse_init;
 	p->hooks.norm_init = norm_init_lit_hook;
-	p->hooks.objsize = 0;           /* era -1 arm (T5e) */
+	p->hooks.objsize = blcc_resolve_objsize;   /* §2.17g W21g law */
 	p->hooks.volatile_final = blcc_vol_final_host;
 }

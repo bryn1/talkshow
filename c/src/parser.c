@@ -845,28 +845,10 @@ long blcc_type_size_of(const char *name)
 	return -1;   /* era .get() miss: "not a scalar" */
 }
 
-/* ---- the literal-only fold host (the T5b posture; the negated-literal
- * arm is pinned by ml10/bf5) --------------------------------------------- */
-
-int blcc_fold_lit(BlccParser *p, const BlccNode *n, long *out)
-{
-	if (n == 0) {
-		return 0;
-	}
-	if (n->kind == BLCC_AST_INT_LIT || n->kind == BLCC_AST_CHAR_LIT) {
-		*out = n->imm;
-		return 1;
-	}
-	if (n->kind == BLCC_AST_UNARY && n->n_kids == 1
-	    && n->text != 0 && strcmp(n->text, "-") == 0
-	    && (n->kids[0]->kind == BLCC_AST_INT_LIT
-	        || n->kids[0]->kind == BLCC_AST_CHAR_LIT)) {
-		*out = -n->kids[0]->imm;
-		return 1;
-	}
-	(void)p;
-	return 0;   /* era None: the caller LOUDs its own sentence */
-}
+/* the literal-only fold host is RETIRED at T5e: the FULL fold kernel
+ * (c/src/parse_fold.c, the era blcc/parse_fold.py port) answers every
+ * former call site through blcc_fold_truthy — one fold home, not two
+ * (the replace-do-not-add-beside law). */
 
 long blcc_calign(BlccParser *p, BlccNode *ty)
 {
@@ -956,7 +938,7 @@ long blcc_csize(BlccParser *p, BlccNode *ty)
 		if (ty->n_kids < 2 || ty->kids[1] == 0) {
 			return -1;     /* fam/unsized: None */
 		}
-		if (blcc_fold_lit(p, ty->kids[1], &cnt) == 0) {
+		if (blcc_fold_truthy(p, ty->kids[1], &cnt) == 0) {
 			return -1;
 		}
 		esz = blcc_csize(p, ty->kids[0]);

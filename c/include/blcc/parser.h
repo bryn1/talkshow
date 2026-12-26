@@ -259,7 +259,6 @@ int blcc_starts_decl(BlccParser *p);
  * negated literals): the differential corpus drives fold controls as
  * literals exclusively (T5b's fold-posture law, this card's pinned
  * arms ml10/bf5). Answers 1 + *out, or 0 = the era None. */
-int blcc_fold_lit(BlccParser *p, const BlccNode *n, long *out);
 
 /* T5c: shared helpers between parser.c and parser_decl.c (and the
  * harness seam in test_main.c). */
@@ -297,5 +296,85 @@ BlccNode *blcc_stmt_expr_host(void *ud, const Tok *open);
 int blcc_vol_final_host(void *ud, const BlccNode *n);
 void blcc_ext_ref_add(BlccParser *p, const char *name, const Tok *at,
                       BlccNode *ty);
+
+/* ---- T5e: the FOLD face (parse_fold.py + memfold.py, c/src/parse_fold.c)
+ * blcc_fold_truthy is the era fold_truthy: the full constant kernel
+ * (arith/cast-wrap/cond/sizeof/compat/bswap/bit-builtins with the M6l
+ * {DOOR-11} width/signedness law). Values ride __int128_t internally
+ * (the fold WRAPS at the measured width, never relies on signed
+ * overflow); blcc_fold_truthy answers the 64-bit consumer face (the
+ * era python int truncated into long exactly as the T5d consumer slots
+ * already store), blcc_fold_truthy128 the FULL value (the differential
+ * print face; era prints the python int verbatim). blcc_fold_lit is
+ * RETIRED — every parse-side site (case labels, array sizes, static
+ * asserts, aligned args) rides the era's ONE fold home. */
+typedef __int128_t BlccI128;
+
+int blcc_fold_truthy(BlccParser *p, const BlccNode *n, long *out);
+int blcc_fold_truthy128(BlccParser *p, const BlccNode *n,
+                        __uint128_t *bits, int *sgn);
+
+/* The FULL fold-driven light type mirror (era parser_core.expr_type,
+ * 1164-1525) — c/src/expr_parser.c. 0 = "no view" (the §2.12 safe
+ * direction, never a guessed type). TypeOf/auto arms are DEAD on the C
+ * side (§4.9 do-not-use, disclosed). */
+BlccNode *blcc_expr_type_light(BlccParser *p, const BlccNode *n);
+BlccNode *blcc_light_type_view(BlccParser *p, BlccNode *ty);
+
+/* One-law fold homes (the era twins _promote_light/_uac_name_light/
+ * TypeMap._wrapw): promote mints arena nodes; uac answers 1 + *name for
+ * an integer rank pair, 0 = not nameable. blcc_wrapw is THE wrap law —
+ * parser_stmt.c's narrow to_control twin ROUTES through it. */
+BlccNode *blcc_promote_light(BlccParser *p, BlccNode *ty);
+int blcc_uac_name_light(const char *ln, const char *rn, const char **out);
+int blcc_type_rank(const char *nm);
+int blcc_is_unsigned_name(const char *nm);
+BlccI128 blcc_wrapw(BlccI128 v, int wbits, int sgn);
+
+/* compat_law.py ONE law text, parser-host face (§2.12/§2.6d). The
+ * ArrayType arm's size fold rides the literal door: the era PARSE host
+ * has no _fold_ice (a sized-array compat is an era CRASH — the corpus
+ * never drives it; disclosed). */
+int blcc_ty_eq_strict(BlccParser *p, BlccNode *a, BlccNode *b);
+int blcc_types_compat(BlccParser *p, BlccNode *a, BlccNode *b);
+int blcc_generic_dup_light(BlccParser *p, const BlccNode *gen);
+BlccNode *blcc_lvalue_convert_light(BlccParser *p, BlccNode *ty);
+BlccNode *blcc_generic_match_light(BlccParser *p, const BlccNode *gen,
+                                   BlccNode *cty);
+
+/* The §2.13/§1-row-19 fold resolvers (era resolve_offsetof +
+ * _offsetof_flat + resolve_objsize): the hook hosts wired in
+ * blcc_parser_wire (the T5b door faces stay, the §2.13 "unavailable"
+ * and -1 arms retire). */
+BlccNode *blcc_resolve_offsetof(void *ud, BlccNode *ty,
+                                const BlccOffItem *items, int n_items,
+                                const Tok *at);
+long blcc_resolve_objsize(void *ud, BlccNode *e);
+
+/* memfold.py: THE fold law (visibility, size classes, chunk
+ * decomposition, expansion TEXT). The REAL frame/temp/label host is
+ * T6a's emitter; the harness drives the law through this stub-host
+ * shape, so the pure law AND the expansion text land HERE. door = the
+ * host's _fold_const door (literal-only in the harness; answers ok=0
+ * where the era door raises). Returns 1 = folded (lines appended),
+ * 0 = the CALL path, -1 = the §8 line already emitted. */
+typedef struct BlccMemHost {
+	BlccCtx *c;
+	BlccParser *p;             /* arena + message composer face */
+	const char *path;
+	char **lines;
+	int n_lines, cap_lines;
+	int temp_top;
+	int label_n;
+	int err;                 /* §8 fired: rc -1 */
+	const char *err_msg, *err_found;
+	int err_line, err_col;
+} BlccMemHost;
+
+typedef long (*BlccMemDoor)(void *ud, const BlccNode *n, int *ok);
+
+int blcc_mem_visible(const char *name, int defined);
+int blcc_mem_fold(BlccMemHost *h, void *door_ud, BlccMemDoor door,
+                  const BlccNode *call);
 
 #endif /* BLCC_PARSER_H */

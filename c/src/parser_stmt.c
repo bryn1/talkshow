@@ -197,18 +197,13 @@ void blcc_ext_ref_add(BlccParser *p, const char *name, const Tok *at,
 	p->n_ext_refs++;
 }
 
-/* ---- the LOCAL narrow type mirror (the §4b/§2.4e arms only) -----------
- * The era light expr_type mirror answers more arms; the Cond/Generic/
- * TypeOf/auto/Call families ride the T5e fold wave. The GLOBAL
- * hooks.expr_type stays the T5c always-None host (byte-identical decl
- * face); the switch widths and the §2.4e qualifier view read THIS
- * narrow twin — anything it cannot type answers the era None (§2.12
- * safe direction, never a guessed type). */
-
-static int is_unsigned_name(const char *name)
-{
-	return strncmp(name, "unsigned", 8) == 0;
-}
+/* ---- the LOCAL narrow type mirror (the §2.4e qualifier view) ----------
+ * The §2.4e volatile-final qualifier view reads THIS narrow twin (it
+ * wants the RAW member/var types with quals — a different face from
+ * the promotion mirror). Since T5e the FULL era light expr_type mirror
+ * ships in c/src/expr_parser.c and drives the switch widths and the
+ * fold; anything that cannot be typed answers the era None (§2.12 safe
+ * direction, never a guessed type). */
 
 static BlccNode *mk_builtin(BlccParser *p, const char *name)
 {
@@ -395,9 +390,14 @@ int blcc_vol_final_host(void *ud, const BlccNode *n)
 static int switch_label_width(BlccParser *p, BlccNode *control,
                               long *width, int *signedness)
 {
-	BlccNode *ty = promote_light(p, stmt_ety(p, control));
+	BlccNode *src = blcc_expr_type_light(p, control);
+	BlccNode *ty;
 	long sz;
 
+	if (src == 0) {
+		return 0;
+	}
+	ty = blcc_promote_light(p, blcc_unqual(src));
 	if (ty == 0 || ty->kind != BLCC_AST_BUILTIN_TYPE) {
 		return 0;
 	}
@@ -409,7 +409,7 @@ static int switch_label_width(BlccParser *p, BlccNode *control,
 	if (strcmp(ty->text, "__int128") == 0
 	    || strcmp(ty->text, "unsigned " "__int128") == 0) {
 		*width = 128;
-		*signedness = !is_unsigned_name(ty->text);
+		*signedness = !blcc_is_unsigned_name(ty->text);
 		return 1;
 	}
 	sz = blcc_type_size_of(ty->text);
@@ -417,7 +417,7 @@ static int switch_label_width(BlccParser *p, BlccNode *control,
 		return 0;
 	}
 	*width = 8 * sz;
-	*signedness = !is_unsigned_name(ty->text);
+	*signedness = !blcc_is_unsigned_name(ty->text);
 	return 1;
 }
 
@@ -425,16 +425,8 @@ static int switch_label_width(BlccParser *p, BlccNode *control,
  * spelling is the native __int128 identity (the era's own arithmetic). */
 static long wrapw(long v, long wbits, int signed_)
 {
-	__int128_t w = (__int128_t)v;
-
-	if (wbits >= 128) {
-		return v;
-	}
-	w &= (((__int128_t)1) << wbits) - 1;
-	if (signed_ && wbits > 0 && (w >> (wbits - 1)) != 0) {
-		w -= ((__int128_t)1) << wbits;
-	}
-	return (long)w;
+	return (long)(long long)(unsigned __int128)blcc_wrapw(
+	    (__int128_t)v, (int)wbits, signed_);
 }
 
 /* era _case_to_control: convert a label to the innermost open switch
