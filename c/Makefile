@@ -29,6 +29,12 @@ PP_OBJS := $(BUILD)/pp_text.o $(BUILD)/pp_eval.o $(BUILD)/pp_expand.o \
            $(BUILD)/pp_predefines.o $(BUILD)/pp_include.o \
            $(BUILD)/preprocessor.o
 
+# T5a wiring (lead ruling, MC 13792 phase 2 / card 13831): the TYPE
+# SYSTEM sources (§3 PARSER-SEMA row, type half) join the SAME seam —
+# same flags, TEST binary only; c/build/blcc keeps the T1 skeleton face
+# until the T8 driver.
+TY_OBJS := $(BUILD)/types.o $(BUILD)/type_layout.o
+
 all: $(BUILD)/blcc $(BUILD)/test_main
 
 $(BUILD):
@@ -46,7 +52,8 @@ $(BUILD)/blcc: $(BUILD)/main.o
 $(BUILD)/main_test.o: src/main.c | $(BUILD)
 	$(CC) $(CFLAGS) $(INCLUDES) -Dmain=blcc_skel_main -c $< -o $@
 
-$(BUILD)/test_main: $(BUILD)/main_test.o $(BUILD)/test_main.o $(FOUND_OBJS) $(LEX_OBJS) $(PP_OBJS)
+$(BUILD)/test_main: $(BUILD)/main_test.o $(BUILD)/test_main.o $(FOUND_OBJS) \
+                $(LEX_OBJS) $(PP_OBJS) $(TY_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@
 
 test: all
