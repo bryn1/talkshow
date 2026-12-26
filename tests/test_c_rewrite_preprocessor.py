@@ -62,10 +62,17 @@ BUILD = os.path.join(C_DIR, "build")
 TEST_MAIN = os.path.join(BUILD, "test_main")
 
 # The §3 PREPROC row's file set (files not named never exist).
+# HY1 (MC 13792 phase-2 hygiene sweep / card 13840): the row's
+# scheduled concern splits — §3 names all files now.
 NAMED = [
     "c/include/blcc/preprocessor.h",
-    "c/src/preprocessor.c", "c/src/pp_text.c", "c/src/pp_include.c",
-    "c/src/pp_expand.c", "c/src/pp_eval.c", "c/src/pp_predefines.c",
+    "c/src/preprocessor.c", "c/src/pp_directives.c", "c/src/pp_define.c",
+    "c/src/pp_dump.c",
+    "c/src/pp_text.c", "c/src/pp_tok.c", "c/src/pp_emit.c",
+    "c/src/pp_include.c",
+    "c/src/pp_expand.c", "c/src/pp_macros.c", "c/src/pp_args.c",
+    "c/src/pp_subst.c", "c/src/pp_builtin.c",
+    "c/src/pp_eval.c", "c/src/pp_eval_num.c", "c/src/pp_predefines.c",
     "c/data/predefines.inc", "scripts/gen_predefines_table.py",
 ]
 

@@ -20,14 +20,24 @@ FOUND_OBJS := $(BUILD)/context.o $(BUILD)/arena.o $(BUILD)/diagnostic.o \
 # T3 wiring (lead ruling, MC 13792 phase 2): the LEXER-AST sources (§3
 # row) join the SAME seam — same flags, TEST binary only; c/build/blcc
 # keeps the T1 skeleton face until the T8 driver.
-LEX_OBJS := $(BUILD)/lexer.o $(BUILD)/ast.o
+# HY1 (card 13840): the row's scanner split (lex_tables/lex_number/
+# lex_literal, DESIGN §3) joins the SAME seam.
+LEX_OBJS := $(BUILD)/lexer.o $(BUILD)/lex_tables.o $(BUILD)/lex_number.o \
+            $(BUILD)/lex_literal.o $(BUILD)/ast.o
 
 # T4 wiring (lead ruling, MC 13792 phase 2): the PREPROC sources (§3
 # PREPROC row) join the SAME seam — same flags, TEST binary only;
 # c/build/blcc keeps the T1 skeleton face until the T8 driver.
-PP_OBJS := $(BUILD)/pp_text.o $(BUILD)/pp_eval.o $(BUILD)/pp_expand.o \
+# HY1 (card 13840): the row's scheduled concern splits (pp_directives/
+# pp_define/pp_dump, pp_macros/pp_args/pp_subst/pp_builtin,
+# pp_tok/pp_emit, pp_eval_num — DESIGN §3) join the SAME seam.
+PP_OBJS := $(BUILD)/pp_text.o $(BUILD)/pp_tok.o $(BUILD)/pp_emit.o \
+           $(BUILD)/pp_eval.o $(BUILD)/pp_eval_num.o \
+           $(BUILD)/pp_expand.o $(BUILD)/pp_macros.o $(BUILD)/pp_args.o \
+           $(BUILD)/pp_subst.o $(BUILD)/pp_builtin.o \
            $(BUILD)/pp_predefines.o $(BUILD)/pp_include.o \
-           $(BUILD)/preprocessor.o
+           $(BUILD)/preprocessor.o $(BUILD)/pp_directives.o \
+           $(BUILD)/pp_define.o $(BUILD)/pp_dump.o
 
 # T5a wiring (lead ruling, MC 13792 phase 2 / card 13831): the TYPE
 # SYSTEM sources (§3 PARSER-SEMA row, type half) join the SAME seam —

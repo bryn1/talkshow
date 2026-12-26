@@ -1,11 +1,13 @@
 /*
- * c/src/pp_eval.c — the `#if` constant-expression evaluator (the
- * blcc/pp_eval.py law; M8 T4, MC 13792). Concern unchanged: an ALREADY
- * EXPANDED token list -> truth value. Pure: no file IO, no macro table.
- * reason: one concern (the era pp_eval port); the precedence/climb
- * tables and the literal-number model are inseparable from the walk;
- * the MC 13792 sweep schedules the split into pp_eval_parse/pp_eval_num
- * as T5 follow-up work.
+ * c/src/pp_eval.c — the `#if` constant-expression evaluator: the
+ * precedence-climb walk (the era pp_eval.py parser core; M8 T4,
+ * MC 13792). Post-sweep face (MC 13792 phase-2 hygiene sweep / card
+ * 13840 — the split this file's header SCHEDULED as
+ * "pp_eval_parse/pp_eval_num", now executed with the WALK file keeping
+ * the row name pp_eval.c and the literal-number model split to
+ * pp_eval_num.c; DESIGN-v2 §3 PREPROC row names both): an ALREADY
+ * EXPANDED token list -> truth value. Pure: no file IO, no macro
+ * table.
  *
  * Model (era docstring ported): 64-bit two's complement, EVERY rank
  * 64-wide (gcc cpp computes int at 64 — `0x7fffffff + 1 < 0` is FALSE
@@ -24,23 +26,11 @@
 
 extern size_t strlen(const char *s);
 extern int strcmp(const char *a, const char *b);
-
-typedef struct EV { long v; int u; } EV;
-
-typedef struct EVP {
-	BlccCtx *c;
-	const char **toks;
-	long n, i;
-	const char *path;
-	long line;
-	int rc;
-} EVP;
-
 static EV expr(EVP *p, long min_prec);
 static EV unary(EVP *p);
 static EV primary(EVP *p);
 
-static void perr(EVP *p, const char *msg, const char *found)
+void pp_ev_err(EVP *p, const char *msg, const char *found)
 {
 	if (p->rc)
 		return;
@@ -52,19 +42,6 @@ static void perr(EVP *p, const char *msg, const char *found)
 static const char *peek(EVP *p)
 {
 	return p->i < p->n ? p->toks[p->i] : 0;
-}
-
-static int is_hexe(int b)
-{
-	return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f')
-		|| (b >= 'A' && b <= 'F');
-}
-
-static long hexe(int b)
-{
-	if (b <= '9')
-		return b - '0';
-	return (b & 0xF) + 9;
 }
 
 static int prec_of(const char *t) /* _PREC; -1 = not a binary op */
@@ -86,7 +63,7 @@ static int truth(EV a)
 	return a.v != 0;
 }
 
-static EV zero(void)
+EV pp_ev_zero(void)
 {
 	EV r;
 	r.v = 0;
@@ -158,9 +135,9 @@ static EV binop(EVP *p, const char *op, EV a, EV b)
 		unsigned long ma, mb, qm, q;
 		int sa, sb;
 		if (ub == 0) {
-			perr(p, "division by zero in #if",
+			pp_ev_err(p, "division by zero in #if",
 			    pp_sp_of(p->c, p->toks, 0, p->n));
-			return zero();
+			return pp_ev_zero();
 		}
 		sa = u ? 0 : (a.v < 0);          /* per the CONVERTED pair */
 		sb = u ? 0 : (b.v < 0);
@@ -182,199 +159,16 @@ static EV binop(EVP *p, const char *op, EV a, EV b)
 	if (strcmp(op, "^") == 0) {
 		r.v = (long)(ua ^ ub); r.u = u; return r;
 	}
-	perr(p, "unknown operator", op);
-	return zero();
-}
-
-/* era _number: suffix walk, base by prefix, 64-bit wrap with the
- * decimal too-loud row (hex/oct/bin wrap silently — gcc cpp probe). */
-static EV number(EVP *p, const char *raw)
-{
-	EV r = zero();
-	long j = (long)strlen(raw);
-	long lcount = 0, k, base = 10;
-	int u = 0, bad = 0, overflow = 0;
-	unsigned long v = 0;
-	const char *body;
-	while (j > 0) {
-		char c = raw[j - 1];
-		if (c != 'u' && c != 'U' && c != 'l' && c != 'L')
-			break;
-		if (c == 'u' || c == 'U') {
-			if (u) {
-				perr(p, "bad integer suffix", raw);
-				return r;
-			}
-			u = 1;
-		} else {
-			lcount++;
-			if (lcount > 2) {
-				perr(p, "bad integer suffix", raw);
-				return r;
-			}
-		}
-		j--;
-	}
-	body = blcc_arena_strdup(&p->c->arena, raw, (size_t)j);
-	if (j == 0)
-		bad = 1;
-	else if (j >= 2 && body[0] == '0' && (body[1] == 'x' || body[1] == 'X'))
-		base = 16;
-	else if (j >= 2 && body[0] == '0' && (body[1] == 'b' || body[1] == 'B'))
-		base = 2;
-	else if (j > 1 && body[0] == '0')
-		base = 8;
-	else
-		base = 10;
-	{
-		long start = base == 10 ? 0 : (base == 8 ? 1 : 2);
-		if (base != 10 && j <= 2)
-			bad = 1;                 /* "0x"/"0b": no payload */
-		for (k = start; !bad && k < j; k++) {
-			char c = body[k];
-			int d;
-			if (c >= '0' && c <= '9')
-				d = c - '0';
-			else if (c >= 'a' && c <= 'f')
-				d = c - 'a' + 10;
-			else if (c >= 'A' && c <= 'F')
-				d = c - 'A' + 10;
-			else
-				d = 99;
-			if (d >= base)
-				bad = 1;
-			else if (base != 10)
-				v = v * (unsigned long)base
-				    + (unsigned long)d;
-			else {
-				if (v > (~0UL - (unsigned long)d) / 10UL)
-					overflow = 1;
-				v = v * 10UL + (unsigned long)d;
-			}
-		}
-	}
-	if (bad) {
-		perr(p, "invalid pp-number", raw);
-		return r;
-	}
-	if (overflow) {
-		perr(p, "integer constant is too large for its type", raw);
-		return r;
-	}
-	if (!u && v > 0x7FFFFFFFFFFFFFFFUL)
-		u = 1;                         /* too big for signed 64 */
-	r.v = (long)v;
-	r.u = u;
-	return r;
-}
-
-/* era _char: bytes_ law; a single byte >= 0x80 signs (gcc '\xff'==-1);
- * multi packs v = v<<8|b (pack streaming — era's exact loop reduced to
- * its low-64 effect). */
-static EV charc(EVP *p, const char *raw)
-{
-	EV r = zero();
-	BlccCtx *c = p->c;
-	size_t l = strlen(raw);
-	const char *body;
-	size_t bl, i = 0;
-	long nb = 0;
-	unsigned long pack = 0, first = 0;
-	body = blcc_arena_strdup(&c->arena, raw + 1,
-	    (l >= 2 && raw[l - 1] == '\'') ? l - 2 : l - 1);
-	bl = strlen(body);
-	if (bl == 0) {
-		perr(p, "empty character constant", raw);
-		return r;
-	}
-	while (i < bl) {
-		unsigned long byte;
-		if (body[i] != '\\') {
-			byte = (unsigned char)body[i];
-			i++;
-			if (nb == 0)
-				first = byte;
-			pack = (pack << 8) | (byte & 0xFFUL);
-			nb++;
-			continue;
-		}
-		i++;
-		if (i >= bl) {
-			perr(p, "unterminated escape in character constant",
-			    raw);
-			return r;
-		}
-		{
-			char e = body[i];
-			int esc = -1;
-			if (e == 'n') esc = 10;
-			else if (e == 't') esc = 9;
-			else if (e == 'r') esc = 13;
-			else if (e == 'a') esc = 7;
-			else if (e == 'b') esc = 8;
-			else if (e == 'f') esc = 12;
-			else if (e == 'v') esc = 11;
-			else if (e == '\\') esc = 92;
-			else if (e == '\'') esc = 39;
-			else if (e == '"') esc = 34;
-			else if (e == '?') esc = 63;
-			if (esc >= 0) {
-				i++;
-				byte = (unsigned long)esc;
-			} else if (e == 'x') {
-				size_t q = i + 1;
-				unsigned long val = 0;
-				while (q < bl && is_hexe((unsigned char)body[q])) {
-					val = val * 16UL
-					    + (unsigned long)hexe(body[q]);
-					q++;
-				}
-				if (q == i + 1) {
-					perr(p, "\\x needs a hex digit", raw);
-					return r;
-				}
-				i = q;
-				byte = val & 0xFFUL;
-			} else if (e >= '0' && e <= '7') {
-				size_t q = i;
-				unsigned long val = 0;
-				while (q < bl && q - i < 3 && body[q] >= '0'
-				    && body[q] <= '7') {
-					val = val * 8UL
-					    + (unsigned long)(body[q] - '0');
-					q++;
-				}
-				i = q;
-				byte = val & 0xFFUL;
-			} else {
-				char fnd[3];
-				fnd[0] = '\\';
-				fnd[1] = e;
-				fnd[2] = '\0';
-				perr(p, "unknown escape",
-				    blcc_arena_strdup(&c->arena, fnd, 2));
-				return r;
-			}
-			if (nb == 0)
-				first = byte;
-			pack = (pack << 8) | (byte & 0xFFUL);
-			nb++;
-		}
-	}
-	if (nb == 1) {
-		r.v = first < 0x80UL ? (long)first : (long)first - 0x100;
-		return r;
-	}
-	r.v = (long)pack;
-	return r;
+	pp_ev_err(p, "unknown operator", op);
+	return pp_ev_zero();
 }
 
 static EV primary(EVP *p)
 {
-	EV r = zero();
+	EV r = pp_ev_zero();
 	const char *t = peek(p);
 	if (t == 0) {
-		perr(p, "the #if expression ends after a binary operator",
+		pp_ev_err(p, "the #if expression ends after a binary operator",
 		    "");
 		return r;
 	}
@@ -387,23 +181,23 @@ static EV primary(EVP *p)
 		if (peek(p) != 0 && strcmp(peek(p), ")") == 0)
 			p->i++;
 		else
-			perr(p, "unbalanced parentheses", "(");
+			pp_ev_err(p, "unbalanced parentheses", "(");
 		return v;
 	}
 	p->i++;
 	if (t[0] >= '0' && t[0] <= '9')
-		return number(p, t);
+		return pp_ev_number(p, t);
 	if (t[0] == '\'')
-		return charc(p, t);
+		return pp_ev_charc(p, t);
 	if (t[0] == '"') {
-		perr(p, "string literal is not valid in a #if expression",
+		pp_ev_err(p, "string literal is not valid in a #if expression",
 		    t);
 		return r;
 	}
 	if ((t[0] >= 'a' && t[0] <= 'z') || (t[0] >= 'A' && t[0] <= 'Z')
 	    || t[0] == '_')
-		return zero();                 /* undefined identifier -> 0 */
-	perr(p, "missing binary operator before token", t);
+		return pp_ev_zero();                 /* undefined identifier -> 0 */
+	pp_ev_err(p, "missing binary operator before token", t);
 	return r;
 }
 
@@ -466,10 +260,10 @@ static EV expr(EVP *p, long min_prec)
 			if (p->rc)
 				return mid;
 			if (peek(p) == 0 || strcmp(peek(p), ":") != 0) {
-				perr(p,
+				pp_ev_err(p,
 				    "missing ':' after conditional operator",
 				    peek(p) ? peek(p) : "None");
-				return zero(); /* era str(None) found face */
+				return pp_ev_zero(); /* era str(None) found face */
 			}
 			p->i++;
 			last = expr(p, 0);
@@ -516,14 +310,14 @@ int pp_eval_tokens(BlccCtx *c, const char **toks, long n,
 	p.line = line;
 	p.rc = 0;
 	if (keep.n == 0) {
-		perr(&p, "the #if expression has no tokens", "");
+		pp_ev_err(&p, "the #if expression has no tokens", "");
 		return 2;
 	}
 	v = expr(&p, 0);
 	if (p.rc)
 		return 2;
 	if (p.i != p.n) {
-		perr(&p, "missing binary operator before token",
+		pp_ev_err(&p, "missing binary operator before token",
 		    p.toks[p.i]);
 		return 2;
 	}

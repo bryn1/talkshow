@@ -185,4 +185,116 @@ long pp_cond_base(Pp *pp);
 int pp_eval_directive(Pp *pp, const char *path, long ln,
                       PpTokVec *toks, long i0, long *taken_out);
 
+/* ---- the sweep-split shared surface (MC 13792 phase-2 hygiene
+ * sweep / card 13840: the PREPROC row's scheduled concern splits,
+ * all named in DESIGN-v2 §3; the header-idiom above — shared types
+ * live HERE, not in a new header). ---- */
+
+/* Per-file label/forced state (era `st`): preprocessor.c owns the
+ * cursor, pp_directives.c drives it (#line rewrites label/forced). */
+typedef struct Code {
+	const char *label;
+	long forced;               /* -1 = unset (era None) */
+} Code;
+
+/* pp_directives.c — the directive dispatch (era _directive). */
+int pp_directive(Pp *pp, Code *st, const char *base_dir, long ln,
+                 PpTokVec *toks, long i0);
+
+/* pp_define.c — THE shared #define/#undef readers: the directive
+ * dispatch AND the -D/-U application order (preprocessor.c apply_cli)
+ * ride the SAME law (libcpp synthetic-line, MC 12456/12458/12465). */
+int pp_do_define(Pp *pp, const char *path, long ln, PpTokVec *toks,
+                 long i0, const char *warn_ctx, const char *name_msg);
+int pp_do_undef(Pp *pp, const char *path, long ln, PpTokVec *toks,
+                long i0, const char *msg, const char *ctx);
+
+/* pp_text.c — byte predicates (era charclasses, byte model): the
+ * membership helper + the whitespace set (the era str.strip()/\s ASCII
+ * half) + the ident-class members. pp_is_ws/pp_is_id above are the
+ * fullmatch faces. */
+int pp_in_set(const char *set, int b);
+int pp_ident_cont(int b);
+int pp_ident_start(int b);
+extern const char WS_SET[];
+
+/* pp_text.c — item vec helpers (arena copy-doubling, member-wise;
+ * beside pp_iv_push above): extend(dst, src) appends a copy, copy is
+ * the member-wise shallow bind (era `dst = src`), trim_ends strips
+ * whitespace items both ends (era _strip_empty law). */
+void pp_iv_extend(BlccCtx *c, PpItVec *dst, PpItVec *src);
+void pp_iv_copy(PpItVec *dst, PpItVec *src);
+void pp_iv_trim_ends(PpItVec *a);
+
+/* pp_args.c — the group vec (era list-of-groups) + construction. */
+typedef struct PpGrpVec { PpItVec *v; long n, cap; } PpGrpVec;
+
+void pp_grp_new(PpGrpVec *g);
+void pp_grp_open(BlccCtx *c, PpGrpVec *g);
+
+/* pp_args.c — parameter laws + argument collection (era pp_args.py:
+ * named_start, the _param_usage raw law, the paren matcher with the
+ * C-vs-GNU separator law, the checks, the prescan with the empty-arg
+ * guard re-run). in_one: membership of t in the punct-set (protect /
+ * separator arms). */
+long pp_named_start(PpMacro *m);
+int pp_param_is_raw(PpMacro *m, const char *name);
+int pp_in_one(const char *set, const char *t);
+int pp_collect_args(Pp *pp, PpItVec *cur, long open_i, PpMacro *m,
+                    PpMoreFn more, void *more_arg, const char *path,
+                    long line, PpGrpVec *gs, long *close);
+int pp_check_args(Pp *pp, PpGrpVec *gs, PpMacro *m, const char *path,
+                  long line);
+int pp_prescan_args(Pp *pp, PpGrpVec *gs, PpMacro *m,
+                    const char *path, long line, PpMoreFn more,
+                    void *more_arg, int protect);
+
+/* pp_macros.c — hidden-name-set (blue paint) laws: membership +
+ * union (era frozenset; arena result, *out = length). */
+int pp_set_has(const char **v, long n, const char *t);
+const char **pp_set_union(BlccCtx *c, const char **a, long na,
+                          const char **b, long nb, long *out);
+
+/* pp_subst.c — parameter substitution into the replacement list
+ * (stringify-before-paste markers + paste across stringify
+ * boundaries; era _substitute). */
+int pp_substitute(Pp *pp, PpMacro *m, PpItVec *args, long n_args,
+                  const char *path, long line, PpItVec *subst);
+
+/* pp_builtin.c — the builtin use-site hook (era hooks/ package,
+ * R18/R19): answers the painted item at cur[i] into `repl`, setting
+ * *consumed; _Pragma re-enters pp_expand_items. */
+int pp_builtin_hook(Pp *pp, PpMacro *m, PpItVec *cur, long i,
+                    const char *path, long line, PpMoreFn more,
+                    void *more_arg, PpItVec *repl, long *consumed);
+
+/* pp_expand.c — THE cursor chain (era Expander.expand): prescan →
+ * lookup → substitute → paste rescan, splice + head rescan; the
+ * hidden set is this frame's paint. */
+int pp_expand_items(Pp *pp, PpItVec *in, const char **hidden,
+                    long nh, const char *path, long line,
+                    PpMoreFn more, void *more_arg, int protect,
+                    PpPeekFn peek, void *peek_arg, PpItVec *out);
+
+/* pp_eval.c / pp_eval_num.c — the #if evaluator shared types +
+ * faces (walk in pp_eval.c; literal-number + char model in
+ * pp_eval_num.c). EV = (bits, u) (the era _V with every rank 64-wide,
+ * the disclosed reading); pp_ev_err is the ONE error channel (first
+ * error wins). */
+typedef struct EV { long v; int u; } EV;
+
+typedef struct EVP {
+	BlccCtx *c;
+	const char **toks;
+	long n, i;
+	const char *path;
+	long line;
+	int rc;
+} EVP;
+
+void pp_ev_err(EVP *p, const char *msg, const char *found);
+EV pp_ev_zero(void);
+EV pp_ev_number(EVP *p, const char *raw);
+EV pp_ev_charc(EVP *p, const char *raw);
+
 #endif /* BLCC_PREPROCESSOR_H */

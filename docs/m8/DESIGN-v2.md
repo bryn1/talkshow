@@ -112,8 +112,8 @@ BC-2 corpus: cross the Python/C divide only inside pytest harnesses, never at ru
 | PY-HYGIENE | `blcc/lexer.py` (split), `blcc/pp_predefines_data.py` (regenerated), `scripts/gen_predefines_table.py`, `tests/test_m8_hygiene_rows.py` | T0 | — (first, parallel-safe) | [type:code] Python |
 | C-SKELETON | `c/Makefile`, `c/src/main.c`, `c/src/test_main.c`, `scripts/harvest_asm_golden.py`, `tests/fixtures/m8_asm_golden/`, `tests/test_c_rewrite_baseline.py`, `.gitignore` | T1 | T0 (same generator) | [type:code], [type:test] |
 | FOUNDATION | `c/include/blcc/{blcc,arena,diagnostic,source,argv}.h`, `c/src/{context,arena,diagnostic,source,argv}.c` | T2 | T1 | [type:code] |
-| LEXER-AST | `c/include/blcc/{token,ast}.h`, `c/src/{lexer,ast}.c` | T3 | T2 | [type:code], [type:test] |
-| PREPROC | `c/include/blcc/preprocessor.h`, `c/src/{preprocessor,pp_text,pp_include,pp_expand,pp_eval,pp_predefines}.c`, `c/data/predefines.inc` | T4 | T2 | [type:code], [type:test] |
+| LEXER-AST | `c/include/blcc/{token,ast}.h`, `c/src/{lexer,lex_tables,lex_number,lex_literal,ast}.c` | T3 (HY1 sweep: the scheduled table/scan split landed, card 13840) | T2 | [type:code], [type:test] |
+| PREPROC | `c/include/blcc/preprocessor.h`, `c/src/{preprocessor,pp_directives,pp_define,pp_dump,pp_text,pp_tok,pp_emit,pp_include,pp_expand,pp_macros,pp_args,pp_subst,pp_builtin,pp_eval,pp_eval_num,pp_predefines}.c`, `c/data/predefines.inc` | T4 (HY1 sweep: the scheduled concern splits landed, card 13840) | T2 | [type:code], [type:test] |
 | PARSER-SEMA | `c/include/blcc/{parser,types}.h`, `c/src/{parser,parser_decl,parser_stmt,expr_parser,parse_fold,types,type_layout}.c` | T5 (WAVE T5a–T5e) | T3, T4 | [type:code], [type:test] |
 | CODEGEN-TEXT | `c/include/blcc/codegen.h`, `c/src/{codegen,codegen_stmt,codegen_tail,data}.c` | T6 (WAVE T6a–T6c) | T5 | [type:code], [type:test] |
 | EXPRASM-RUNTIME | `c/src/{expr_codegen,expr_emit_tail,asm_subst,asm_gen,runtime}.c`, `c/data/runtime_asm.inc`, `c/data/builtins_table.inc` (DELTA), `scripts/gen_c_runtime.py` | T7 (WAVE T7a–T7c) | T6 | [type:code], [type:test] |
@@ -137,7 +137,23 @@ statement emitters, T6a), `codegen_tail.c` (calls/labels/sections remainder, T6b
 when the slice law demands). The seam was FILE-level, not header-level: `parser.h` serves
 `parser.c`/`parser_decl.c`/`parser_stmt.c`; `codegen.h` serves `codegen.c`/`codegen_stmt.c`/
 `codegen_tail.c` AND carries the emitter entry points `codegen.c` calls into `expr_codegen.c`/
-`expr_emit_tail.c` (the one named codegen-surface header). No new header is named or needed.
+`expr_emit_tail.c` (the one named codegen-surface header). No new header is named or needed. HY1 sweep honoured (MC 13792 phase 2 / card 13840 — the splits the T3/T4 header
+reason lines SCHEDULED, now executed; every file ≤400 LOC, the reason lines removed with the
+schedule discharged): the LEXER-AST row gains `lex_tables.c` (the scan tables: keyword set,
+charclasses, §2.3 escape map, kind names), `lex_number.c` (the §2.1 suffix-typing chain + number
+scan), `lex_literal.c` (the §2.3 escape core + literal scan + juxtaposed-string merge); `lexer.c`
+keeps the token vector, §8 lex channel, punct classifier (PUNCT rides its matcher) and the
+tokenize driver. The PREPROC row gains `pp_directives.c` (conditional stack + directive
+dispatch + defined-pass), `pp_define.c` (THE shared #define/#undef readers + redefinition law —
+the dispatch AND apply_cli ride them), `pp_dump.c` (the ppdefs dump face), `pp_tok.c` (tokenizer
++ pass-0/pass-1 logical lines), `pp_emit.c` (the -E serializer + CLI operand merger),
+`pp_macros.c` (macro hash map + hidden-set laws — pure state), `pp_args.c` (parameter laws +
+argument collection), `pp_subst.c` (substitute/stringify/paste laws), `pp_builtin.c` (builtin
+use-site hooks; the _Pragma arm re-enters the ONE cursor), `pp_eval_num.c` (the #if
+literal-number + char model; the scheduled "pp_eval_parse" half keeps the row name `pp_eval.c` —
+the precedence walk). The seam was FILE-level again: `token.h` gained the LEXER-AST row's
+internal shared surface (the preprocessor.h idiom); `preprocessor.h` serves all sixteen PREPROC
+files; no new header named or needed.
 
 ## 4. Interfaces — the headers, with function signatures
 

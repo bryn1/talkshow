@@ -68,4 +68,53 @@ const char *blcc_tok_itype(const Tok *t);
  * era does not re-decode; the corner is disclosed in T3-evidence). */
 char *blcc_lex_str_value(BlccCtx *c, const Tok *t, size_t *out_len);
 
+/* ---- internal shared surface (the §3 LEXER-AST row's four .c files,
+ * named by the MC 13792 phase-2 hygiene sweep / card 13840; the §3
+ * "files not named never exist" law, and preprocessor.h's precedent:
+ * the row's shared types live HERE, not in a new header). These are
+ * NOT the product face — blcc_lex et al. above remain the only
+ * documented entry points; consumers outside the row use nothing
+ * below. ---- */
+
+/* lexer.c — token vector (arena copy-doubling, §4.9 no struct
+ * assignment: tok_set is member-wise) + the §8 lex channel + slice
+ * copy. */
+typedef struct TokVec {
+	Tok *v;
+	long n, cap;
+} TokVec;
+
+void tok_set(Tok *d, const Tok *s);
+Tok *tok_push(BlccCtx *c, TokVec *tv);
+void lex_err(BlccCtx *c, const BlccSrc *src, long line, long col,
+             const char *found, const char *msg);
+const char *slice_cp(BlccCtx *c, const char *t, long n, long a, long b);
+
+/* lex_tables.c — the charclass tables (the era charclass strings;
+ * c_in/hexv are their membership/value helpers) + the keyword and
+ * §2.3 escape lookups. */
+extern const char DIGITS[];
+extern const char HEXD[];
+extern const char OCTD[];
+extern const char ID_START[];
+extern const char ID_CHARS[];
+extern const char WS[];
+extern const char UL[];
+extern const char EXP[];
+extern const char PM[];
+
+int c_in(const char *set, char c);
+long hexv(char ch);
+int kw_hit(const char *w, long n);
+int esc_simple(char e);
+char esc_byte(long v);
+
+/* lex_number.c / lex_literal.c — the scanner arms: append tokens to
+ * tv, return the resume index (tokenize law). */
+long scan_number(BlccCtx *c, const BlccSrc *src, long lno,
+                 const char *t, long n, long start, TokVec *tv);
+long scan_literal(BlccCtx *c, const BlccSrc *src, long lno,
+                  const char *t, long n, long start, TokVec *tv);
+void merge_juxt(BlccCtx *c, TokVec *tv);
+
 #endif /* BLCC_TOKEN_H */

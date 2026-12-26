@@ -55,9 +55,12 @@ BUILD = os.path.join(C_DIR, "build")
 TEST_MAIN = os.path.join(BUILD, "test_main")
 
 # The §4.2 / §3 LEXER-AST file set (files not named never exist).
+# HY1 (MC 13792 phase-2 hygiene sweep / card 13840): the row's
+# scheduled table/scan split — §3 names all four .c files now.
 NAMED = [
     "c/include/blcc/token.h", "c/include/blcc/ast.h",
-    "c/src/lexer.c", "c/src/ast.c",
+    "c/src/lexer.c", "c/src/lex_tables.c", "c/src/lex_number.c",
+    "c/src/lex_literal.c", "c/src/ast.c",
 ]
 
 ORACLE_FILE = "differential.c"
