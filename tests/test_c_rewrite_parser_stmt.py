@@ -568,7 +568,14 @@ FILES = ["c/src/parser_stmt.c", "c/include/blcc/parser.h",
          "c/src/parser_stmt_width.c", "c/src/parser_stmt_body.c",
          "c/src/parser_stmt_tu.c", "c/src/parser_stmt_switch.c",
          "c/src/parser_stmt_control.c", "c/src/parser_stmt_dispatch.c"]
-GREP_SET = FILES + ["c/src/test_main.c", "c/src/parser_decl.c",
+# HY3 (card 13843): the T1 harness seam named here is the mode-face
+# family now (the split of c/src/test_main.c; DESIGN §3 C-SKELETON row).
+_HARNESS = ["c/include/blcc/harness_int.h", "c/src/test_main.c",
+            "c/src/test_foundation.c", "c/src/test_lexer.c",
+            "c/src/test_pp.c", "c/src/test_types.c", "c/src/test_ser.c",
+            "c/src/test_expr.c", "c/src/test_decl.c", "c/src/test_stmt.c",
+            "c/src/test_fold.c"]
+GREP_SET = FILES + _HARNESS + ["c/src/parser_decl.c",
                     "c/src/expr_parser.c"]
 
 

@@ -43,7 +43,9 @@ PP_OBJS := $(BUILD)/pp_text.o $(BUILD)/pp_tok.o $(BUILD)/pp_emit.o \
 # SYSTEM sources (§3 PARSER-SEMA row, type half) join the SAME seam —
 # same flags, TEST binary only; c/build/blcc keeps the T1 skeleton face
 # until the T8 driver.
-TY_OBJS := $(BUILD)/types.o $(BUILD)/type_layout.o
+# HY3 (card 13843): the row's scheduled split (type_map.c — registry +
+# §2.13 cycle guard leave the layout walk, DESIGN §3) joins the SAME seam.
+TY_OBJS := $(BUILD)/types.o $(BUILD)/type_layout.o $(BUILD)/type_map.o
 
 # T5b wiring (lead ruling, MC 13792 phase 2 / card 13832): the
 # EXPRESSION-PARSER source (§3 PARSER-SEMA row, expression half) joins
@@ -95,6 +97,16 @@ DECL_OBJS += $(BUILD)/parser_msg.o $(BUILD)/parser_tag.o \
              $(BUILD)/parse_fold_off1.o $(BUILD)/parse_fold_off2.o \
              $(BUILD)/parse_fold_text.o $(BUILD)/parse_fold_ops.o
 
+# HY3 wiring (card 13843): the harness mode-face split of test_main.c
+# (test_foundation/test_lexer/test_pp/test_types/test_ser/test_expr/
+# test_decl/test_stmt/test_fold, the shared face riding
+# c/include/blcc/harness_int.h — DESIGN §3) joins the SAME seam.
+HARNESS_OBJS := $(BUILD)/test_foundation.o $(BUILD)/test_lexer.o \
+                $(BUILD)/test_pp.o $(BUILD)/test_types.o \
+                $(BUILD)/test_ser.o $(BUILD)/test_expr.o \
+                $(BUILD)/test_decl.o $(BUILD)/test_stmt.o \
+                $(BUILD)/test_fold.o
+
 all: $(BUILD)/blcc $(BUILD)/test_main
 
 $(BUILD):
@@ -113,7 +125,8 @@ $(BUILD)/main_test.o: src/main.c | $(BUILD)
 	$(CC) $(CFLAGS) $(INCLUDES) -Dmain=blcc_skel_main -c $< -o $@
 
 $(BUILD)/test_main: $(BUILD)/main_test.o $(BUILD)/test_main.o $(FOUND_OBJS) \
-                $(LEX_OBJS) $(PP_OBJS) $(TY_OBJS) $(EXPR_OBJS) $(DECL_OBJS)
+                $(LEX_OBJS) $(PP_OBJS) $(TY_OBJS) $(EXPR_OBJS) $(DECL_OBJS) \
+                $(HARNESS_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@
 
 # Named seam (the T5c differential harness invokes `make -C c test_main`).

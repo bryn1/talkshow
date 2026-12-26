@@ -1,164 +1,33 @@
 /*
- * reason: registry + cycle guard + the layout walk are ONE concern (the
- * walk carries the guard on the registry); >400 because every law line
- * keeps its era citation comment (coding-discipline LADDER). SPLIT
- * SCHEDULED with the wave that lands the DEFERRED §1 row 9 attr rails
- * onto this walk (packed/aligned raise arms; the DEFERRED list is in
- * .tmp/T5a-evidence.md, MC 13792 T5 follow-up card): the registry +
- * guard leave to their own file then (a reason line schedules, never
- * absolves).
- * c/src/type_layout.c — the struct/union layout walk and the layout
- * table (DESIGN-v2 §4.4; M8 T5a, MC 13792). Ported surface:
- * type_map.py:1344-1534 (_struct_layout + impl: the P2-2 natural law,
- * the §2.8 union arm, the §1 row 13 FAM arm with its promoted anon
- * names, the T+7 anon promotion), :1222-1229 _malign (packed and the
- * aligned-raise arms are the DEFERRED §1 row 9 machinery — the
- * natural arm is exactly `blcc_ty_align(m.ty)`), :1271-1303 the
- * alignof struct arm, :1536-1555 _bf_unit (§1 row 12), and the §2.13
- * cycle guard :1135-1158 (the natural-pass arm needs the attr rails,
- * unreachable without them; a re-entry LOUDs exactly as the era
- * guard does for every attr-free walk). Row INSERTION ORDER is law:
+ * reason: layout_walk is ONE era law fn (the _struct_layout_impl port,
+ * type_map.py:1344-1534) whose arms are inseparable, and every law line
+ * keeps its era citation comment (coding-discipline LADDER; HY2
+ * survival precedent). HY3 (MC 13792 phase 2 / card 13843) executed the registry +
+ * cycle-guard split this file's reason line SCHEDULED — those left to
+ * type_map.c; the reason now carries the law fn, not the schedule.
+ * c/src/type_layout.c — the struct/union layout walk (DESIGN-v2
+ * §4.4; M8 T5a, MC 13792). Ported surface: type_map.py:1344-1534
+ * (_struct_layout + impl: the P2-2 natural law, the §2.8 union arm,
+ * the §1 row 13 FAM arm with its promoted anon names, the T+7 anon
+ * promotion), :1222-1229 _malign (packed and the aligned-raise arms
+ * are the DEFERRED §1 row 9 machinery — the natural arm is exactly
+ * `blcc_ty_align(m.ty)`), :1271-1303 the alignof struct arm,
+ * :1536-1555 _bf_unit (§1 row 12). Row INSERTION ORDER is law:
  * offs/bits/slots are vectors appended in the era dict/slot order —
  * the differential pins the sequence, not just the set.
  * §4.9: the §4.9(b) pair only (below); storage is the caller's arena;
- * no libc copy calls — the byte-copy walk `cp` is the ported helper.
- */
-#include "blcc/types.h"
+ * no libc copy calls — the byte-copy walk `tm_cp` (type_map.c) is
+ * the ported helper.
+ */#include "blcc/types.h"
 
 extern int strcmp(const char *a, const char *b);
-extern size_t strlen(const char *s);
 extern void sh_exit(long code); /* §4.8 halt seam (arena.c idiom) */
 
-/* ---- the map: registry + the §2.13 cycle guard --------------------------- */
-
-BlccTyMap *blcc_tm_init(BlccCtx *c)
-{
-	BlccTyMap *tm = blcc_arena_alloc(&c->arena, sizeof(BlccTyMap));
-
-	if (tm == 0) {
-		return 0; /* the §4.1 ICE already emitted + halted */
-	}
-	tm->c = c;
-	tm->defs = 0;
-	tm->guard = 0;
-	return tm;
-}
-
-static BlccTyDef *find_def(BlccTyMap *tm, const char *tag)
-{
-	BlccTyDef *d;
-
-	for (d = tm->defs; d != 0; d = d->next) {
-		if (strcmp(d->tag, tag) == 0) {
-			return d;
-		}
-	}
-	return 0;
-}
-
-static char *cp(char *d, const char *s, size_t k)
-{
-	while (k-- > 0) {
-		*d++ = *s++;
-	}
-	return d;
-}
-
-static const char *dup_tag(BlccTyMap *tm, const char *tag)
-{
-	size_t n = strlen(tag) + 1;
-	char *s = blcc_arena_alloc(&tm->c->arena, n);
-
-	if (s == 0) {
-		return 0; /* the §4.1 ICE already emitted + halted */
-	}
-	cp(s, tag, n);
-	return s;
-}
-
-int blcc_tm_fwd(BlccTyMap *tm, const char *tag)
-{
-	BlccTyDef *d = find_def(tm, tag);
-
-	if (d != 0) {
-		d->ms = 0;
-		d->n = -1; /* the era registry None: forward-declaration only */
-		return 0;
-	}
-	d = blcc_arena_alloc(&tm->c->arena, sizeof(BlccTyDef));
-	if (d == 0) {
-		return -1; /* §4.1 ICE already halted */
-	}
-	d->tag = dup_tag(tm, tag);
-	d->ms = 0;
-	d->n = -1;
-	d->is_union = 0;
-	d->next = tm->defs;
-	tm->defs = d;
-	return 0;
-}
-
-int blcc_tm_def(BlccTyMap *tm, const char *tag, int is_union,
-                const BlccTyMember *ms, int n)
-{
-	BlccTyDef *d = find_def(tm, tag);
-	BlccTyMember *copy;
-
-	if (d == 0) {
-		d = blcc_arena_alloc(&tm->c->arena, sizeof(BlccTyDef));
-		if (d == 0) {
-			return -1;
-		}
-		d->tag = dup_tag(tm, tag);
-		d->next = tm->defs;
-		tm->defs = d;
-	}
-	d->is_union = is_union; /* law-posture: the registry keys on the
-	    * TAG alone (the codegen self.structs shape); union-ness rides
-	    * the VIEW node — the entry merely remembers its last def. */
-	copy = blcc_arena_alloc(&tm->c->arena, sizeof(BlccTyMember) * (size_t)(n > 0 ? n : 1));
-	if (copy == 0) {
-		return -1;
-	}
-	cp((char *)copy, (const char *)ms, sizeof(BlccTyMember) * (size_t)n);
-	d->ms = copy;
-	d->n = n; /* n == 0 with ms != 0 is the defined-EMPTY W-S shape */
-	return 0;
-}
-
-/* ---- the §2.13 cycle guard (era _guard_layout/_release_layout) ---------- */
-
-static int guard_enter(BlccTyMap *tm, const BlccTy *ty, const BlccTy *at)
-{
-	BlccGuard *g;
-
-	for (g = tm->guard; g != 0; g = g->next) {
-		if (g->is_union == ty->is_union && strcmp(g->tag, ty->tag) == 0) {
-			static const char pre_u[] = "union ", pre_s[] = "struct ";
-			const char *pre = ty->is_union ? pre_u : pre_s;
-			blcc_diag(tm->c, "sema", at->file, at->line, at->col,
-			          ty->tag,
-			          "circular layout dependency: '%s%s' is being "
-			          "sized while its 'aligned' attribute argument "
-			          "sizes it (\u00a72.13 cycle guard)", pre, ty->tag);
-			return -1;
-		}
-	}
-	g = blcc_arena_alloc(&tm->c->arena, sizeof(BlccGuard));
-	if (g == 0) {
-		return -1; /* §4.1 ICE already halted */
-	}
-	g->tag = ty->tag;
-	g->is_union = ty->is_union;
-	g->next = tm->guard;
-	tm->guard = g;
-	return 0;
-}
-
-static void guard_exit(BlccTyMap *tm)
-{
-	tm->guard = tm->guard->next; /* the era finally-discard: BOTH exits */
-}
+/* The type_map.c row seam (HY3 split; tm_* = the row's cross-TU prefix). */
+char *tm_cp(char *d, const char *s, size_t k);
+BlccTyDef *tm_find_def(BlccTyMap *tm, const char *tag);
+int tm_guard_enter(BlccTyMap *tm, const BlccTy *ty, const BlccTy *at);
+void tm_guard_exit(BlccTyMap *tm);
 
 /* ---- the ordered result vectors (arena copy-doubling, argv.c law) ------- */
 
@@ -173,12 +42,12 @@ static int push(BlccCtx *c, char **v, int *n, int *cap, const void *item,
 			return -1; /* §4.1 ICE already halted */
 		}
 		if (*cap != 0) {
-			cp(nv, *v, esz * (size_t)*n);
+			tm_cp(nv, *v, esz * (size_t)*n);
 		}
 		*v = nv;
 		*cap = nc;
 	}
-	cp(*v + esz * (size_t)(*n), (const char *)item, esz);
+	tm_cp(*v + esz * (size_t)(*n), (const char *)item, esz);
 	(*n)++;
 	return 0;
 }
@@ -298,7 +167,7 @@ static long struct_align_walk(BlccTyMap *tm, const BlccTy *ty,
                               const BlccTy *at)
 {
 	BlccCtx *c = tm->c;
-	const BlccTyDef *d = find_def(tm, ty->tag);
+	const BlccTyDef *d = tm_find_def(tm, ty->tag);
 	long a = 1, i, u, ma;
 
 	if (d == 0 || d->n < 0) {
@@ -337,11 +206,11 @@ long blcc_ty_struct_align(BlccTyMap *tm, const BlccTy *ty, const BlccTy *at)
 {
 	long a;
 
-	if (guard_enter(tm, ty, at ? at : ty) != 0) {
+	if (tm_guard_enter(tm, ty, at ? at : ty) != 0) {
 		return -1;
 	}
 	a = struct_align_walk(tm, ty, at ? at : ty);
-	guard_exit(tm);
+	tm_guard_exit(tm);
 	return a;
 }
 
@@ -352,7 +221,7 @@ static int layout_walk(BlccTyMap *tm, const BlccTy *ty, const BlccTy *at,
                        BlccOut *o, long *total)
 {
 	BlccCtx *c = tm->c;
-	const BlccTyDef *d = find_def(tm, ty->tag);
+	const BlccTyDef *d = tm_find_def(tm, ty->tag);
 	long bit = 0, align = 1, i, msz, mal, off;
 
 	if (d == 0 || d->n < 0) {
@@ -582,17 +451,17 @@ static BlccTyLayout *layout_here(BlccTyMap *tm, const BlccTy *ty,
 		sh_exit(2);
 		return 0;
 	}
-	if (guard_enter(tm, ty, at) != 0) {
+	if (tm_guard_enter(tm, ty, at) != 0) {
 		return 0;
 	}
 	o.offs = 0; o.n_offs = 0; o.c_offs = 0;
 	o.bits = 0; o.n_bits = 0; o.c_bits = 0;
 	o.slots = 0; o.n_slots = 0; o.c_slots = 0;
 	if (layout_walk(tm, ty, at, &o, &out->total) != 0) {
-		guard_exit(tm);
+		tm_guard_exit(tm);
 		return 0;
 	}
-	guard_exit(tm);
+	tm_guard_exit(tm);
 	out->offs = o.offs; out->n_offs = o.n_offs;
 	out->bits = o.bits; out->n_bits = o.n_bits;
 	out->slots = o.slots; out->n_slots = o.n_slots;

@@ -74,7 +74,12 @@ NAMED = [
     "c/src/expr_unary.c", "c/src/expr_postfix.c", "c/src/expr_builtin.c",
     "c/src/expr_generic.c", "c/src/expr_ts.c", "c/src/expr_arith_light.c",
     "c/src/expr_type_light.c",
-    "tests/test_c_rewrite_expr_parser.py", "c/Makefile", "c/src/test_main.c",
+    "tests/test_c_rewrite_expr_parser.py", "c/Makefile",
+    # HY3 (card 13843): the T1 harness seam is the mode-face family now.
+    "c/include/blcc/harness_int.h", "c/src/test_main.c",
+    "c/src/test_foundation.c", "c/src/test_lexer.c", "c/src/test_pp.c",
+    "c/src/test_types.c", "c/src/test_ser.c", "c/src/test_expr.c",
+    "c/src/test_decl.c", "c/src/test_stmt.c", "c/src/test_fold.c",
 ]
 GREP_SET = ["c/include/blcc/parser.h", "c/src/expr_parser.c",
             "c/src/expr_what.c", "c/src/expr_lvalue.c", "c/src/expr_callable.c",

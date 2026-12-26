@@ -52,8 +52,11 @@ Stated readings (same text in the evidence file):
     order 174-185: esz first, then the None/fam arms, then _arrlen).
 
 Faces pinned (DESIGN-v2 §3 PARSER-SEMA row + §4.4, PLAN-v2 §T5a):
-  c/include/blcc/types.h, c/src/types.c, c/src/type_layout.c; wiring in
-  c/Makefile + c/src/test_main.c (the T1 pinned harness seam). The §4.4
+  c/include/blcc/types.h, c/src/types.c, c/src/type_layout.c
+  + c/src/type_map.c (HY3, card 13843: the registry + §2.13-guard split
+  the type_layout.c reason line scheduled); wiring in c/Makefile + the
+  c/src/test_main.c harness (HY3: the mode-face family, §3 C-SKELETON
+  row). The §4.4
   sketch `blcc_ty_size(BlccTy *t)` is the prose ellipsis every T-wave
   refines: the C surface carries (BlccTyMap*, ty, at) so the §8 channel
   and the struct registry have an owner, matching every other §4
@@ -84,9 +87,16 @@ TEST_MAIN = os.path.join(BUILD, "test_main")
 # furniture and carries the libc face by law).
 NAMED = [
     "c/include/blcc/types.h", "c/src/types.c", "c/src/type_layout.c",
-    "tests/test_c_rewrite_types.py", "c/Makefile", "c/src/test_main.c",
+    "c/src/type_map.c",
+    "tests/test_c_rewrite_types.py", "c/Makefile",
+    # HY3 (card 13843): the T1 harness seam is the mode-face family now.
+    "c/include/blcc/harness_int.h", "c/src/test_main.c",
+    "c/src/test_foundation.c", "c/src/test_lexer.c", "c/src/test_pp.c",
+    "c/src/test_types.c", "c/src/test_ser.c", "c/src/test_expr.c",
+    "c/src/test_decl.c", "c/src/test_stmt.c", "c/src/test_fold.c",
 ]
-GREP_SET = ["c/include/blcc/types.h", "c/src/types.c", "c/src/type_layout.c"]
+GREP_SET = ["c/include/blcc/types.h", "c/src/types.c",
+            "c/src/type_layout.c", "c/src/type_map.c"]
 
 # The expected-side typedef table is READ FROM THE ORACLE: a Parser([])
 # carries the §2.7 predefined typedef scopes (parser_core.py:46-54).
