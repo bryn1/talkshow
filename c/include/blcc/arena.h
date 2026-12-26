@@ -19,7 +19,10 @@ typedef unsigned long size_t;
 #endif
 
 typedef struct BlccArena {
-	char *base; /* caller-owned slab; the caller passes 8-aligned */
+	char *base; /* caller-owned slab; the caller passes 16-aligned
+	           * (T3g law: the §4.9 16-byte typedefs reach the arena
+	           * through BlccNode.imm; static slabs are 16-aligned by
+	           * the x86-64 psABI for objects >= 16 bytes) */
 	char *cur;  /* bump pointer */
 	char *end;
 } BlccArena;

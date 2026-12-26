@@ -29,16 +29,26 @@ enum {
 /* §4.2 struct, fields as pinned. file is a file SLOT index (§4.2 pins
  * int; the preprocessor's #line universe is T4) — blcc_lex mints 0 for
  * the primary input and diagnostics answer through BlccSrc.path.
- * imm: INT = the literal's 64-bit two's-complement pattern as `long`
- * (§4.9: no unsigned long long face; >= 2**63 arrives negative);
+ * imm (T3g, MC 13792 phase 2): INT = the literal's masked-64 pattern
+ * as `unsigned long long`, NON-NEGATIVE — the era carries integer
+ * literal VALUES as non-negative masked-64 patterns (lex_scan value =
+ * int(digits, radix) < 2**64; the era emits `0xffffffffffffffffUL` as
+ * movabsq $18446744073709551615), the BC-1 era-conformance census the
+ * T6a gate fired (7,680 literals >= 2**63 across 625/706 sealed
+ * streams). This is §4.9's ONE named exception: literal-value
+ * CARRIAGE uses unsigned long long; the §4.9 integer law (unsigned
+ * ONLY where the ported law is unsigned) stands everywhere else, and
+ * the §2.1 suffix-typing law is UNCHANGED (blcc_tok_itype).
  * CHAR = the decoded byte 0-255; every other kind = 0 (§4.9(c): the
- * FLT IEEE-bits field is FP-free-never-computed). */
+ * FLT IEEE-bits field is FP-free-never-computed). The serializer
+ * faces keep the era §dump display law (signed-64 wrap print, the
+ * era _m64 face) — carriage widened, display bytes unchanged. */
 typedef struct Tok {
 	int kind;
 	int file, line, col;   /* 1-based, the era location law */
 	const char *text;      /* arena copy of the era text face */
 	size_t len;            /* text length in bytes (NUL lives at [len]) */
-	long imm;
+	unsigned long long imm;
 } Tok;
 
 /* §4.2 signature. Splits BlccSrc text with the era raw-text law

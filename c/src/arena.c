@@ -49,9 +49,12 @@ void *blcc_arena_alloc(BlccArena *a, size_t n)
 	char *p = a->cur;
 	long avail;
 
-	/* 8-align by walk (widths in §4.9 are <= 8; pointers are 8);
-	 * the caller passed an 8-aligned base, so every block is. */
-	while (((p - a->base) & 7) != 0) {
+	/* 16-align by walk: §4.9 ACCEPTs the 16-byte builtin typedefs
+	 * (__int128_t/__uint128_t, sizeof 16) and since T3g the BlccNode
+	 * literal-value slot IS one (era-exact carriage), so every block
+	 * must satisfy C's alignment for 16-wide members; pointers and
+	 * the <=8-wide payload types align inside it. */
+	while (((p - a->base) & 15) != 0) {
 		p++;
 	}
 	avail = a->end - p;

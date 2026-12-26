@@ -86,14 +86,16 @@ static int fold_num(BlccParser *p, const BlccNode *node, Fv *out)
 	Fv v;
 
 	if (node->kind == BLCC_AST_INT_LIT) {
-		/* era _fold_num: `return node.value` — the SIGNED token
-		 * value, returned raw (fold_truthy unwraps; no leaf wrap).
-		 * A source literal's imm is always >=0 so the signed read
-		 * is identical; a SYNTHESIZED leaf (e.g. the objsize -1
-		 * sentinel) is negative and must stay negative. Literals
-		 * above 2^63-1 ride the signed-64 Tok.imm ceiling
-		 * (T5d-disclosed): no leg exercises one. */
-		v.b = (U128)((I128)(long long)node->imm);
+		/* era _fold_num: `return node.value` — the era value
+		 * returned RAW (fold_truthy unwraps; no leaf wrap). T3g:
+		 * node->imm carries the era value EXACT (__int128_t slot,
+		 * the §4.9 i128 spelling): a source literal mints
+		 * positive from the Tok masked-64 pattern; a SYNTHESIZED
+		 * leaf (the objsize -1 sentinel) arrives SIGNED from the
+		 * host and stays -1 (the T5f collision — same (pattern,
+		 * itype), two era truths — resolved: the era-exact
+		 * carrier answers BOTH). */
+		v.b = (U128)node->imm;
 		v.sgn = 1;
 		*out = v;
 		return 1;

@@ -19,7 +19,15 @@
 
 /* Serializer: one row per node, preorder, kids in the pinned era
  * child order (parser.h/expr_parser.c child law = the ast.py FIELD
- * order). The python leg mirrors this face row-for-row. */
+ * order). The python leg mirrors this face row-for-row.
+ * The era dump law: value rows print the SIGNED-64 WRAP of the era
+ * value (era _dump `_m64` / `%d`). T3g widened the imm carriage
+ * (ast.h) — these bytes do NOT change: erav() is the era _m64. */
+static long erav(__int128_t v)
+{
+	return (long)(long long)(unsigned long long)v;
+}
+
 static long ser_nk(const BlccNode *n)
 {
 	/* era _dump header law (T5d additions): EnumDecl/LabelDecl print 0
@@ -30,7 +38,7 @@ static long ser_nk(const BlccNode *n)
 		return 0;
 	}
 	if (n->kind == BLCC_AST_STMT_EXPR) {
-		return n->n_kids - (n->imm & 1);
+		return (long)(n->n_kids - (n->imm & 1));
 	}
 	if (n->kind == BLCC_AST_CASE_RANGE) {
 		return n->n_kids - 1;
@@ -51,16 +59,16 @@ void ser_node(BlccNode *n)
 		printf(" %s", n->text);
 		break;
 	case BLCC_AST_INCDEC:
-		printf(" %s %ld", n->text, n->imm);
+		printf(" %s %ld", n->text, erav(n->imm));
 		break;
 	case BLCC_AST_SELECT:
-		printf(" %ld %s", n->imm, n->text);
+		printf(" %ld %s", erav(n->imm), n->text);
 		break;
 	case BLCC_AST_INT_LIT:
-		printf(" %ld %s", n->imm, n->text);
+		printf(" %ld %s", erav(n->imm), n->text);
 		break;
 	case BLCC_AST_CHAR_LIT:
-		printf(" %ld", n->imm);
+		printf(" %ld", erav(n->imm));
 		break;
 	case BLCC_AST_STR_LIT: case BLCC_AST_WSTR_LIT:
 	case BLCC_AST_TOP_ASM: {
@@ -73,42 +81,42 @@ void ser_node(BlccNode *n)
 		break;
 	}
 	case BLCC_AST_COND:
-		printf(" %ld", n->imm);
+		printf(" %ld", erav(n->imm));
 		break;
 	case BLCC_AST_STRUCT_TYPE:
-		printf(" %s %ld", n->text, n->imm);
+		printf(" %s %ld", n->text, erav(n->imm));
 		break;
 	case BLCC_AST_ARRAY_TYPE:
-		printf(" %ld", n->imm);   /* the fam flag */
+		printf(" %ld", erav(n->imm));   /* the fam flag */
 		break;
 	case BLCC_AST_FUNC_TYPE:
-		printf(" %ld %ld", n->imm & 1, (n->imm >> 1) & 1);
+		printf(" %ld %ld", erav(n->imm & 1), erav((n->imm >> 1) & 1));
 		break;
 	case BLCC_AST_VAR_DECL:
-		printf(" %s %ld %ld", n->text, n->imm & 1,
-		    (n->imm >> 1) & 1);
+		printf(" %s %ld %ld", n->text, erav(n->imm & 1),
+		    erav((n->imm >> 1) & 1));
 		break;
 	case BLCC_AST_TYPEDEF_DECL:
 		printf(" %s", n->text);
 		break;
 	case BLCC_AST_FUNC_DECL:
-		printf(" %s %ld %ld %s", n->text, n->imm & 1,
-		    (n->imm >> 1) & 1,
+		printf(" %s %ld %ld %s", n->text, erav(n->imm & 1),
+		    erav((n->imm >> 1) & 1),
 		    (const char *[]){ "-", "inline", "static-inline",
 			"extern-inline" }[(n->imm >> 2) & 3]);
 		break;
 	case BLCC_AST_STRUCT_DECL:
-		printf(" %s %ld %ld", n->text, (n->imm >> 1) & 1,
-		    n->imm & 1);
+		printf(" %s %ld %ld", n->text, erav((n->imm >> 1) & 1),
+		    erav(n->imm & 1));
 		break;
 	case BLCC_AST_DESIG:
 		printf(" %s", n->text);
 		break;
 	case BLCC_AST_CASE:
-		printf(" %ld", n->imm);            /* the W-Z converted val */
+		printf(" %ld", erav(n->imm));      /* the W-Z converted val */
 		break;
 	case BLCC_AST_CASE_RANGE:
-		printf(" %ld %ld", n->imm, n->kids[0]->imm);
+		printf(" %ld %ld", erav(n->imm), erav(n->kids[0]->imm));
 		break;
 	case BLCC_AST_GOTO: case BLCC_AST_LABEL:
 		printf(" %s", n->text);
@@ -142,7 +150,7 @@ void ser_node(BlccNode *n)
 		for (i = 0; i < n->n_kids; i++) {
 			printf("M %s %ld",
 			    n->kids[i]->text != 0 ? n->kids[i]->text : "-",
-			    n->kids[i]->imm > 0 ? n->kids[i]->imm - 1 : -1);
+			    n->kids[i]->imm > 0 ? erav(n->kids[i]->imm - 1) : -1);
 			printf("\n");
 			ser_node(n->kids[i]->kids[0]);
 		}
@@ -151,7 +159,7 @@ void ser_node(BlccNode *n)
 	if (n->kind == BLCC_AST_ENUM_DECL) {
 		for (i = 0; i < n->n_kids; i++) {
 			printf("K %s %ld\n", n->kids[i]->text,
-			    n->kids[i]->imm);
+			    erav(n->kids[i]->imm));
 		}
 		return;
 	}

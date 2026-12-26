@@ -302,7 +302,9 @@ long scan_number(BlccCtx *c, const BlccSrc *src, long lno,
 	tk->col = (int)(start + 1);
 	tk->text = slice_cp(c, t, n, start, i);
 	tk->len = (size_t)(i - start);
-	tk->imm = (long)val; /* the 64-bit two's-complement pattern (law) */
+	tk->imm = (unsigned long long)val; /* the era value, masked-64 non-negative
+	                                    * (token.h T3g law; num_type above already
+	                                    * rejected >= 2**64, so no mask is lost) */
 	(void)ty;
 	return i;
 }

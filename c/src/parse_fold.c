@@ -14,7 +14,9 @@
  * never relied on; the era python-int semantics are restated with
  * sign-magnitude helpers over __uint128_t). The era's UNBOUNDED
  * legacy raw chains beyond 2^128 wrap mod 2^128 here (DISCLOSED
- * ceiling, same family as the signed-64 Tok.imm ceiling pinned at T5d).
+ * ceiling, same family as the signed-64 Tok.imm ceiling pinned at T5d
+ * and LIFTED at T3g — literals >= 2**63 ride the era-exact imm carrier,
+ * Blaha/.tmp/m8-build/.tmp/T3g-evidence.md).
  */
 
 #include "blcc/parser.h"

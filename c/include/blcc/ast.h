@@ -53,7 +53,16 @@ typedef struct BlccNode {
 	long n_kids, kid_cap;
 	const char *text; /* name/spelling; arena; NULL when the shape has none */
 	size_t len;       /* text bytes */
-	long imm;         /* INT/CHAR literal values (Tok.imm law) */
+	__int128_t imm;   /* T3g: INT/CHAR literal values = the era value
+	                   * EXACT (the §4.9-pinned i128 spelling of the era
+	                   * python int; Tok.imm carries the masked-64
+	                   * non-negative pattern, so a source literal mints
+	                   * positive and the host-minted objsize -1
+	                   * sentinel stays -1 — the T5f collision proof,
+	                   * resolved). Flag/width payloads on other kinds
+	                   * ride this slot as plain small ints (the long
+	                   * faces read them (long); the serializer faces
+	                   * keep the era _m64/split print, bytes unchanged). */
 } BlccNode;
 
 /* §4.2 constructor. The variadic face is PINNED here (refuse-don't-

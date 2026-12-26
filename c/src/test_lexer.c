@@ -21,12 +21,16 @@
 
 static BlccCtx g_lc; /* the lex-mode ctx, shared with print_tokline */
 
-/* The serializer the python oracle leg mirrors (kind line col len imm). */
+/* The serializer the python oracle leg mirrors (kind line col len imm).
+ * The imm print keeps the era DUMP display law — the signed-64 wrap
+ * (the python mirror maps the same way). T3g widened the Tok imm
+ * CARRIAGE to unsigned long long; these bytes do NOT change. */
 static void print_tokline(const Tok *t)
 {
 	unsigned long i;
 	printf("%s %d %d %lu %ld ", blcc_tok_kind_name(t->kind), t->line,
-	       t->col, (unsigned long)t->len, t->imm);
+	       t->col, (unsigned long)t->len,
+	       (long)(long long)(unsigned long long)t->imm);
 	for (i = 0; i < (unsigned long)t->len; i++) { printf("%02x", (unsigned char)t->text[i]); }
 	if (t->kind == BLCC_TOK_STR || t->kind == BLCC_TOK_WSTR) {
 		size_t vl = 0;

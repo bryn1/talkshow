@@ -272,23 +272,30 @@ def test_fold_signed_narrow_wrap():
 
 
 def test_fold_tok_imm_ceiling():
-    """T5f — the Tok.imm SIGNED-64 CEILING, pinned from BOTH faces.
+    """T3g — the Tok.imm U64-PATTERN CARRIER, era==c from BOTH faces.
+    (T5f pinned the signed-64 ceiling as the designed divergence;
+    this card — MC 13792 phase 2 / T3g, the BC-1 era-conformance fix
+    the T6a census demanded — lifts it, and the leg flips to the
+    era==c equality it was built to flip to.)
     Literals above 2^63-1 type unsigned on the era lexer chain
-    (lex_scan.py 243-262) and the era fold answers the EXACT
-    arbitrary-precision value (parse_fold.py 124-125, `node.value`
-    raw) — THE ORACLE TRUTH, pinned verbatim from the live era face.
-    The C Tok carries `tk->imm = (long)val` (lexer.c: the 64-bit
-    two's-complement PATTERN) and the fold INT_LIT arm reads it SIGNED
-    (the T5e fix-3 law: the synthesized objsize -1 sentinel, era-minted
-    as IntLit(-1, "unsigned long") in expr_parser.py 490-491, must stay
-    -1). So the C answer is the ceiling value — pinned below beside
-    the era truth. This is a REPRESENTATION ceiling, not foldable in
-    the named fix files: the literal 0xFFFFFFFFFFFFFFFF and the objsize
-    -1 sentinel are the SAME (pattern, itype) node in C while the era
-    VALUES differ — no fold-side read answers both. Lifting it means
-    widening Tok.imm (lexer foundation — a DEFER row, not this card;
-    a signed read flipped to unsigned today would break the pinned
-    `F s9` objsize leg). The 2^64 spelling is lex LOUD on BOTH faces,
+    (lex_scan.py 243-262) and the era fold answers the EXACT value
+    (parse_fold.py 124-125, `node.value` raw) — THE ORACLE TRUTH,
+    pinned verbatim from the live era face. The C port now carries
+    literal VALUES as the era carries them: the Tok face is
+    `unsigned long long` — the full masked-64 pattern, non-negative
+    (§4.9's ONE named exception: literal-value carriage, the BC-1/
+    era-conformance census evidence: 7,680 literals >= 2**63 across
+    625/706 sealed streams, the era printing them unsigned,
+    movabsq-style) — and the BlccNode INT/CHAR payload carries the
+    era-exact value as __int128 (the §4.9-pinned i128 spelling of the
+    era python int), so the fold INT_LIT arm answers the era value
+    EXACTLY: era==c byte-exact for the 2^63 / 2^64-1 decimal+hex
+    spellings below. The objsize -1 sentinel (era-minted IntLit(-1,
+    "unsigned long") in expr_parser.py 490-491) stays -1 — its value
+    arrives SIGNED from the host hook and the i128 carrier keeps it
+    distinct from a source literal's all-ones pattern (the T5f
+    collision proof: the SAME (pattern, itype) node, two era truths —
+    now two C patterns). The 2^64 spelling is lex LOUD on BOTH faces,
     byte-identical (the era raises at tokenize, outside the session
     face's reach, so the era row is assembled from the live DiagError).
     A literal the wrap law RE-ABSORBS (case label through to_control,
@@ -299,16 +306,15 @@ def test_fold_tok_imm_ceiling():
     exp, _ = _oracle(script)
     got, _ = _run_c(script)
     glines = got.split("\n")
-    for cid, era_ans, c_ans in (
-            ("f0", "FOLD 9223372036854775808", "FOLD -9223372036854775808"),
-            ("f1", "FOLD 18446744073709551615", "FOLD -1"),
-            ("f2", "FOLD 18446744073709551615", "FOLD -1")):
+    for cid, era_ans in (
+            ("f0", "FOLD 9223372036854775808"),
+            ("f1", "FOLD 18446744073709551615"),
+            ("f2", "FOLD 18446744073709551615")):
         row = "F " + cid
         era = exp[exp.index(row) + 1]
         c = glines[glines.index(row) + 1]
         assert era == era_ans, (cid, "era truth moved", era)
-        assert c == c_ans, (cid, "C ceiling answer moved", c)
-        assert era != c, cid  # the divergence IS the ceiling, pinned
+        assert era == c, (cid, "era!=c: the u64-pattern carrier moved", c)
     # lex boundary ABOVE the ceiling: era LOUDs at tokenize (a row the
     # shared session face cannot host — _oracle tokenizes before its
     # try); the C face byte-matches the era DiagError bytes.

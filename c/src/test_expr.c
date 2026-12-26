@@ -110,7 +110,7 @@ static int fx_fold_truthy(void *ud, const BlccNode *n, long *out)
 {
 	(void)ud;
 	if (n->kind == BLCC_AST_INT_LIT || n->kind == BLCC_AST_CHAR_LIT) {
-		*out = n->imm;
+		*out = (long)(long long)(unsigned long long)n->imm;
 		return 1;
 	}
 	return 0;

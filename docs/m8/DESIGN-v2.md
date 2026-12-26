@@ -222,7 +222,8 @@ int   blcc_argv_parse(BlccCtx *c, int argc, char **argv, BlccArgv *out); /* rc 2
 ### 4.2 LEXER-AST (`token.h`, `ast.h`)
 
 ```c
-typedef struct Tok { int kind; int file, line, col; const char *text; size_t len; long imm; } Tok;
+typedef struct Tok { int kind; int file, line, col; const char *text; size_t len;
+                     unsigned long long imm; } Tok;   /* imm law: §4.9 T3g row */
 int  blcc_lex(BlccCtx *c, const BlccSrc *src, Tok **out, int *n);   /* laws ported from
         the T0-split blcc/lexer.py; differential-pinned by tests/test_core_m2_lex.py fixtures */
 /* ast.h: tagged unions mirroring blcc/ast.py shapes: BlccTu { decls }; BlccFuncDecl
@@ -454,6 +455,7 @@ design or the LEDGER as marked).
 |---|---|---|
 | integer types char/short/int/long (+signed/unsigned), `_Bool`; widths 1/2/4/8 | ACCEPT | ARCHITECTURE §4 + M4 W2 COMMIT-0 (`_Bool`, commutative scalar-word loop) |
 | `long long` (= 8) | ACCEPT | types/type_map.py:1251 ("`long long` stays 8") |
+| `unsigned long long` — **literal-value carriage ONLY** (`Tok.imm`, the era masked-64 NON-NEGATIVE pattern) | EXCEPTION — the ONE named exception (T3g, MC 13792 phase 2) to the general unsigned/ULL-ban below: it binds everywhere else, incl. ALL arithmetic. §2.1 suffix typing UNCHANGED (`blcc_tok_itype`); the `BlccNode` literal slot carries the era value EXACT as `__int128_t` (row above) — so the host-minted objsize −1 stays distinct from a source literal's all-ones pattern (the T5f collision, resolved) | BC-1/era-conformance census (card 13844, `.tmp/T6a-census-streams.txt`): 7,680 literals ≥ 2**63 across 625 of 706 sealed streams; the era CARRIES values as non-negative masked-64 and prints them unsigned (`0xffffffffffffffffUL` → `movabsq $18446744073709551615`) — a signed-64 carrier cannot reproduce the era bytes (`.tmp/T6a-evidence.md`, `.tmp/T3g-evidence.md`) |
 | 128-bit via the builtin typedefs `__int128_t`/`__uint128_t` (sizeof 16) | ACCEPT — typedef spellings ONLY; bare `__int128` keyword spelling: DO NOT USE | parser/parser_core.py:46–54 (builtin typedefs, measured decl rc 0, sizeof 16) |
 | float / double | **REJECT-LOUD** — the compiler is FP-free | §5 GA row live at base (W18 kept the §5 sentence verbatim for FP classes) |
 | pointers; arrays rank ≥ 1 (decay, row-stride law, scaled arithmetic incl. fn-element scale-1, pointer−pointer) | ACCEPT | §4 arrays + M4 W15e E3 (scale-1) + T+21 pointer matrix |
@@ -506,7 +508,7 @@ disclosed LOUD-DIV).
 **Integer/pointer law for the port:** `long` (64-bit) is the workhorse integer — sizes, offsets,
 counts; `int` where width carries no law. NO unsigned arithmetic unless the ported Python law IS
 unsigned (blcc's signed/unsigned + promotion laws are §4/pp_eval-pinned; mixing signs in a
-comparison changes them). Fold arithmetic that exceeds 64 bits rides `__int128_t` and WRAPS at
+comparison changes them). **Named exception (T3g):** literal-value CARRIAGE — `Tok.imm` is `unsigned long long` — because the ported era law there IS unsigned (the masked-64 non-negative literal pattern, §4.9(a) exception row; BC-1 census, card 13844). The ban stands for every other face and for ALL arithmetic; display/serializer faces keep the era signed-64 wrap print (`_m64`). Fold arithmetic that exceeds 64 bits rides `__int128_t` and WRAPS at
 the measured width law (the memfold.py i128-boundary family) — never rely on signed overflow.
 Pointers are 8 bytes; pointer↔integer casts only through the pinned fn-value law (`(long)fn`
 roundtrips, W2). All growth storage is the arena (§4.1) or the static `.bss` slab (§4.8); every
