@@ -539,7 +539,18 @@ def test_malformed_loud():
     assert "needs a positive power-of-two constant" in out
 
 
-FILES = ["c/src/parser.c", "c/src/parser_decl.c", "c/include/blcc/parser.h"]
+FILES = ["c/src/parser.c", "c/src/parser_decl.c", "c/include/blcc/parser.h",
+         "c/include/blcc/parser_int.h",
+         "c/src/parser_msg.c", "c/src/parser_tag.c", "c/src/parser_fn.c",
+         "c/src/parser_layout.c",
+         "c/src/parser_decl_tok.c", "c/src/parser_decl_spec.c",
+         "c/src/parser_decl_attr.c", "c/src/parser_decl_cast.c",
+         "c/src/parser_decl_type.c", "c/src/parser_decl_tag.c",
+         "c/src/parser_decl_member.c", "c/src/parser_decl_declarator.c",
+         "c/src/parser_decl_param.c", "c/src/parser_decl_init.c",
+         "c/src/parser_decl_slots.c", "c/src/parser_decl_norm.c",
+         "c/src/parser_decl_complete.c", "c/src/parser_decl_typedef.c",
+         "c/src/parser_decl_wire.c"]
 GREP_SET = FILES + ["c/src/test_main.c"]
 
 

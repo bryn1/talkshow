@@ -562,7 +562,12 @@ def test_malformed_stmts():
     assert "expected '}', found '<eof>'" in out
 
 
-FILES = ["c/src/parser_stmt.c", "c/include/blcc/parser.h"]
+FILES = ["c/src/parser_stmt.c", "c/include/blcc/parser.h",
+         "c/include/blcc/parser_int.h",
+         "c/src/parser_stmt_util.c", "c/src/parser_stmt_type.c",
+         "c/src/parser_stmt_width.c", "c/src/parser_stmt_body.c",
+         "c/src/parser_stmt_tu.c", "c/src/parser_stmt_switch.c",
+         "c/src/parser_stmt_control.c", "c/src/parser_stmt_dispatch.c"]
 GREP_SET = FILES + ["c/src/test_main.c", "c/src/parser_decl.c",
                     "c/src/expr_parser.c"]
 

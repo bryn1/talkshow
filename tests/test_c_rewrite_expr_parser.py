@@ -69,9 +69,18 @@ TEST_MAIN = os.path.join(C_DIR, "build", "test_main")
 # The §3 row's T5b file set + the wiring the lead's brief allows.
 NAMED = [
     "c/include/blcc/parser.h", "c/src/expr_parser.c",
+    "c/include/blcc/parser_int.h",
+    "c/src/expr_what.c", "c/src/expr_lvalue.c", "c/src/expr_callable.c",
+    "c/src/expr_unary.c", "c/src/expr_postfix.c", "c/src/expr_builtin.c",
+    "c/src/expr_generic.c", "c/src/expr_ts.c", "c/src/expr_arith_light.c",
+    "c/src/expr_type_light.c",
     "tests/test_c_rewrite_expr_parser.py", "c/Makefile", "c/src/test_main.c",
 ]
-GREP_SET = ["c/include/blcc/parser.h", "c/src/expr_parser.c"]
+GREP_SET = ["c/include/blcc/parser.h", "c/src/expr_parser.c",
+            "c/src/expr_what.c", "c/src/expr_lvalue.c", "c/src/expr_callable.c",
+            "c/src/expr_unary.c", "c/src/expr_postfix.c", "c/src/expr_builtin.c",
+            "c/src/expr_generic.c", "c/src/expr_ts.c", "c/src/expr_arith_light.c",
+            "c/src/expr_type_light.c"]
 
 # Registry rows (shared script lines; the python side replays them into
 # Parser scopes exactly as the C fixture registers them).

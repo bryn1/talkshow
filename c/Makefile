@@ -49,7 +49,15 @@ TY_OBJS := $(BUILD)/types.o $(BUILD)/type_layout.o
 # EXPRESSION-PARSER source (§3 PARSER-SEMA row, expression half) joins
 # the SAME seam — same flags, TEST binary only; c/build/blcc keeps the
 # T1 skeleton face until the T8 driver.
-EXPR_OBJS := $(BUILD)/expr_parser.o
+# HY2 (card 13841): the row's scheduled concern split (expr_what/expr_lvalue/
+# expr_callable/expr_unary/expr_postfix/expr_builtin/expr_generic/expr_ts/
+# expr_arith_light/expr_type_light, DESIGN §3) joins the SAME seam.
+EXPR_OBJS := $(BUILD)/expr_parser.o $(BUILD)/expr_what.o \
+             $(BUILD)/expr_lvalue.o $(BUILD)/expr_callable.o \
+             $(BUILD)/expr_unary.o $(BUILD)/expr_postfix.o \
+             $(BUILD)/expr_builtin.o $(BUILD)/expr_generic.o \
+             $(BUILD)/expr_ts.o $(BUILD)/expr_arith_light.o \
+             $(BUILD)/expr_type_light.o
 
 # T5c wiring (lead ruling, MC 13792 phase 3 / card 13834): the
 # DECLARATION-PARSER sources (§3 PARSER-SEMA row, declaration half) join
@@ -59,8 +67,33 @@ EXPR_OBJS := $(BUILD)/expr_parser.o
 # parse_fold.py + compat_law.py + parser_core offsetof/object_size
 # resolvers + memfold.py) joins the SAME seam — same flags, TEST binary
 # only.
+# HY2 (card 13841): the row's scheduled concern split joins the SAME seam:
+# parser_msg/parser_tag/parser_fn/parser_layout (parser.c),
+# parser_decl_tok/spec/attr/cast/type/tag/member/declarator/param/init/
+# slots/norm/complete/typedef/wire (parser_decl.c), parser_stmt_util/type/
+# width/body/tu/switch/control/dispatch (parser_stmt.c), parse_fold_num/
+# compat/off1/off2/text/ops (parse_fold.c); the shared internal surface
+# rides c/include/blcc/parser_int.h (DESIGN §3).
 DECL_OBJS := $(BUILD)/parser.o $(BUILD)/parser_decl.o \
              $(BUILD)/parser_stmt.o $(BUILD)/parse_fold.o   # T5d + T5e
+DECL_OBJS += $(BUILD)/parser_msg.o $(BUILD)/parser_tag.o \
+             $(BUILD)/parser_fn.o $(BUILD)/parser_layout.o \
+             $(BUILD)/parser_decl_tok.o $(BUILD)/parser_decl_spec.o \
+             $(BUILD)/parser_decl_attr.o $(BUILD)/parser_decl_cast.o \
+             $(BUILD)/parser_decl_type.o $(BUILD)/parser_decl_tag.o \
+             $(BUILD)/parser_decl_member.o \
+             $(BUILD)/parser_decl_declarator.o \
+             $(BUILD)/parser_decl_param.o $(BUILD)/parser_decl_init.o \
+             $(BUILD)/parser_decl_slots.o $(BUILD)/parser_decl_norm.o \
+             $(BUILD)/parser_decl_complete.o \
+             $(BUILD)/parser_decl_typedef.o $(BUILD)/parser_decl_wire.o \
+             $(BUILD)/parser_stmt_util.o $(BUILD)/parser_stmt_type.o \
+             $(BUILD)/parser_stmt_width.o $(BUILD)/parser_stmt_body.o \
+             $(BUILD)/parser_stmt_tu.o $(BUILD)/parser_stmt_switch.o \
+             $(BUILD)/parser_stmt_control.o $(BUILD)/parser_stmt_dispatch.o \
+             $(BUILD)/parse_fold_num.o $(BUILD)/parse_fold_compat.o \
+             $(BUILD)/parse_fold_off1.o $(BUILD)/parse_fold_off2.o \
+             $(BUILD)/parse_fold_text.o $(BUILD)/parse_fold_ops.o
 
 all: $(BUILD)/blcc $(BUILD)/test_main
 

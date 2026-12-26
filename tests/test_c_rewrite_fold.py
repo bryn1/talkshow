@@ -474,7 +474,11 @@ def test_fold_subset_greps():
     (the (c) REJECT-LOUD list, grep-able)."""
     files = ["c/src/parse_fold.c", "c/include/blcc/parser.h",
              "c/src/expr_parser.c", "c/src/parser.c",
-             "c/src/parser_decl.c", "c/src/parser_stmt.c"]
+             "c/src/parser_decl.c", "c/src/parser_stmt.c",
+             "c/include/blcc/parser_int.h",
+             "c/src/parse_fold_num.c", "c/src/parse_fold_compat.c",
+             "c/src/parse_fold_off1.c", "c/src/parse_fold_off2.c",
+             "c/src/parse_fold_text.c", "c/src/parse_fold_ops.c"]
     for f in files:
         text = open(os.path.join(REPO, f), "rb").read().decode("utf-8")
         for b in ("float ", "double ", "malloc",
