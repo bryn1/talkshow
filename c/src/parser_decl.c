@@ -330,7 +330,7 @@ int blcc_at_attr(BlccParser *p)
 	        || strcmp(t->text, "__attribute") == 0);
 }
 
-static int at_ext(BlccParser *p)
+int blcc_at_extension(BlccParser *p)
 {
 	return IS_KW(PEEK(), "__extension__");
 }
@@ -345,8 +345,8 @@ static int peek_past_run(BlccParser *p, int k)
 		int j = 0;
 		int depth;
 
-		while (blcc_at_attr(p) || at_ext(p)) {
-			if (at_ext(p)) {
+		while (blcc_at_attr(p) || blcc_at_extension(p)) {
+			if (blcc_at_extension(p)) {
 				j++;
 				continue;
 			}
@@ -454,7 +454,7 @@ int blcc_skip_gnu_attrs(BlccParser *p, BlccAttrSink *sink)
 {
 	Tok *tok, *name_tok, *mtok, *sn, *tgt;
 
-	while (at_ext(p)) {
+	while (blcc_at_extension(p)) {
 		NEXT();                        /* GNU no-op marker */
 	}
 	while (blcc_at_attr(p)) {
@@ -731,7 +731,7 @@ int blcc_skip_gnu_attrs(BlccParser *p, BlccAttrSink *sink)
 
 /* era _attr_decl_law: the ONE decider of the FT adjacency; RETURNS the
  * new _ft_run. */
-static int attr_decl_law(BlccParser *p, BlccAttrSink *sink, int at_file,
+int blcc_attr_decl_law(BlccParser *p, BlccAttrSink *sink, int at_file,
                          const Tok *pos, int prev_ft)
 {
 	int ft = 0, i;
@@ -765,7 +765,7 @@ static int attr_decl_law(BlccParser *p, BlccAttrSink *sink, int at_file,
 }
 
 /* era _parse_static_assert: emits NOTHING. */
-static int parse_static_assert(BlccParser *p)
+int blcc_parse_static_assert(BlccParser *p)
 {
 	Tok *t = PEEK();
 	BlccNode *cond;
@@ -894,7 +894,7 @@ static BlccNode *parse_type_cast(BlccParser *p)
 	while (1) {
 		Tok *star, *lb;
 
-		if (blcc_at_attr(p) || at_ext(p)) {
+		if (blcc_at_attr(p) || blcc_at_extension(p)) {
 			if (!blcc_skip_gnu_attrs(p, 0)) {
 				return 0;
 			}
@@ -1002,7 +1002,7 @@ static int base_type_core(BlccParser *p, QualPair *quals, int *nq,
 	Tok *t;
 
 	/* re-enter head: attrs before the type word */
-	while (blcc_at_attr(p) || at_ext(p)) {
+	while (blcc_at_attr(p) || blcc_at_extension(p)) {
 		if (!blcc_skip_gnu_attrs(p, sink)) {
 			return 0;
 		}
@@ -1047,7 +1047,7 @@ static int base_type_core(BlccParser *p, QualPair *quals, int *nq,
 	}
 	if (is_qual_tok(t)) {
 		take_qualifiers(p, quals, nq);
-		while (blcc_at_attr(p) || at_ext(p)) {
+		while (blcc_at_attr(p) || blcc_at_extension(p)) {
 			if (!blcc_skip_gnu_attrs(p, sink)) {
 				return 0;
 			}
@@ -1056,14 +1056,14 @@ static int base_type_core(BlccParser *p, QualPair *quals, int *nq,
 	}
 	/* the commutative spec-word loop */
 	while (1) {
-		while (blcc_at_attr(p) || at_ext(p)) {
+		while (blcc_at_attr(p) || blcc_at_extension(p)) {
 			if (!blcc_skip_gnu_attrs(p, sink)) {
 				return 0;
 			}
 		}
 		while (is_qual_tok(PEEK())) {
 			take_qualifiers(p, quals, nq);
-			while (blcc_at_attr(p) || at_ext(p)) {
+			while (blcc_at_attr(p) || blcc_at_extension(p)) {
 				if (!blcc_skip_gnu_attrs(p, sink)) {
 					return 0;
 				}
@@ -2047,7 +2047,7 @@ static int declarator_walk(BlccParser *p, const char *ctx,
 	*name = 0;
 	while (1) {
 		skip_qualifiers(p);
-		if (blcc_at_attr(p) || at_ext(p)) {
+		if (blcc_at_attr(p) || blcc_at_extension(p)) {
 			if (!blcc_skip_gnu_attrs(p,
 			    ptr_run_is_type(p) ? 0 : sink)) {
 				return 0;
@@ -3517,13 +3517,13 @@ static BlccNode *complete_desig_char_rows(BlccParser *p, BlccNode *ty,
 	return size_node(p, outer, mx + 1);
 }
 
-/* era _ext_refs: the deferral ledger is invisible to the parse-output
- * face (zero nodes, zero diagnostics here); the binding rides the T5e
- * TU-end home. Recorded as a no-op, disclosed. */
+/* era _ext_refs: the W-U deferral ledger. T5d made it REAL: the recorder
+ * lives in parser_stmt.c (the ledger data + the TU-end bind are ONE
+ * home); this seam is the era `_ext_refs.setdefault` face. */
 static void ext_ref_add(BlccParser *p, const char *name, const Tok *at,
                         BlccNode *ty)
 {
-	(void)p; (void)name; (void)at; (void)ty;
+	blcc_ext_ref_add(p, name, at, ty);
 }
 
 /* era _define_fn_symbol: a name that EXISTS as a non-fn is the gcc rc1
@@ -3684,11 +3684,15 @@ int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
 	BlccNode *base;
 	int pmark;
 	int alias = 0;
+	int g_base;
 
 	memset(&decl_sink, 0, sizeof(decl_sink));
 	*n_out = 0;
 	*out = 0;
-	g_out_n = 0;
+	/* T5d RE-ENTRANCY: the function-body walk calls parse_decl from
+	 * INSIDE an outer parse_decl (the fn branch's body). The out vector
+	 * is a stack: save the base, publish the TAIL on exit and POP. */
+	g_base = g_out_n;
 	ft_prev = p->ft_run;
 	p->ft_run = 0;
 	pos = PEEK();
@@ -3702,7 +3706,7 @@ int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
 			/* the attribute-declaration law (W-J/W-K): the ONE
 			 * decider of the FT adjacency, returning the new
 			 * flag; era pos = the `;` token (sa7/sa9 leg). */
-			int r = attr_decl_law(p, &decl_sink, at_file, semi,
+			int r = blcc_attr_decl_law(p, &decl_sink, at_file, semi,
 			    ft_prev);
 
 			if (r < 0) {
@@ -3713,7 +3717,7 @@ int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
 		}
 	}
 	if (AT_KW("_Static_assert")) {
-		if (!parse_static_assert(p)) {
+		if (!blcc_parse_static_assert(p)) {
 			return 2;
 		}
 		return 0;
@@ -3970,25 +3974,16 @@ int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
 			BlccNode *fd;
 			int j;
 
-			if (alias && !is_extern) {
-				blcc_sema_fm(p, pos, "alias", "'", name,
-				    "' cannot be both a definition and an "
-				    "'alias' (\xc2\xa7""6 twin of the gcc "
-				    "error)");
-				return 2;
-			}
-			if (AT_P("{")) {
-				/* a function BODY is T5d (the era parses
-				 * it; the T5c corpus never drives `{` —
-				 * disclosed door: refuse loudly). */
-				blcc_perr(p, PEEK(), "function bodies are "
-				    "not in the T5c subset (T5d, "
-				    "disclosed)");
+			if (AT_P("{") && p->n_scopes > 1) {
+				blcc_perr(p, pos, "function definition "
+				    "inside a function is not in the "
+				    "subset");
 				return 2;
 			}
 			/* the re-declaration ledger law + the ONE fn
 			 * define home (era _define_fn_symbol: a non-fn
-			 * same-name symbol is the rc1 twin). */
+			 * same-name symbol is the rc1 twin; the DEFINE
+			 * lands BEFORE the body — era order). */
 			if (!fn_spine_law(p, name, fty, is_static, pos)) {
 				return 2;
 			}
@@ -4003,6 +3998,33 @@ int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
 			blcc_ast_add(p->c, fd, fty->kids[0]);
 			for (j = 1; j < (int)fty->n_kids; j++) {
 				blcc_ast_add(p->c, fd, fty->kids[j]);
+			}
+			if (AT_P("{")) {
+				/* T5d: the era parses the body HERE (the
+				 * W-T/W-N home; symbol already defined so
+				 * recursion rides the scope table). */
+				BlccNode *body = blcc_parse_function_body(p,
+				    fty, name);
+
+				if (body == 0) {
+					return 2;
+				}
+				if (alias != 0) {
+					/* gcc rc1 "alias definition is not
+					 * allowed here" — the twin refuses
+					 * to pick one of the two bodies. */
+					blcc_sema_f(p, pos, "alias",
+					    "a function carrying 'alias' "
+					    "cannot also have a definition"
+					    " (\xc2\xa7""6 twin of the gcc"
+					    " error)");
+					return 2;
+				}
+				fd->imm |= 1L << 4;   /* has_body: the LAST
+				                       * kid is the Compound */
+				blcc_ast_add(p->c, fd, body);
+				o_add(p, fd);
+				break;      /* a definition takes no , or ; */
 			}
 			o_add(p, fd);
 			if (ACC_P(",")) {
@@ -4164,17 +4186,19 @@ int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
 done:
 	{
 		BlccNode **arr = blcc_arena_alloc(&p->c->arena,
-		    sizeof(BlccNode *) * (size_t)(g_out_n > 0 ? g_out_n : 1));
+		    sizeof(BlccNode *) * (size_t)(g_out_n - g_base > 0
+		        ? g_out_n - g_base : 1));
 		int i;
 
 		if (arr == 0) {
 			return 2;
 		}
-		for (i = 0; i < g_out_n; i++) {
-			arr[i] = g_out[i];
+		for (i = g_base; i < g_out_n; i++) {
+			arr[i - g_base] = g_out[i];
 		}
 		*out = arr;
-		*n_out = g_out_n;
+		*n_out = g_out_n - g_base;
+		g_out_n = g_base;
 	}
 	return 0;
 }
@@ -4244,13 +4268,12 @@ void blcc_parser_wire(BlccParser *p)
 	p->hooks.parse_type = hook_parse_type;
 	p->hooks.callable_known = hook_callable_known;
 	p->hooks.expr_type = hook_expr_type;
-	p->hooks.parse_stmt_expr = 0;   /* T5d door (era `{(...)}` body):
-	                                 * the corpus never enters `({` —
-	                                 * disclosed T5b posture kept */
+	p->hooks.parse_stmt_expr = blcc_stmt_expr_host;
 	p->hooks.fold_truthy = hook_fold_truthy;
 	p->hooks.fold_offset = 0;       /* T5e §2.13 door answers the era
 	                                 * "unavailable" face in T5b */
 	p->hooks.parse_init = hook_parse_init;
 	p->hooks.norm_init = norm_init_lit_hook;
 	p->hooks.objsize = 0;           /* era -1 arm (T5e) */
+	p->hooks.volatile_final = blcc_vol_final_host;
 }

@@ -1310,12 +1310,30 @@ static BlccExprHooks fx_hooks = {
 /* Serializer: one row per node, preorder, kids in the pinned era
  * child order (parser.h/expr_parser.c child law = the ast.py FIELD
  * order). The python leg mirrors this face row-for-row. */
+static long ser_nk(const BlccNode *n)
+{
+	/* era _dump header law (T5d additions): EnumDecl/LabelDecl print 0
+	 * (their rows ride K/Q); StmtExpr hides the VALUE kid behind the
+	 * has-value bit; CaseRange hides the packed `hi` (payload prints
+	 * both bounds). */
+	if (n->kind == BLCC_AST_ENUM_DECL || n->kind == BLCC_AST_LABEL_DECL) {
+		return 0;
+	}
+	if (n->kind == BLCC_AST_STMT_EXPR) {
+		return n->n_kids - (n->imm & 1);
+	}
+	if (n->kind == BLCC_AST_CASE_RANGE) {
+		return n->n_kids - 1;
+	}
+	return n->n_kids;
+}
+
 static void ser_node(BlccNode *n)
 {
 	long i;
 
 	printf("N %s %d %d %ld", blcc_ast_kind_name(n->kind), n->line,
-	    n->col, n->kind == BLCC_AST_ENUM_DECL ? 0L : n->n_kids);
+	    n->col, ser_nk(n));
 	switch (n->kind) {
 	case BLCC_AST_UNARY: case BLCC_AST_BINARY: case BLCC_AST_ASSIGN_OP:
 	case BLCC_AST_OVERFLOW: case BLCC_AST_IDENT: case BLCC_AST_LABEL_ADDR:
@@ -1334,7 +1352,8 @@ static void ser_node(BlccNode *n)
 	case BLCC_AST_CHAR_LIT:
 		printf(" %ld", n->imm);
 		break;
-	case BLCC_AST_STR_LIT: case BLCC_AST_WSTR_LIT: {
+	case BLCC_AST_STR_LIT: case BLCC_AST_WSTR_LIT:
+	case BLCC_AST_TOP_ASM: {
 		size_t j;
 
 		printf(" ");
@@ -1375,6 +1394,15 @@ static void ser_node(BlccNode *n)
 	case BLCC_AST_DESIG:
 		printf(" %s", n->text);
 		break;
+	case BLCC_AST_CASE:
+		printf(" %ld", n->imm);            /* the W-Z converted val */
+		break;
+	case BLCC_AST_CASE_RANGE:
+		printf(" %ld %ld", n->imm, n->kids[0]->imm);
+		break;
+	case BLCC_AST_GOTO: case BLCC_AST_LABEL:
+		printf(" %s", n->text);
+		break;
 	default:
 		break;
 	}
@@ -1386,6 +1414,12 @@ static void ser_node(BlccNode *n)
 		for (i = 0; i < n->n_kids; i++) {
 			if (i == 0) {
 				ser_node(n->kids[0]);
+				continue;
+			}
+			if (n->kind == BLCC_AST_FUNC_DECL
+			    && (n->imm & (1L << 4))
+			    && i == n->n_kids - 1) {
+				ser_node(n->kids[i]);   /* the BODY (T5d) */
 				continue;
 			}
 			printf("P %s\n",
@@ -1411,6 +1445,12 @@ static void ser_node(BlccNode *n)
 		}
 		return;
 	}
+	if (n->kind == BLCC_AST_LABEL_DECL) {
+		for (i = 0; i < n->n_kids; i++) {
+			printf("Q %s\n", n->kids[i]->text);
+		}
+		return;
+	}
 	if (n->kind == BLCC_AST_DESIG) {
 		BlccNode *d = n;
 
@@ -1418,6 +1458,18 @@ static void ser_node(BlccNode *n)
 			d = d->kids[0];
 		}
 		ser_node(d->kids[0]);
+		return;
+	}
+	if (n->kind == BLCC_AST_STMT_EXPR) {
+		for (i = 0; i < n->n_kids - (n->imm & 1); i++) {
+			ser_node(n->kids[i]);
+		}
+		return;
+	}
+	if (n->kind == BLCC_AST_CASE_RANGE) {
+		for (i = 1; i < n->n_kids; i++) {
+			ser_node(n->kids[i]);
+		}
 		return;
 	}
 	for (i = 0; i < n->n_kids; i++) {
@@ -1633,6 +1685,175 @@ static void mode_decl(void)
 	fflush(stderr);
 }
 
+/* ---- mode_stmt: the STATEMENT-face differential harness (T5d) ---------
+ * The mode_decl session face UNCHANGED (one BlccParser across the whole
+ * script, fresh token streams per row) with the two new row kinds: `T`
+ * loops parse_block_item to eof (the era statement walk), `U` runs
+ * parse_translation_unit once (the externals face). Own stderr temp so
+ * the modes never race each other. */
+static void mode_stmt(void)
+{
+	static long slab[1 << 20];
+	static BlccCtx sc;
+	static BlccParser sp;
+	char line[4096];
+	char ebuf[4096];
+	char epath[] = "/tmp/.blcc_stmt_err.tmp";
+	int saved_err = dup(2);
+	int depth = 0;
+	int inited = 0;
+	FILE *rd;
+
+	freopen(epath, "w", stderr);
+
+	while (fgets(line, sizeof(line), stdin)) {
+		char *id, *src, *sp2;
+		char *toks_txt;
+		BlccSrc s;
+		Tok *toks = 0;
+		int n = 0, i;
+		size_t l;
+
+		i = 0;
+		while (line[i] != '\0' && line[i] != '\n') {
+			i++;
+		}
+		line[i] = '\0';
+		if (line[0] == '\0' || line[0] == '#') {
+			continue;
+		}
+		if (!inited) {
+			blcc_ctx_init(&sc, slab, sizeof(slab));
+			blcc_parser_init(&sp, &sc, 0, 0, "e.c");
+			inited = 1;
+		}
+		if (line[0] == 'S' && line[1] == ' ') {
+			if (line[2] == '+') {
+				blcc_block_push(&sp);
+				depth++;
+			} else {
+				blcc_block_pop(&sp);
+				depth--;
+			}
+			continue;
+		}
+		if (line[0] != 'D' && line[0] != 'E' && line[0] != 'T'
+		    && line[0] != 'U') {
+			continue;
+		}
+		id = line + 2;
+		sp2 = id;
+		while (*sp2 != '\0' && *sp2 != ' ') {
+			sp2++;
+		}
+		src = "";
+		if (*sp2 != '\0') {
+			*sp2++ = '\0';
+			src = sp2;
+		}
+		printf("%c %s\n", line[0], id);
+		l = strlen(src);
+		toks_txt = blcc_arena_alloc(&sc.arena, l + 1);
+		if (toks_txt == 0) {
+			printf("RC 2\n");
+			continue;
+		}
+		memcpy(toks_txt, src, l);
+		toks_txt[l] = '\0';
+		s.text = toks_txt;
+		s.len = l;
+		s.path = "e.c";
+		if (blcc_lex(&sc, &s, &toks, &n) != 0) {
+			printf("RC 2\n");   /* the lex §8 line is out */
+			continue;
+		}
+		sp.s.toks = toks;
+		sp.s.n = n;
+		sp.s.i = 0;
+		sp.expr.s.toks = toks;
+		sp.expr.s.n = n;
+		sp.expr.s.i = 0;
+		if (line[0] == 'D' || line[0] == 'T') {
+			int rc_line = 0;
+
+			for (;;) {
+				BlccNode **arr = 0;
+				int na = 0;
+				int rc, j;
+				int before = sp.s.i;
+
+				if (blcc_ts_peek(&sp.s, 0)->kind
+				    == BLCC_TOK_EOF) {
+					break;
+				}
+				rc = line[0] == 'D'
+				    ? blcc_parse_decl(&sp, depth == 0, &arr,
+				    &na)
+				    : blcc_parse_block_item(&sp, &arr, &na);
+				if (rc != 0) {
+					printf("RC 2\n");
+					rc_line = 1;
+					break;
+				}
+				for (j = 0; j < na; j++) {
+					ser_node(arr[j]);
+				}
+				if (sp.s.i == before) {
+					printf("RC 2\n");   /* safety net */
+					rc_line = 1;
+					break;
+				}
+			}
+			if (!rc_line) {
+				printf("RC 0\n");
+			}
+			continue;
+		}
+		if (line[0] == 'U') {
+			BlccNode *tu = 0;
+
+			if (blcc_parse_tu(&sp, &tu) != 0) {
+				printf("RC 2\n");
+				continue;
+			}
+			ser_node(tu);
+			printf("RC 0\n");
+			continue;
+		}
+		/* E row: the era expression face rides the SAME parser */
+		{
+			BlccNode *node = blcc_expr_comma(&sp.expr);
+			Tok *trail;
+
+			if (node == 0) {
+				printf("RC 2\n");
+				continue;
+			}
+			trail = blcc_ts_peek(&sp.expr.s, 0);
+			if (trail->kind != BLCC_TOK_EOF) {
+				blcc_diag(&sc, "parse", "e.c", trail->line,
+				    trail->col, trail->text,
+				    "expected end of expression");
+				printf("RC 2\n");
+				continue;
+			}
+			ser_node(node);
+			printf("RC 0\n");
+		}
+	}
+	fflush(stderr);
+	dup2(saved_err, 2);
+	close(saved_err);
+	rd = fopen(epath, "r");
+	if (rd != 0) {
+		while (fgets(ebuf, sizeof(ebuf), rd) != 0) {
+			fprintf(stderr, "!! DiagError: %s", ebuf);
+		}
+		fclose(rd);
+	}
+	fflush(stderr);
+}
+
 static void mode_expr(void)
 {
 	static long slab[1 << 18];
@@ -1785,6 +2006,10 @@ int main(int argc, char **argv)
 	if (argc > 1 && strcmp(argv[1], "decl") == 0) {
 		mode_decl();
 		return 0; /* the T5c differential rows + §8 lines are it */
+	}
+	if (argc > 1 && strcmp(argv[1], "stmt") == 0) {
+		mode_stmt();
+		return 0; /* the T5d differential rows + §8 lines are it */
 	}
 	if (argc > 1 && strcmp(argv[1], "diag") == 0) {
 		static long dslab[64];

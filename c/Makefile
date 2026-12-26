@@ -45,7 +45,8 @@ EXPR_OBJS := $(BUILD)/expr_parser.o
 # DECLARATION-PARSER sources (§3 PARSER-SEMA row, declaration half) join
 # the SAME seam — same flags, TEST binary only; c/build/blcc keeps the
 # T1 skeleton face until the T8 driver.
-DECL_OBJS := $(BUILD)/parser.o $(BUILD)/parser_decl.o
+DECL_OBJS := $(BUILD)/parser.o $(BUILD)/parser_decl.o \
+             $(BUILD)/parser_stmt.o   # T5d: the statement face
 
 all: $(BUILD)/blcc $(BUILD)/test_main
 

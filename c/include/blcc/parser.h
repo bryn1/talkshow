@@ -225,6 +225,17 @@ typedef struct BlccParser {
 	int switch_depth;
 	int params_variadic, params_no_proto;   /* parse_params side channel */
 	int scope_lim;           /* scopes capacity backing store in use */
+
+	/* T5d (era _ext_refs, W-U): extern-local references the TU never
+	 * declared, recorded FIRST-WINS (era setdefault), BOUND at TU end
+	 * (blcc_parse_tu). The width/signedness of every open switch's
+	 * CONTROL (era _case_ctrl_ws; a 0-width slot = un-converted). */
+	struct BlccExtRef { const char *name; int line, col; BlccNode *ty; }
+		*ext_refs;
+	int n_ext_refs, cap_ext_refs;
+	long *case_w;
+	int *case_s;
+	int n_case_w, cap_case_w, cap_case_s;
 } BlccParser;
 
 /* Init seeds the era __init__ face (§2.7 predefined typedefs, the
@@ -263,5 +274,28 @@ int blcc_scope_push(BlccParser *p);
 void blcc_scope_pop(BlccParser *p);
 int blcc_block_push(BlccParser *p);
 void blcc_block_pop(BlccParser *p);
+
+/* ---- T5d: the STATEMENT face (parser_core.py slice B, parser_stmt.c) ---
+ * blcc_parse_function_body opens the `{`, seeds the params into the new
+ * block scope, runs the W-T block loop, injects the W-N __func__ object
+ * when the body names it, and CLOSES the '}'; the caller adds the
+ * Compound as the FuncDecl's LAST kid (imm bit 4 marks has_body).
+ * blcc_parse_block_item answers one block item (declaration face for a
+ * decl, the statement dispatcher otherwise). blcc_parse_statement is the
+ * era dispatcher (0 = the §8 line already emitted). blcc_parse_tu builds
+ * the TranslationUnit (file asm, the W-L trailing drain, the W-U extern
+ * bind). The two hook faces wire into BlccExprHooks in blcc_parser_wire:
+ * the `({` group host and the §2.4e volatile-final question (the law
+ * rides expr_parser.c, the qualifier view lives in parser_stmt.c).
+ * blcc_ext_ref_add is the era setdefault recorder (FIRST wins). */
+BlccNode *blcc_parse_function_body(BlccParser *p, BlccNode *fty,
+                                   const char *fn_name);
+int blcc_parse_block_item(BlccParser *p, BlccNode ***out, int *n_out);
+BlccNode *blcc_parse_statement(BlccParser *p);
+int blcc_parse_tu(BlccParser *p, BlccNode **out);
+BlccNode *blcc_stmt_expr_host(void *ud, const Tok *open);
+int blcc_vol_final_host(void *ud, const BlccNode *n);
+void blcc_ext_ref_add(BlccParser *p, const char *name, const Tok *at,
+                      BlccNode *ty);
 
 #endif /* BLCC_PARSER_H */
