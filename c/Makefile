@@ -17,6 +17,11 @@ BUILD := build
 FOUND_OBJS := $(BUILD)/context.o $(BUILD)/arena.o $(BUILD)/diagnostic.o \
               $(BUILD)/source.o $(BUILD)/argv.o
 
+# T3 wiring (lead ruling, MC 13792 phase 2): the LEXER-AST sources (§3
+# row) join the SAME seam — same flags, TEST binary only; c/build/blcc
+# keeps the T1 skeleton face until the T8 driver.
+LEX_OBJS := $(BUILD)/lexer.o $(BUILD)/ast.o
+
 all: $(BUILD)/blcc $(BUILD)/test_main
 
 $(BUILD):
@@ -34,7 +39,7 @@ $(BUILD)/blcc: $(BUILD)/main.o
 $(BUILD)/main_test.o: src/main.c | $(BUILD)
 	$(CC) $(CFLAGS) $(INCLUDES) -Dmain=blcc_skel_main -c $< -o $@
 
-$(BUILD)/test_main: $(BUILD)/main_test.o $(BUILD)/test_main.o $(FOUND_OBJS)
+$(BUILD)/test_main: $(BUILD)/main_test.o $(BUILD)/test_main.o $(FOUND_OBJS) $(LEX_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@
 
 test: all
