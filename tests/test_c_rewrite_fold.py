@@ -247,6 +247,84 @@ def test_fold_i128_boundary():
              "(unsigned __int128_t)(-2)", "(__int128_t)1 << 127 | 1"))
 
 
+def test_fold_signed_narrow_wrap():
+    # T5f (MC 13792 phase 2 / card 13838) — THE wrap law's SIGN-EXTENSION
+    # branch (era TypeMap._wrapw, types/type_map.py 241-246: mask to the
+    # width, then subtract the width when the masked pattern's TOP BIT
+    # SETS). The T5e planted-bad PROVED no leg drove a SIGNED value past
+    # the narrow positive range (its own gap row). F rows: the fold Cast
+    # arm (era _fold_num 157-168) — the FOLD face's wrap rides fv_wrap,
+    # a restatement of the same era law (DISCLOSED second-home row,
+    # post-T5 sweep ledger: era routes ONE home, _wrap_light -> _wrapw).
+    # T rows: the stmt home — era _case_to_control answers through
+    # blcc_wrapw (parser.h "THE wrap law"; parser_stmt.c wrapw), the
+    # exact branch the T5e mutation named. Characterization: every row
+    # answers era-truth today (planted-bad proof: .tmp/T5f-evidence.md).
+    _diff(SEED + [
+        "F n0 (short)40000",            # 40000 -> bit15 set -> -25536
+        "F n1 (signed char)200",        # 200 -> bit7 set -> -56
+        "F n2 (char)128",               # 128 -> -128
+        "F n3 (short)65535",            # -1
+        "F n4 (signed char)0xFF",       # -1
+        "T n5 switch (g) { case 2147483648: break; }",   # 2^31 -> -2^31
+        "T n6 switch (g) { case 4294967295: break; }",   # 0xFFFF... -> -1
+    ])
+
+
+def test_fold_tok_imm_ceiling():
+    """T5f — the Tok.imm SIGNED-64 CEILING, pinned from BOTH faces.
+    Literals above 2^63-1 type unsigned on the era lexer chain
+    (lex_scan.py 243-262) and the era fold answers the EXACT
+    arbitrary-precision value (parse_fold.py 124-125, `node.value`
+    raw) — THE ORACLE TRUTH, pinned verbatim from the live era face.
+    The C Tok carries `tk->imm = (long)val` (lexer.c: the 64-bit
+    two's-complement PATTERN) and the fold INT_LIT arm reads it SIGNED
+    (the T5e fix-3 law: the synthesized objsize -1 sentinel, era-minted
+    as IntLit(-1, "unsigned long") in expr_parser.py 490-491, must stay
+    -1). So the C answer is the ceiling value — pinned below beside
+    the era truth. This is a REPRESENTATION ceiling, not foldable in
+    the named fix files: the literal 0xFFFFFFFFFFFFFFFF and the objsize
+    -1 sentinel are the SAME (pattern, itype) node in C while the era
+    VALUES differ — no fold-side read answers both. Lifting it means
+    widening Tok.imm (lexer foundation — a DEFER row, not this card;
+    a signed read flipped to unsigned today would break the pinned
+    `F s9` objsize leg). The 2^64 spelling is lex LOUD on BOTH faces,
+    byte-identical (the era raises at tokenize, outside the session
+    face's reach, so the era row is assembled from the live DiagError).
+    A literal the wrap law RE-ABSORBS (case label through to_control,
+    the signed-64 target) answers era-truth on both faces — _diff."""
+    _build()
+    script = _f("9223372036854775808", "18446744073709551615",
+                "0xFFFFFFFFFFFFFFFF")
+    exp, _ = _oracle(script)
+    got, _ = _run_c(script)
+    glines = got.split("\n")
+    for cid, era_ans, c_ans in (
+            ("f0", "FOLD 9223372036854775808", "FOLD -9223372036854775808"),
+            ("f1", "FOLD 18446744073709551615", "FOLD -1"),
+            ("f2", "FOLD 18446744073709551615", "FOLD -1")):
+        row = "F " + cid
+        era = exp[exp.index(row) + 1]
+        c = glines[glines.index(row) + 1]
+        assert era == era_ans, (cid, "era truth moved", era)
+        assert c == c_ans, (cid, "C ceiling answer moved", c)
+        assert era != c, cid  # the divergence IS the ceiling, pinned
+    # lex boundary ABOVE the ceiling: era LOUDs at tokenize (a row the
+    # shared session face cannot host — _oracle tokenizes before its
+    # try); the C face byte-matches the era DiagError bytes.
+    try:
+        Lexer([SourceLine("e.c", 1, "18446744073709551616")]).tokenize()
+        raise AssertionError("era accepted 2^64 (lex law moved)")
+    except DiagError as exc:
+        exp_err = "!! DiagError: %s\n" % exc
+    got, got_err = _run_c(["F x0 18446744073709551616"])
+    assert got == "F x0\nRC 2\n", got
+    assert got_err == exp_err, (got_err, exp_err)
+    # wrap-reabsorbed: the label folds era's exact value, the signed-64
+    # control wrap answers -1 on BOTH faces (ceiling hidden by the law).
+    _diff(SEED + ["T x1 switch (l) { case 18446744073709551615: break; }"])
+
+
 def test_fold_cond_and_builtin_folds():
     _diff(_f("1 ? 2 : 3", "0 ? 2 : 3", "1 ? 2 : undeclared_x",
              "0 ? (int)idx : 3", "5 ?: 9", "(0) ?: 7",
