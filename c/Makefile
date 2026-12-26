@@ -41,6 +41,12 @@ TY_OBJS := $(BUILD)/types.o $(BUILD)/type_layout.o
 # T1 skeleton face until the T8 driver.
 EXPR_OBJS := $(BUILD)/expr_parser.o
 
+# T5c wiring (lead ruling, MC 13792 phase 3 / card 13834): the
+# DECLARATION-PARSER sources (§3 PARSER-SEMA row, declaration half) join
+# the SAME seam — same flags, TEST binary only; c/build/blcc keeps the
+# T1 skeleton face until the T8 driver.
+DECL_OBJS := $(BUILD)/parser.o $(BUILD)/parser_decl.o
+
 all: $(BUILD)/blcc $(BUILD)/test_main
 
 $(BUILD):
@@ -59,8 +65,11 @@ $(BUILD)/main_test.o: src/main.c | $(BUILD)
 	$(CC) $(CFLAGS) $(INCLUDES) -Dmain=blcc_skel_main -c $< -o $@
 
 $(BUILD)/test_main: $(BUILD)/main_test.o $(BUILD)/test_main.o $(FOUND_OBJS) \
-                $(LEX_OBJS) $(PP_OBJS) $(TY_OBJS) $(EXPR_OBJS)
+                $(LEX_OBJS) $(PP_OBJS) $(TY_OBJS) $(EXPR_OBJS) $(DECL_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@
+
+# Named seam (the T5c differential harness invokes `make -C c test_main`).
+test_main: $(BUILD)/test_main
 
 test: all
 	./$(BUILD)/test_main
@@ -68,4 +77,4 @@ test: all
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all test clean
+.PHONY: all test test_main clean

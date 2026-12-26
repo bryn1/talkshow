@@ -132,4 +132,136 @@ BlccNode *blcc_expr_comma(BlccExpr *e);
  * ("<op> expression", "struct <tag>"); static literals otherwise. */
 const char *blcc_expr_what(BlccCtx *c, const BlccNode *n);
 
+/* ---- T5c: the DECLARATION face (parser_core.py slice A) ----------------
+ * BlccParser is the era Parser instance: the scope stack (typedef/var/
+ * fn/enum symbols), the tag-identity namespaces (file-scope name ==
+ * identity; block-scope minted identities, W-Q), the fn re-declaration
+ * ledger, the packed-enum registry, the pending Struct/EnumDecl list
+ * the type parsers fill, and the FT-adjacency flag. It OWNS the
+ * BlccExpr and fills its hooks with the REAL host (the T5b fixture
+ * face is superseded ON THIS SURFACE only — mode `expr` keeps its
+ * fixture table untouched): is_typename/parse_type/callable_known/
+ * expr_type/fold_truthy/parse_init/norm_init all answer here.
+ * DEFERRED (disclosed in .tmp/T5c-evidence.md): the NAME rail
+ * (typedef-carried aligned/packed retype), mode RETYPE on the typedef
+ * owner, __auto_type, typeof(expr), the asm bind suffix (LOUD ported;
+ * the register-bind accept rides T5d+), function BODIES (statements
+ * are T5d), the _ext_refs TU-end bind (invisible to the AST face). */
+
+enum { BLCC_SYM_TYPEDEF = 0, BLCC_SYM_VAR, BLCC_SYM_FN, BLCC_SYM_ENUM };
+
+typedef struct BlccSym {
+	const char *name;
+	int kind;                /* BLCC_SYM_* */
+	BlccNode *ty;            /* typedef/var type; fn: the RETURN type */
+	BlccNode *fty;           /* fn: the declarator FuncType (W17b) */
+	long val;                /* enum constant value */
+} BlccSym;
+
+typedef struct BlccScope {
+	BlccSym *syms;
+	int n, cap;
+} BlccScope;
+
+/* One captured __attribute__ entry (the W2.5 sink face): nm lives
+ * underscore-stripped ("aligned"/"packed"/"section"/"alias"/"mode"/
+ * "fallthrough"/"used"/"weak"); `arg` carries aligned's folded
+ * argument (0 = bare aligned → 16); `str` carries alias/section's
+ * string target and mode's lower-cased mode name. */
+typedef struct BlccAttr {
+	const char *nm;
+	BlccNode *arg;
+	const char *str;
+} BlccAttr;
+
+typedef struct BlccAttrSink {
+	BlccAttr *a;
+	int n, cap;
+} BlccAttrSink;
+
+/* One fn ledger entry: keys are the _skey strings; keys==0 is the
+ * old-style `()` (NO parameter information, W3 law). */
+typedef struct BlccFnDecl {
+	const char *name;
+	const char *ret_key;
+	const char *param_key;   /* 0 = no_proto */
+	int variadic, is_static;
+} BlccFnDecl;
+
+typedef struct BlccParser {
+	BlccCtx *c;
+	BlccTS s;
+	const char *path;        /* the §8 file face ("e.c") */
+	BlccExpr expr;
+	BlccExprHooks hooks;     /* expr.hooks points here (ud = p) */
+
+	BlccScope *scopes;       /* index 0 = file scope */
+	int n_scopes, cap_scopes;
+	/* tag namespaces: identity strings are arena-minted; a tag DEFINES
+	 * = member wrappers ride STRUCT_DECL nodes, but the layout mirror
+	 * reads this table (era struct_tags). m==0 + declared=1 = the
+	 * W-Q block forward (incomplete, present). */
+	struct BlccTagEnt { const char *ident; BlccNode **m; int m_n; } *tags;
+	int n_tags, cap_tags;
+	BlccScope tag_scopes[24];  /* name -> identity (string in syms[].name
+	                              slot: identity rides the ty slot) */
+	int n_tag_scopes;
+	struct BlccFileTag { const char *name; } *file_tags;
+	int n_file_tags, cap_file_tags;
+	BlccAttrSink tag_attrs;    /* identity -> layout attrs (M42) */
+
+	BlccFnDecl *fns;
+	int n_fns, cap_fns;
+
+	struct BlccPacked { const char *tag; const char *tyname; } *packed;
+	int n_packed, cap_packed;
+
+	BlccNode **pending;      /* Struct/EnumDecls made by the type parsers */
+	int n_pending, cap_pending;
+
+	int anon_n, blk_tag_n;
+	int bare_type_ok;        /* a tag/enum definition just read */
+	int ft_run;              /* FT attribute-decl adjacency (W-K F-1) */
+	int switch_depth;
+	int params_variadic, params_no_proto;   /* parse_params side channel */
+	int scope_lim;           /* scopes capacity backing store in use */
+} BlccParser;
+
+/* Init seeds the era __init__ face (§2.7 predefined typedefs, the
+ * __va_list_tag members, empty scopes/tag namespaces); toks/n is the
+ * stream the expression half joins through the real hooks. */
+void blcc_parser_init(BlccParser *p, BlccCtx *c, Tok *toks, int n,
+                      const char *path);
+
+/* One declaration statement (era parse_decl): appends *out nodes on rc
+ * 0 (a bare tag definition / static assert may yield ZERO — the era
+ * out-list is empty there, RC stays 0); rc 2 = the §8 line emitted,
+ * the era raise's abort face (the differential harness restarts the
+ * script line, the era walk never resumes). */
+int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
+                    int *n_out);
+
+/* era starts_decl (the statement-walker's question; T5d rides it). */
+int blcc_starts_decl(BlccParser *p);
+
+/* The two expression-host folds the C face answers LITERAL-ONLY (+
+ * negated literals): the differential corpus drives fold controls as
+ * literals exclusively (T5b's fold-posture law, this card's pinned
+ * arms ml10/bf5). Answers 1 + *out, or 0 = the era None. */
+int blcc_fold_lit(BlccParser *p, const BlccNode *n, long *out);
+
+/* T5c: shared helpers between parser.c and parser_decl.c (and the
+ * harness seam in test_main.c). */
+int blcc_at_attr(BlccParser *p);
+int blcc_is_typename(BlccParser *p, const char *name);
+int blcc_callable_known(BlccParser *p, const char *name);
+void blcc_sink_add(BlccParser *p, BlccAttrSink *s, const char *nm,
+                   BlccNode *arg, const char *str);
+int blcc_skip_gnu_attrs(BlccParser *p, BlccAttrSink *sink);
+int blcc_parse_int_constant(BlccParser *p, const char *msg, long *out);
+int blcc_scope_push(BlccParser *p);
+void blcc_scope_pop(BlccParser *p);
+int blcc_block_push(BlccParser *p);
+void blcc_block_pop(BlccParser *p);
+
 #endif /* BLCC_PARSER_H */
