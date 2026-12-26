@@ -16,3 +16,4 @@ __pycache__/
 !.audits/*/out/frames/*/*.png
 !.audits/*/evidence/
 !.audits/*/evidence/*.md
+c/build/
