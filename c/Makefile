@@ -22,6 +22,13 @@ FOUND_OBJS := $(BUILD)/context.o $(BUILD)/arena.o $(BUILD)/diagnostic.o \
 # keeps the T1 skeleton face until the T8 driver.
 LEX_OBJS := $(BUILD)/lexer.o $(BUILD)/ast.o
 
+# T4 wiring (lead ruling, MC 13792 phase 2): the PREPROC sources (§3
+# PREPROC row) join the SAME seam — same flags, TEST binary only;
+# c/build/blcc keeps the T1 skeleton face until the T8 driver.
+PP_OBJS := $(BUILD)/pp_text.o $(BUILD)/pp_eval.o $(BUILD)/pp_expand.o \
+           $(BUILD)/pp_predefines.o $(BUILD)/pp_include.o \
+           $(BUILD)/preprocessor.o
+
 all: $(BUILD)/blcc $(BUILD)/test_main
 
 $(BUILD):
@@ -39,7 +46,7 @@ $(BUILD)/blcc: $(BUILD)/main.o
 $(BUILD)/main_test.o: src/main.c | $(BUILD)
 	$(CC) $(CFLAGS) $(INCLUDES) -Dmain=blcc_skel_main -c $< -o $@
 
-$(BUILD)/test_main: $(BUILD)/main_test.o $(BUILD)/test_main.o $(FOUND_OBJS) $(LEX_OBJS)
+$(BUILD)/test_main: $(BUILD)/main_test.o $(BUILD)/test_main.o $(FOUND_OBJS) $(LEX_OBJS) $(PP_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@
 
 test: all
