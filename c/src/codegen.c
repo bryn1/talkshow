@@ -247,7 +247,8 @@ long cg_slot(BlccCodegen *g, const BlccTy *ty, BlccNode *at)
 }
 
 
-void cg_loc_bind(BlccCodegen *g, const char *name, long off)
+void cg_loc_bind(BlccCodegen *g, const char *name, long off,
+                 const BlccTy *ty, const BlccNode *aty)
 {
 	if (name == 0) {
 		return;
@@ -269,7 +270,36 @@ void cg_loc_bind(BlccCodegen *g, const char *name, long off)
 	}
 	g->loc[g->n_loc].name = name;
 	g->loc[g->n_loc].off = off;
+	g->loc[g->n_loc].ty = ty;
+	g->loc[g->n_loc].aty = aty;
 	g->n_loc++;
+}
+
+/* ---- the T-slot stack + the immediate emitter (era _t/_unt/_imm,
+ * codegen_core.py 657-685; T6b — the call staging rides the slot
+ * stack, the era fn.temp_top law) ------------------------------------ */
+
+const char *cg_t(BlccCodegen *g)
+{
+	g->temp_top++;
+	if (g->temp_top > g->temp_high) {
+		g->temp_high = g->temp_top;
+	}
+	return cg_fmt(g->c, "%ld(%%rsp)", 8 * g->temp_top);
+}
+
+void cg_unt(BlccCodegen *g, long k)
+{
+	g->temp_top -= k;
+}
+
+void cg_imm(BlccCodegen *g, long v)
+{
+	if (v >= -2147483648L && v < 2147483648L) {
+		cg_e(g, cg_fmt(g->c, "movq $%ld, %%rax", v));
+	} else {
+		cg_e(g, cg_fmt(g->c, "movabsq $%ld, %%rax", v));
+	}
 }
 
 int sec_seen_p(BlccCodegen *g, const char *s)

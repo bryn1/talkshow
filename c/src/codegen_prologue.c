@@ -71,6 +71,41 @@ void cg_emit_prologue(BlccCodegen *g)
 			return;
 		}
 	}
+	g->ret_ty = ret;
+	/* era 1184/1204: the label-reference view and the label pre-pass
+	 * run BEFORE the epilogue mint (1250) — a dup-label LOUD
+	 * consumes no counter and no epilogue. */
+	g->temp_top = 0;
+	g->n_fr = 0;
+	g->n_lm = 0;
+	g->n_ld = 0;
+	g->n_ldp = 0;
+	g->n_cl = 0;
+	g->fold_refused = 0;
+	if (g->ldef_sc == 0) {
+		g->ldef_sc = blcc_arena_alloc(&c->arena,
+		    sizeof(BlccNode *) * 256);
+		g->ldef_nm = blcc_arena_alloc(&c->arena,
+		    sizeof(char *) * 256);
+		g->ldef_k = blcc_arena_alloc(&c->arena, sizeof(long) * 256);
+		g->ldp_name = blcc_arena_alloc(&c->arena,
+		    sizeof(char *) * 256);
+		g->ldp_depth = blcc_arena_alloc(&c->arena,
+		    sizeof(long) * 256);
+		g->cl_node = blcc_arena_alloc(&c->arena,
+		    sizeof(BlccNode *) * 512);
+		g->cl_lbl = blcc_arena_alloc(&c->arena, sizeof(char *) * 512);
+		g->mk = blcc_arena_alloc(&c->arena,
+		    sizeof(BlccNode *) * 512);
+		g->fr_name = blcc_arena_alloc(&c->arena,
+		    sizeof(char *) * 64);
+		g->fr_cnt = blcc_arena_alloc(&c->arena, sizeof(int) * 64);
+	}
+	cg_fn_refs(g);
+	cg_collect_labels(g);
+	if (g->fail) {
+		return;
+	}
 	g->epilogue = cg_label(g, cg_fmt(c, "ep_%s", fd->text));
 	g->variadic = (int)((fd->imm >> 1) & 1);
 	g->var_save_on = 0;
@@ -135,7 +170,7 @@ void cg_emit_prologue(BlccCodegen *g)
 					return;
 				}
 				off = cg_slot(g, ty, wrap);
-				cg_loc_bind(g, wrap->text, off);
+				cg_loc_bind(g, wrap->text, off, ty, wrap->kids[0]);
 				full = psz / 8;
 				tailb = psz % 8;
 				for (w = 0; w < full; w++) {
@@ -156,7 +191,7 @@ void cg_emit_prologue(BlccCodegen *g)
 			wsz = psz > 8 ? 2 : 1;
 		}
 		off = cg_slot(g, ty, wrap);
-		cg_loc_bind(g, wrap->text, off);
+		cg_loc_bind(g, wrap->text, off, ty, wrap->kids[0]);
 		if (!stacked && gp + wsz <= 6) {
 			cg_e(g, cg_fmt(c, "movq %s, %ld(%%rbp)", rg[gp], off));
 			if (wsz == 2) {

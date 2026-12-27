@@ -115,7 +115,7 @@ BC-2 corpus: cross the Python/C divide only inside pytest harnesses, never at ru
 | LEXER-AST | `c/include/blcc/{token,ast}.h`, `c/src/{lexer,lex_tables,lex_number,lex_literal,ast}.c` | T3 (HY1 sweep: the scheduled table/scan split landed, card 13840) | T2 | [type:code], [type:test] |
 | PREPROC | `c/include/blcc/preprocessor.h`, `c/src/{preprocessor,pp_directives,pp_define,pp_dump,pp_text,pp_tok,pp_emit,pp_include,pp_expand,pp_macros,pp_args,pp_subst,pp_builtin,pp_eval,pp_eval_num,pp_predefines}.c`, `c/data/predefines.inc` | T4 (HY1 sweep: the scheduled concern splits landed, card 13840) | T2 | [type:code], [type:test] |
 | PARSER-SEMA | `c/include/blcc/{parser,parser_int,types}.h`, `c/src/{parser,parser_msg,parser_tag,parser_fn,parser_layout,parser_decl,parser_decl_tok,parser_decl_spec,parser_decl_attr,parser_decl_cast,parser_decl_type,parser_decl_tag,parser_decl_member,parser_decl_declarator,parser_decl_param,parser_decl_init,parser_decl_slots,parser_decl_norm,parser_decl_complete,parser_decl_typedef,parser_decl_wire,parser_stmt,parser_stmt_util,parser_stmt_type,parser_stmt_width,parser_stmt_body,parser_stmt_tu,parser_stmt_switch,parser_stmt_control,parser_stmt_dispatch,expr_parser,expr_what,expr_lvalue,expr_callable,expr_unary,expr_postfix,expr_builtin,expr_generic,expr_ts,expr_arith_light,expr_type_light,parse_fold,parse_fold_num,parse_fold_compat,parse_fold_off1,parse_fold_off2,parse_fold_text,parse_fold_ops,types,type_layout,type_map}.c` | T5 (WAVE T5a–T5e; HY2 sweep: the scheduled concern splits landed and fv_wrap was retired — blcc_wrapw is the ONE wrap law, card 13841; HY3 sweep: the scheduled type_layout registry+cycle-guard split landed into type_map.c, card 13843) | T3, T4 | [type:code], [type:test] |
-| CODEGEN-TEXT | `c/include/blcc/{codegen.h,codegen_int.h}`, `c/src/{codegen,codegen_ty,codegen_scan,codegen_prologue,codegen_tu,codegen_stmt}.c` (T6a landed: prologue + statement face); `codegen_tail.c`/`data.c` ride T6b/T6c | T6 (WAVE T6a–T6c — **T6a LANDED**: asm-text differential green) | T5 | [type:code], [type:test] |
+| CODEGEN-TEXT | `c/include/blcc/{codegen.h,codegen_int.h}`, `c/src/{codegen,codegen_ty,codegen_scan,codegen_prologue,codegen_tu,codegen_stmt}.c` (T6a landed: prologue + statement face); **T6b LANDED** the remainder as SIX era-seam files: `codegen_tail.c` (label prepass + control-flow arms), `codegen_call.c` (the `_stage_call` staging law), `codegen_value.c` (the restricted value/load/conv faces), `codegen_case.c` (the switch machinery, both dispatch legs), `codegen_fold.c` (the M6o condition-fold), `codegen_w20c.c` (the D-A2 discard door); `data.c` rides T6c | T6 (WAVE T6a–T6c — **T6a+T6b LANDED**: asm-text differential green) | T5 | [type:code], [type:test] |
 | EXPRASM-RUNTIME | `c/src/{expr_codegen,expr_emit_tail,asm_subst,asm_gen,runtime}.c`, `c/data/runtime_asm.inc`, `c/data/builtins_table.inc` (DELTA), `scripts/gen_c_runtime.py` | T7 (WAVE T7a–T7c) | T6 | [type:code], [type:test] |
 | DRIVER | `c/include/blcc/{driver,depfile}.h`, `c/src/{driver,depfile,cc_wrapper}.c`, `c/bin/blcc`, `c/bin/blcc-cc` | T8 | T2, T5 (interfaces; ∥ T6/T7) | [type:code], [type:test] |
 | ASSEMBLER | `c/include/blcc/asm.h`, `c/src/asm/{as_text,as_expr,as_encode,as_obj}.c`, `c/data/opcode_table.inc`, `scripts/gen_opcode_table.py` | T9 | T1 (BC-2), T2 | [type:code], [type:research] (census→table) |
@@ -132,7 +132,16 @@ subtasks are the executable units — T5a–T5e, T6a–T6c, T7a–T7c, T12a–T1
 Step-5 commit (the PLAN T5/T6/T7/T12 sections are home truth). The five split files land in their
 module rows, one concern each: `parser_decl.c` (specifiers/declarations/declarators slice, T5c),
 `parser_stmt.c` (statements/blocks/externals slice, T5d), `codegen_stmt.c` (function prologue +
-statement emitters, T6a), `codegen_tail.c` (calls/labels/sections remainder, T6b), `expr_emit_tail.c`
+statement emitters, T6a); T6b landed the calls/labels/switch/fold/discard remainder as SIX files
+at ERA seams, not one `codegen_tail.c`: PLAN's single-file name met the ≤400 hygiene gate and
+PLAN's own split law (one concern per file) — `codegen_tail.c` (label prepass, control-flow arms,
+the return door), `codegen_call.c` (`_stage_call`), `codegen_value.c` (value/load/conv faces),
+`codegen_case.c` (switch machinery), `codegen_fold.c` (condition fold), `codegen_w20c.c` (the
+W20c D-A2 discard door). TWO product fixes landed with T6b (era single-parse posture, visible
+only to the repeated-parse faces): `parser.c`'s `blcc_parser_init` now RESETS the file-scope
+`pd_g_out` vector (a carried cap re-points it at the previous parse's arena — stale AST), and
+FOR nodes carry a clause-presence mask in `imm` (`for(;;i++)` vs `for(i=0;;)` no longer collide
+in shape). `expr_emit_tail.c`
 (expression-emitter slice tail, T7a — PLAN's conditional slice law; named so its creation is lawful
 when the slice law demands). The seam was FILE-level, not header-level: `parser.h` serves
 `parser.c`/`parser_decl.c`/`parser_stmt.c`; `codegen.h` serves `codegen.c`/`codegen_stmt.c`/

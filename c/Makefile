@@ -103,7 +103,10 @@ DECL_OBJS += $(BUILD)/parser_msg.o $(BUILD)/parser_tag.o \
 # TEST binary only; the `cg` harness face rides test_codegen.c.
 CG_OBJS := $(BUILD)/codegen.o $(BUILD)/codegen_stmt.o \
     $(BUILD)/codegen_ty.o $(BUILD)/codegen_scan.o \
-    $(BUILD)/codegen_prologue.o $(BUILD)/codegen_tu.o
+    $(BUILD)/codegen_prologue.o $(BUILD)/codegen_tu.o \
+    $(BUILD)/codegen_tail.o $(BUILD)/codegen_call.o \
+    $(BUILD)/codegen_case.o $(BUILD)/codegen_w20c.o \
+    $(BUILD)/codegen_value.o $(BUILD)/codegen_fold.o
 
 # HY3 wiring (card 13843): the harness mode-face split of test_main.c
 # (test_foundation/test_lexer/test_pp/test_types/test_ser/test_expr/

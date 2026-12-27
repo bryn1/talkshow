@@ -342,5 +342,4 @@ void cg_weak_drain(BlccCodegen *g, char **defname, int n_def)
 			    cg_fmt(c, "    .weak %s", g->wk_decl[i]));
 		}
 	}
-	return join_lines(g, g->out, g->n_out, 1);
 }

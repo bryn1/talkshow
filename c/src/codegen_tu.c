@@ -1,10 +1,14 @@
 /*
+ * LINES reason (T6b): era compile() is ONE seam — collect, the emit
+ * loop, section placement and the dead-static fixpoint share the
+ * block/fnblocks state; splitting them duplicates the mechanism beside
+ * the one the era bytes pin (fleet law: replace, do not add beside).
  * c/src/codegen_tu.c — the TU face (era compile(), T6a split, card
  * 13844): collect, the compile loop with the §2.8 gnu89 inline
  * postures, section placement, the DEAD-STATIC-FUNCTION fixpoint
  * (compile-order labels, revival rounds), splice + tail buckets. The
  * scanners ride codegen_scan.c; primitives ride codegen.c.
- * CENSUS: .tmp/T6a-evidence.md.
+ * CENSUS: .tmp/T6a-evidence.md + .tmp/T6b-evidence.md.
  */
 #include "blcc/blcc.h"
 #include "blcc/ast.h"
@@ -114,6 +118,42 @@ static int cg_compile_block(BlccCodegen *g, BlccNode *fd,
 	return 1;
 }
 
+/* era _inl_discard's SOURCE view: does the TU name `name` as the
+ * IDENT callee of ANY Call (inlining universe = the parsed source, so
+ * a static called from another static is "called"). */
+static int calls_scan(BlccNode *n, const char *name)
+{
+	long i;
+
+	if (n == 0) {
+		return 0;
+	}
+	if (n->kind == BLCC_AST_CALL && n->n_kids > 0
+	    && n->kids[0]->kind == BLCC_AST_IDENT
+	    && n->kids[0]->text != 0
+	    && strcmp(n->kids[0]->text, name) == 0) {
+		return 1;
+	}
+	for (i = 0; i < n->n_kids; i++) {
+		if (calls_scan(n->kids[i], name)) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
+static int tu_calls_name(BlccNode *tu, const char *name)
+{
+	long i;
+
+	for (i = 0; i < tu->n_kids; i++) {
+		if (calls_scan(tu->kids[i], name)) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
 char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 {
 	static BlccCodegen gs;
@@ -148,6 +188,30 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 	g->n_body = g->cap_body = 0;
 	g->loc = 0;
 	g->n_loc = g->cap_loc = 0;
+	g->lbl_used = 0;
+	g->n_lu = g->cap_lu = 0;
+	g->sig_fd = 0;
+	g->sig_name = 0;
+	g->n_sig = g->cap_sig = 0;
+	g->fr_name = 0;
+	g->fr_cnt = 0;
+	g->n_fr = 0;
+	g->lm_name = 0;
+	g->lm_asm = 0;
+	g->lm_depth = 0;
+	g->n_lm = g->cap_lm = 0;
+	g->ldef_sc = 0;
+	g->ldef_nm = 0;
+	g->ldef_k = 0;
+	g->n_ld = 0;
+	g->ldp_name = 0;
+	g->ldp_depth = 0;
+	g->n_ldp = 0;
+	g->cl_node = 0;
+	g->cl_lbl = 0;
+	g->n_cl = 0;
+	g->mk = 0;
+	g->n_mk = 0;
 	defs = blcc_arena_alloc(&c->arena,
 	    sizeof(BlccNode *) * (size_t)tu->n_kids);
 	defname = blcc_arena_alloc(&c->arena,
@@ -175,6 +239,10 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 				cg_vec_add(c, &g->wk_decl, &g->n_wk,
 				    &g->cap_wk, d->text);
 			}
+			/* era _collect 207: the sigs table registers
+			 * EVERY file-scope FuncDecl (prototypes and
+			 * definitions), last registration wins. */
+			cg_sig_add(g, d);
 			if (d->imm & (1L << 4)) {
 				for (j = 0; j < n_def; j++) {
 					if (strcmp(defname[j], d->text) == 0) {
@@ -267,6 +335,24 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 		    && !cg_attr_has(fd, "used") && !cg_attr_has(fd, "alias")
 		    && !cg_attr_has(fd, "constructor")
 		    && !cg_attr_has(fd, "destructor")) {
+			/* era _inl_discard door: a TU-STATIC function
+			 * the SOURCE never names as a Call callee never
+			 * compiles at all (the inliner drops it whole —
+			 * no bytes, no minted labels, no epilogue). A
+			 * source-referenced one (even only from another
+			 * static, even only from ITS OWN body) compiles
+			 * HERE, in declaration order. */
+			if (tu_calls_name(tu, fd->text)) {
+				slot = cg_blk_new(g, fd->text, fd);
+				if (slot == 0) {
+					return 0;
+				}
+				if (!cg_compile_block(g, fd, slot, dsec_n,
+				    dsec_s, n_dsec)) {
+					return 0;
+				}
+				continue;
+			}
 			/* DEAD-STATIC candidate: no compile, no label
 			 * numbers — revival happens in the fixpoint */
 			if (cg_blk_new(g, fd->text, fd) == 0) {

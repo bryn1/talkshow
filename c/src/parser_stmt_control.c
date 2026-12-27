@@ -199,6 +199,12 @@ BlccNode *ps_parse_for(BlccParser *p)
 	if (n == 0) {
 		return 0;
 	}
+	/* clause presence (era ast.For named fields): kids are ORDERED
+	 * [init?, cond?, step?, body], so `for(;;i++)` and `for(i=0;;)`
+	 * would collide on shape — the mask names the slots (bit0 init,
+	 * bit1 cond, bit2 step); the body is ALWAYS the last kid. */
+	n->imm = (init != 0 ? 1 : 0) | (cond != 0 ? 2 : 0)
+	    | (step != 0 ? 4 : 0);
 	if (init != 0) {
 		blcc_ast_add(p->c, n, init);
 	}

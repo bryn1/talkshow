@@ -44,4 +44,45 @@ void cg_flag_upgrade(BlccCodegen *g);
 /* Join a line vector with '\n' (trail adds the era trailing newline). */
 char *join_lines(BlccCodegen *g, char **lines, int n, int trail);
 
+/* ---- T6b faces (codegen_tail.c / codegen_call.c / codegen_case.c) -- */
+
+/* era what.py: the §8 found-field naming (restricted shape set). */
+const char *cg_what(BlccNode *n);
+/* era sigs table: registration is declaration order, LAST wins. */
+void cg_sig_add(BlccCodegen *g, BlccNode *fd);
+BlccNode *cg_sig_get(BlccCodegen *g, const char *name);
+/* era label_ref_counts + _collect_labels + _label_ref. */
+void cg_fn_refs(BlccCodegen *g);
+void cg_collect_labels(BlccCodegen *g);
+const char *cg_label_ref(BlccCodegen *g, BlccNode *at, const char *name);
+/* the M6o fold law (types/_fold_unsafe.py + codegen/fold_ok.py). */
+int cg_asm_const(BlccNode *n, long *k);
+int cg_fold_bare(BlccNode *n);
+int cg_fold_unsafe(BlccCodegen *g, BlccNode *drop);
+int cg_fold_ok(BlccCodegen *g, BlccNode *keep, BlccNode *drop);
+/* the runtime-control arms + the Return door (codegen_core). */
+void cg_if(BlccCodegen *g, BlccNode *n);
+void cg_while(BlccCodegen *g, BlccNode *n);
+void cg_do(BlccCodegen *g, BlccNode *n);
+void cg_for(BlccCodegen *g, BlccNode *n);
+void cg_return(BlccCodegen *g, BlccNode *n);
+/* the value face + staged call (expr_emitter subset). */
+const BlccLoc *cg_loc_find(BlccCodegen *g, const char *name);
+const BlccTy *cg_scalar_ty(BlccCodegen *g, BlccNode *n, int *known);
+void cg_load(BlccCodegen *g, const BlccTy *ty, const char *mem,
+             BlccNode *at);
+void cg_conv(BlccCodegen *g, const BlccTy *to, BlccNode *at);
+void cg_fp_guard(BlccCodegen *g, const BlccTy *src, const BlccTy *tgt,
+                 BlccNode *at, const char *found);
+void cg_val(BlccCodegen *g, BlccNode *n);
+void cg_addr(BlccCodegen *g, BlccNode *n);
+void cg_truth(BlccCodegen *g, BlccNode *cond);
+void cg_call(BlccCodegen *g, BlccNode *call);
+/* the W20c D-A2 discard door (codegen_w20c.c; era codegen_core 2307-
+ * 2368): 1 = this statement-tail call touches nothing — emit NOTHING. */
+int cg_w20c_discard(BlccCodegen *g, BlccNode *call);
+/* the switch family (codegen_core 3175-3489). */
+void cg_stmt_switch(BlccCodegen *g, BlccNode *sw);
+const char *cg_case_lbl(BlccCodegen *g, BlccNode *marker);
+
 #endif /* BLCC_CODEGEN_INT_H */

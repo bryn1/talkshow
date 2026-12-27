@@ -88,16 +88,6 @@ void mode_cg(void)
 			printf("RC 2\n"); /* the lex §8 line is out */
 			continue;
 		}
-		/* Multi-row face law: the file-scope parse-output vector
-		 * pd_g_out (parser_decl_typedef.c) is NOT reset by
-		 * blcc_parser_init (which memsets only the parser struct).
-		 * A carried pd_g_out_cap re-points it at the PREVIOUS row's
-		 * arena memory — stale pointers land in this row's AST. The
-		 * single-shot era face never hits it; the differential face
-		 * must zero the vector per row. */
-		pd_g_out = 0;
-		pd_g_out_n = 0;
-		pd_g_out_cap = 0;
 		blcc_parser_init(&sp, &sc, toks, n, "<input>");
 		if (blcc_parse_tu(&sp, &tu) != 0 || tu == 0) {
 			printf("RC 2\n");

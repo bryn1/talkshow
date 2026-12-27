@@ -37,6 +37,11 @@ extern size_t strlen(const char *s);
 extern int strcmp(const char *a, const char *b);
 extern int strncmp(const char *a, const char *b, size_t n);
 extern void *memset(void *d, int c, size_t n);
+
+/* the file-scope parse-output vector (parser_decl_typedef.c); reset by
+ * blcc_parser_init — see the multi-parse RESET law there. */
+extern BlccNode **pd_g_out;
+extern int pd_g_out_n, pd_g_out_cap;
 extern char *strncpy(char *d, const char *s, size_t n);
 /* ---- scope table (era scopes: list of dicts, reversed lookup) ----------- */
 
@@ -224,6 +229,15 @@ void blcc_parser_init(BlccParser *p, BlccCtx *c, Tok *toks, int n,
 	int i;
 
 	memset(p, 0, sizeof(*p));
+	/* Multi-parse RESET (MC 13792 T6b product fix): the file-scope
+	 * parse-output vector lives OUTSIDE the parser struct (the file-
+	 * scope decl arms append through it); a carried pd_g_out_cap
+	 * would re-point the NEXT parse at this arena's memory — stale
+	 * pointers in the next row's AST. The era face parses ONE TU per
+	 * process; every repeated-parse face needs this reset. */
+	pd_g_out = 0;
+	pd_g_out_n = 0;
+	pd_g_out_cap = 0;
 	p->c = c;
 	p->path = path;
 	p->s.toks = toks;

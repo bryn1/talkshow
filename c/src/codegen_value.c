@@ -1,0 +1,297 @@
+/*
+ * c/src/codegen_value.c — the RESTRICTED VALUE FACE of CODEGEN-TEXT
+ * (MC 13792 phase 2 / card 13857, T6b): the local-slot lookup, the
+ * scalar-type view, the era _load/_conv/_fp_guard tables and the
+ * value/address/truth faces over the driven subset (split from
+ * codegen_call.c at the era seam _ex_* vs _stage_call; the staging
+ * law lives there). CENSUS: .tmp/T6b-evidence.md.
+ */
+#include "blcc/blcc.h"
+#include "blcc/ast.h"
+#include "blcc/parser.h"
+#include "blcc/types.h"
+#include "blcc/codegen.h"
+#include "blcc/codegen_int.h"
+
+extern int strcmp(const char *a, const char *b);
+
+/* ---- local-slot lookup (era fn.locals dict: last binding wins) ----- */
+
+const BlccLoc *cg_loc_find(BlccCodegen *g, const char *name)
+{
+	int i;
+
+	for (i = g->n_loc - 1; i >= 0; i--) {
+		if (g->loc[i].name != 0 && strcmp(g->loc[i].name, name) == 0) {
+			return &g->loc[i];
+		}
+	}
+	return 0;
+}
+
+static int ty_unsigned(const BlccTy *ty)
+{
+	return ty->kind == BLCC_TY_BUILTIN
+	    && (ty->bid == BLCC_B_UNSIGNED_CHAR
+	        || ty->bid == BLCC_B_UNSIGNED_SHORT
+	        || ty->bid == BLCC_B_UNSIGNED_INT
+	        || ty->bid == BLCC_B_UNSIGNED_LONG
+	        || ty->bid == BLCC_B_UNSIGNED_LONG_LONG
+	        || ty->bid == BLCC_B_U128);
+}
+
+/* era is_unsigned on RAW types (the _load door: signedness of the
+ * DECLARED type, before decay). */
+static int ty_unsigned_raw(const BlccTy *ty)
+{
+	return ty_unsigned(ty);
+}
+
+/* the value TYPE of the ported expression shapes (era _ty on the
+ * restricted faces; *known = 0: no answer — the enum/global tables
+ * ride the data face (T6c/T7 census)). */
+const BlccTy *cg_scalar_ty(BlccCodegen *g, BlccNode *n, int *known)
+{
+	*known = 1;
+	if (n->kind == BLCC_AST_INT_LIT) {
+		return blcc_ty_builtin(g->c, BLCC_B_INT, g->path, n->line,
+		    n->col);
+	}
+	if (n->kind == BLCC_AST_IDENT) {
+		const BlccLoc *l = cg_loc_find(g, n->text);
+
+		if (l != 0) {
+			return l->ty;
+		}
+		*known = 0;
+		return 0;
+	}
+	if (n->kind == BLCC_AST_UNARY && n->n_kids > 0) {
+		/* the arithmetic result carries the operand's type
+		 * (era _ty on the unary arms) */
+		return cg_scalar_ty(g, n->kids[0], known);
+	}
+	if (n->kind == BLCC_AST_CALL) {
+		BlccNode *fd = n->n_kids > 0
+		    && n->kids[0]->kind == BLCC_AST_IDENT
+		    ? cg_sig_get(g, n->kids[0]->text) : 0;
+
+		if (fd != 0) {
+			return cg_conv_ty(g, fd->kids[0]);
+		}
+		*known = 0;
+		return 0;
+	}
+	*known = 0;
+	return 0;
+}
+
+/* ---- era _load (codegen_core.py 687-725) --------------------------- */
+
+void cg_load(BlccCodegen *g, const BlccTy *ty, const char *mem,
+             BlccNode *at)
+{
+	const BlccTy *d = cg_decay(g, ty);
+	long sz;
+	int uns;
+
+	if (blcc_ty_is_i128(d)) {
+		/* era W-B: the 128-bit CONTENT load IS the address (the
+		 * aggregate idiom; bits move only through the i128 arms) */
+		if (strcmp(mem, "(%rax)") != 0) {
+			cg_e(g, cg_fmt(g->c, "leaq %s, %%rax", mem));
+		}
+		return;
+	}
+	sz = cg_size(g, d, at);
+	if (g->fail) {
+		return;
+	}
+	uns = ty_unsigned_raw(ty) && sz < 8;
+	if (sz == 0) {
+		/* the EMPTY struct has no content: the determinate 0
+		 * (era W-S measured posture) */
+		cg_e(g, "movq $0, %rax");
+		return;
+	}
+	if (sz == 1) {
+		cg_e(g, uns ? cg_fmt(g->c, "movzbq %s, %%rax", mem)
+		           : cg_fmt(g->c, "movsbq %s, %%rax", mem));
+	} else if (sz == 2) {
+		cg_e(g, uns ? cg_fmt(g->c, "movzwq %s, %%rax", mem)
+		           : cg_fmt(g->c, "movswq %s, %%rax", mem));
+	} else if (sz == 4) {
+		cg_e(g, cg_fmt(g->c, "movl %s, %%eax", mem)); /* §4 32-bit op */
+		if (!uns) {
+			cg_e(g, "movslq %eax, %rax"); /* re-intern negatives */
+		}
+	} else if (sz == 8) {
+		cg_e(g, cg_fmt(g->c, "movq %s, %%rax", mem));
+	} else {
+		cg_err(g, at, "sema", "load",
+		    cg_fmt(g->c, "cannot load a %ld-byte value (\xc2\xa7" "4)",
+		        sz));
+	}
+}
+
+/* ---- era _convert: the _CONV table (expr_tables.py 12-26) ---------- */
+
+void cg_conv(BlccCodegen *g, const BlccTy *to, BlccNode *at)
+{
+	const BlccTy *d = cg_decay(g, to);
+
+	if (blcc_ty_is_i128(d)) {
+		cg_err(g, at, "sema", "128-bit value",
+		    "internal: 128-bit value reached the 64-bit re-intern "
+		    "(\xc2\xa7" "4 pair law)");
+		return;
+	}
+	if (d->kind != BLCC_TY_BUILTIN) {
+		return; /* pointers, structs, void-value drops: no bytes */
+	}
+	switch (d->bid) {
+	case BLCC_B_INT:
+		cg_e(g, "movl %eax, %eax");
+		cg_e(g, "movslq %eax, %rax");
+		return;
+	case BLCC_B_UNSIGNED_INT:
+		cg_e(g, "movl %eax, %eax");
+		return;
+	case BLCC_B_CHAR:
+	case BLCC_B_SIGNED_CHAR:
+		cg_e(g, "movsbq %al, %rax");
+		return;
+	case BLCC_B_UNSIGNED_CHAR:
+		cg_e(g, "movzbq %al, %rax");
+		return;
+	case BLCC_B_SHORT:
+		cg_e(g, "movswq %ax, %rax");
+		return;
+	case BLCC_B_UNSIGNED_SHORT:
+		cg_e(g, "movzwq %ax, %rax");
+		return;
+	case BLCC_B_BOOL:
+		/* W2: the _Bool conversion IS the 0/1 normalization */
+		cg_e(g, "testq %rax, %rax");
+		cg_e(g, "setne %al");
+		cg_e(g, "movzbl %al, %eax");
+		return;
+	case BLCC_B_LONG:
+	case BLCC_B_UNSIGNED_LONG:
+	case BLCC_B_LONG_LONG:
+	case BLCC_B_UNSIGNED_LONG_LONG:
+	case BLCC_B_VOID:
+		return; /* already canonical */
+	default:
+		cg_err(g, at, "sema", blcc_ty_builtin_name(d->bid),
+		    cg_fmt(g->c, "'%s' arithmetic is DEFERRED \xe2\x80\x94 "
+		        "storage only (\xc2\xa7" "1 row 14)",
+		        blcc_ty_builtin_name(d->bid)));
+		return;
+	}
+}
+
+/* ---- era _fp_guard (expr_emitter.py 196): the §1-row-14 wall ------- */
+
+void cg_fp_guard(BlccCodegen *g, const BlccTy *src, const BlccTy *tgt,
+                 BlccNode *at, const char *found)
+{
+	const BlccTy *sd = src != 0 ? cg_decay(g, src) : 0;
+	const BlccTy *td = tgt != 0 ? cg_decay(g, tgt) : 0;
+	int sfp = sd != 0 && cg_ty_is_fp(sd);
+	int tfp = td != 0 && cg_ty_is_fp(td);
+
+	if ((!sfp && !tfp) || (sfp && tfp && sd->bid == td->bid)) {
+		return; /* same-kind storage stays legal (§2.14 v4) */
+	}
+	cg_err(g, at, "sema", found,
+	    "'float'/'double' cast, conversion, call argument or return is "
+	    "DEFERRED \xe2\x80\x94 storage only (\xc2\xa7" "1 row 14)");
+}
+
+/* ---- the restricted value face (era _emit_expr on the T6b subset) -- */
+
+void cg_val(BlccCodegen *g, BlccNode *n)
+{
+	if (n->kind == BLCC_AST_INT_LIT) {
+		cg_imm(g, (long)n->imm); /* era int: the signed print */
+		return;
+	}
+	if (n->kind == BLCC_AST_IDENT) {
+		const BlccLoc *l = cg_loc_find(g, n->text);
+
+		if (l == 0) {
+			cg_ice(g, "value face: name (T7)");
+			return;
+		}
+		if (l->ty->kind == BLCC_TY_ARRAY
+		    && l->ty->arrkind == BLCC_ARR_OK) {
+			cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rax", l->off));
+			return; /* decay (§4) */
+		}
+		cg_load(g, l->ty, cg_fmt(g->c, "%ld(%%rbp)", l->off), n);
+		return;
+	}
+	if (n->kind == BLCC_AST_CALL) {
+		cg_call(g, n);
+		return;
+	}
+	if (n->kind == BLCC_AST_UNARY && n->text != 0
+	    && strcmp(n->text, "-") == 0) {
+		/* era _ex_unary '-' (expr_emitter 331-335): operand, negq,
+		 * then _narrow_int = _convert of the RESULT type (int
+		 * movl+movslq; long/pointer stay 64-bit). The i128 arm is
+		 * the measured fneg pair law (T7 census). */
+		int known;
+		const BlccTy *ty = cg_scalar_ty(g, n, &known);
+
+		if (known && ty != 0 && blcc_ty_is_i128(cg_decay(g, ty))) {
+			cg_ice(g, "value i128 (T7)");
+			return;
+		}
+		cg_val(g, n->kids[0]);
+		if (g->fail) {
+			return;
+		}
+		cg_e(g, "negq %rax");
+		if (known && ty != 0) {
+			cg_conv(g, cg_decay(g, ty), n);
+		}
+		return;
+	}
+	cg_ice(g, "value (T7)");
+}
+
+/* era _emit_addr on the driven shapes: the SOURCE-address law. */
+void cg_addr(BlccCodegen *g, BlccNode *n)
+{
+	if (n->kind == BLCC_AST_IDENT) {
+		const BlccLoc *l = cg_loc_find(g, n->text);
+
+		if (l == 0) {
+			cg_ice(g, "value face: name (T7)");
+			return;
+		}
+		cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rax", l->off));
+		return;
+	}
+	if (n->kind == BLCC_AST_CALL) {
+		cg_call(g, n); /* the sret post leaves the ADDRESS in %rax */
+		return;
+	}
+	cg_ice(g, "address (T7)");
+}
+
+/* era _truth on the non-i128 class (i128.py:140); the pair test T7s. */
+void cg_truth(BlccCodegen *g, BlccNode *cond)
+{
+	int known;
+	const BlccTy *ty = cg_scalar_ty(g, cond, &known);
+
+	if (known && ty != 0 && blcc_ty_is_i128(cg_decay(g, ty))) {
+		cg_ice(g, "condition i128 (T7)");
+		return;
+	}
+	cg_e(g, "testq %rax, %rax");
+}
+

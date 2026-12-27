@@ -23,6 +23,13 @@
 typedef struct BlccLoc {
 	const char *name;
 	long off;
+	const BlccTy *ty;            /* era locals tuple [1]: the raw
+	                              * declared type (arrays UNDECAYED —
+	                              * the _ex_ident leaq-vs-load door) */
+	const BlccNode *aty;         /* T6b W20c: the RAW AST type node (the
+	                              * converted QUAL drops the qualifier
+	                              * keyword; the effect-free walk reads
+	                              * volatile off the AST) */
 } BlccLoc;
 
 /* A struct registration (era self.structs entry: tag identity -> the
@@ -76,16 +83,52 @@ typedef struct BlccCodegen {
 	char **wk_def;             /* defined names (era _wk_defined) */
 	int n_wdk, cap_wdk;
 
+	/* T6b: the M6h TU-level minted-label universe (the collision
+	 * bump's used set; era _lbl_used) */
+	char **lbl_used;
+	int n_lu, cap_lu;
+	/* era self.sigs: file-scope FuncDecls + block-scope re-decls
+	 * (first-mention order; lookups scan) */
+	BlccNode **sig_fd;
+	const char **sig_name;
+	int n_sig, cap_sig;
+
 	/* per-function state (era _FnState `self.fn`) */
 	BlccNode *fd;
 	char **body;               /* fn.lines while emitting */
 	int n_body, cap_body;
 	long frame;
-	long temp_high;            /* expression temps: 0 on this slice */
 	BlccLoc *loc;
 	int n_loc, cap_loc;
 	BlccLoop loops[16];
 	int n_loops;
+	long temp_top;             /* era fn.temp_top (the T-slot stack) */
+	long temp_high;            /* expression temps: 0 on this slice */
+	/* era fn_labels + _lbl_depth (the _collect_labels pre-pass map) */
+	const char **lm_name;
+	const char **lm_asm;
+	long *lm_depth;
+	int n_lm, cap_lm;
+	/* era _fn_lref: NAME -> reference count over the whole function */
+	const char **fr_name;
+	int *fr_cnt;
+	int n_fr;
+	/* T6b era _collect_labels bookkeeping: the (scope,name) dup key,
+	 * the per-name k (M6h bump carried), the min-depth record */
+	BlccNode **ldef_sc;        /* era dups dict keys */
+	const char **ldef_nm;
+	long *ldef_k;
+	int n_ld;
+	const char **ldp_name;     /* era _lbl_depth (min per name) */
+	long *ldp_depth;
+	int n_ldp;
+	BlccNode **cl_node;        /* era _case_lbl: marker node -> asm */
+	const char **cl_lbl;
+	int n_cl;
+	BlccNode **mk;             /* _switch_marks: source-order markers */
+	int n_mk;
+	int fold_refused;          /* the M6o drop-walk verdict scratch */
+	const BlccTy *ret_ty;      /* the conv return type (return door) */
 	int variadic;
 	long var_save;             /* §2.7 save-area base */
 	int var_save_on;           /* era `fn.var_save is not None` */
@@ -129,7 +172,13 @@ BlccSD *cg_sd_find(BlccCodegen *g, const char *tag);
 void cg_reg_struct(BlccCodegen *g, BlccNode *sd, int at_file);
 /* block-scoped local binding (name -> last push wins; Compound scopes
  * truncate; the frame NEVER rolls back). */
-void cg_loc_bind(BlccCodegen *g, const char *name, long off);
+void cg_loc_bind(BlccCodegen *g, const char *name, long off,
+                 const BlccTy *ty, const BlccNode *aty);
+/* the T-slot stack + the immediate (era _t/_unt/_imm: temp slots are
+ * 8*temp_top(%rsp), the stack grows UP the negative offsets). */
+const char *cg_t(BlccCodegen *g);
+void cg_unt(BlccCodegen *g, long k);
+void cg_imm(BlccCodegen *g, long v);
 /* the era attr lookup faces (node attrs: parser T6a wiring). */
 const char *cg_attr_section(BlccNode *n);   /* section str or 0 */
 int cg_attr_has(BlccNode *n, const char *nm);
