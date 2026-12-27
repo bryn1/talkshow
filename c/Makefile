@@ -106,7 +106,9 @@ CG_OBJS := $(BUILD)/codegen.o $(BUILD)/codegen_stmt.o \
     $(BUILD)/codegen_prologue.o $(BUILD)/codegen_tu.o \
     $(BUILD)/codegen_tail.o $(BUILD)/codegen_call.o \
     $(BUILD)/codegen_case.o $(BUILD)/codegen_w20c.o \
-    $(BUILD)/codegen_value.o $(BUILD)/codegen_fold.o
+    $(BUILD)/codegen_value.o $(BUILD)/codegen_fold.o \
+    $(BUILD)/data.o $(BUILD)/data_const.o $(BUILD)/data_bytes.o \
+    $(BUILD)/data_fill.o
 
 # HY3 wiring (card 13843): the harness mode-face split of test_main.c
 # (test_foundation/test_lexer/test_pp/test_types/test_ser/test_expr/

@@ -39,7 +39,9 @@ void cg_weak_drain(BlccCodegen *g, char **defname, int n_def);
 
 /* The io_delay flag upgrade over g->blk (survivors in declaration
  * order; mutates each survivor's first line in place). */
-void cg_flag_upgrade(BlccCodegen *g);
+/* T6c: the FLAGGED-name set (era _asm_done) is handed out so the
+ * custom-section data blocks consult the SAME first-mention memory. */
+void cg_flag_upgrade(BlccCodegen *g, char ***pdone, int *pnd, int *pdc);
 
 /* Join a line vector with '\n' (trail adds the era trailing newline). */
 char *join_lines(BlccCodegen *g, char **lines, int n, int trail);
@@ -84,5 +86,60 @@ int cg_w20c_discard(BlccCodegen *g, BlccNode *call);
 /* the switch family (codegen_core 3175-3489). */
 void cg_stmt_switch(BlccCodegen *g, BlccNode *sw);
 const char *cg_case_lbl(BlccCodegen *g, BlccNode *marker);
+
+/* ---- T6c data face (data.c / data_const.c / data_bytes.c; era
+ * data.py). The byte stream: kind 0 ('b', v=byte), 1 ('q', lab),
+ * 2 ('z', v=count). DfVal: int or ("lab", lab) + the lab-side type
+ * (the address-arithmetic scale rail). --------------------------------- */
+typedef struct DfVal {
+	int is_lab;
+	long v;
+	const char *lab;
+	const BlccTy *ty;
+} DfVal;
+
+typedef struct BlccByte {
+	int kind;
+	long v;
+	const char *lab;
+} BlccByte;
+
+typedef struct BlccBVec {
+	BlccByte *e;
+	int n, cap;
+} BlccBVec;
+
+/* the array fill plan (data_fill.c feeds data_bytes.c; era _fill_plan) */
+typedef struct PlanItem {
+	long off;
+	const BlccTy *ety;
+	BlccNode *node;
+} PlanItem;
+
+typedef struct Plan {
+	BlccBVec v;                 /* kinds: 2 zero(count), 3 init(idx) */
+	PlanItem *it; int n_it, cap_it;
+} Plan;
+
+int df_gl_find(BlccCodegen *g, const char *name);
+void df_gl_reg(BlccCodegen *g, BlccNode *d);
+void df_blocks_emit(BlccCodegen *g);
+char *df_anon_text(BlccCodegen *g);
+const char *df_anon(BlccCodegen *g, BlccNode *lit);
+const BlccTy *df_untype(const BlccTy *ty);
+int df_const(BlccCodegen *g, BlccNode *n, DfVal *out);
+void df_bytes(BlccCodegen *g, const BlccTy *ty, BlccNode *init,
+              BlccNode *at, BlccBVec *out);
+int whole_elem(const BlccTy *inner, BlccNode *it);
+long leaf_cap(const BlccTy *ty);
+long df_fill_plan(BlccCodegen *g, const BlccTy *aty,
+    BlccNode **items, int n_items, Plan *plan);
+void df_bvec_push(BlccCodegen *g, BlccBVec *v, int kind, long val,
+                  const char *lab);
+long df_bytelen(BlccBVec *v);
+void df_err_set(BlccCodegen *g, BlccNode *at, const char *msg,
+                const char *found);
+void df_err_clear(BlccCodegen *g);
+int df_err_flush(BlccCodegen *g);
 
 #endif /* BLCC_CODEGEN_INT_H */

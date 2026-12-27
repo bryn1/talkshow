@@ -242,17 +242,20 @@ char *join_lines(BlccCodegen *g, char **lines, int n, int trail)
 /* Assembly-time flag upgrade (era io_delay law): a survivor's bare
  * `.section X` gains the flags iff X was never FLAGGED by an emitted
  * block before it (moved out of the TU face for the size law). */
-void cg_flag_upgrade(BlccCodegen *g)
+void cg_flag_upgrade(BlccCodegen *g, char ***pdone, int *pnd, int *pdc)
 {
 	BlccCtx *c = g->c;
 	int i;
 
 	/* assembly-time flag upgrade (era io_delay law): a survivor's
 	 * bare `.section X` gains the flags iff X was never FLAGGED by
-	 * an emitted block before it. */
+	 * an emitted block before it. The FLAGGED-name set is handed to
+	 * the caller (T6c: the custom-section DATA blocks consult the
+	 * SAME set — one _asm_done mechanism, both kinds). */
 	{
-		char **done = 0;
-		int nd = 0, dc = 0;
+		char **done = pdone != 0 ? *pdone : 0;
+		int nd = pnd != 0 ? *pnd : 0;
+		int dc = pdc != 0 ? *pdc : 0;
 
 		for (i = 0; i < g->n_blk; i++) {
 			char *l0;
@@ -306,6 +309,11 @@ void cg_flag_upgrade(BlccCodegen *g)
 			g->blk[i].lines[0] = cg_fmt(c,
 			    "    .section %s,\"ax\",@progbits", d);
 			cg_vec_add(c, &done, &nd, &dc, d);
+		}
+		if (pdone != 0) {
+			*pdone = done;
+			*pnd = nd;
+			*pdc = dc;
 		}
 	}
 }

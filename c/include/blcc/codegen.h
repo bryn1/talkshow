@@ -53,6 +53,21 @@ typedef struct BlccFnBlock {
 	int keep;
 } BlccFnBlock;
 
+/* One data block (era datablocks entry (name, vd, lines), T6c), plus
+ * the bucket placement the era compile() walk decided: 0 rodata,
+ * 1 data, 2 bss, 3 custom section (sec/flags ride). */
+typedef struct BlccDataBlock {
+	const char *name;
+	BlccNode *vd;
+	char **lines;
+	int n, cap;
+	char *text;
+	int keep;
+	int bucket;
+	const char *sec;           /* bucket 3: the named section */
+	const char *flags;         /* bucket 3: "aw" / "a" */
+} BlccDataBlock;
+
 /* The loop stack (era self.loops: (end-label, step-label-or-None)). */
 typedef struct BlccLoop {
 	const char *end;
@@ -136,6 +151,22 @@ typedef struct BlccCodegen {
 	long sret_sz;
 	long hidden;               /* hidden-pointer slot (0 = none) */
 	const char *epilogue;
+	/* ---- T6c data face (era self.globals / datablocks / anons) ---- */
+	const char **gl_name;      /* era globals dict: insertion order */
+	BlccNode **gl_node;
+	int n_gl, cap_gl;
+	struct BlccParser *fp;     /* fold shell: enum scope + the kernel */
+	BlccDataBlock *db;         /* datablocks (globals insertion order) */
+	int n_db, cap_db;
+	BlccNode **an_lit;         /* anon statics: era _clit_anons */
+	char **an_lab;
+	int n_an, cap_an;
+	char *anon_text;           /* era _clit_text (fixpoint tail leg) */
+	/* the pending fold error (era DiagError the _const doors CATCH) */
+	int d_err;
+	BlccNode *d_at;
+	const char *d_msg;
+	const char *d_found;
 } BlccCodegen;
 
 /* ---- the §4.4 face (refined at T6a: the era §8 path is a node field

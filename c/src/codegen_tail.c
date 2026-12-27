@@ -30,6 +30,56 @@ const char *cg_what(BlccNode *n)
 	switch (n->kind) {
 	case BLCC_AST_IDENT:
 		return n->text != 0 ? n->text : "construct";
+	case BLCC_AST_BUILTIN_TYPE:
+		return n->text != 0 ? n->text : "construct";
+	case BLCC_AST_QUALIFIED:
+		return n->n_kids >= 1 ? cg_what(n->kids[0]) : "construct";
+	case BLCC_AST_PTR_TYPE:
+		return "pointer";
+	case BLCC_AST_ARRAY_TYPE:
+		return "array";
+	case BLCC_AST_FUNC_TYPE:
+		return "function";
+	case BLCC_AST_UNARY:
+	case BLCC_AST_BINARY: {
+		static char slot[4][64];
+		static int rot;
+		char *buf = slot[rot & 3];
+		int i = 0;
+		const char *src = n->text != 0 ? n->text : "";
+
+		rot++;
+		while (src[i] != 0 && i < 40) {
+			buf[i] = src[i];
+			i++;
+		}
+		buf[i++] = ' ';
+		buf[i++] = 'e'; buf[i++] = 'x'; buf[i++] = 'p';
+		buf[i++] = 'r'; buf[i++] = 'e'; buf[i++] = 's';
+		buf[i++] = 's'; buf[i++] = 'i'; buf[i++] = 'o';
+		buf[i++] = 'n'; buf[i] = 0;
+		return buf;
+	}
+	case BLCC_AST_INIT_LIST:
+		return "{";
+	case BLCC_AST_STRUCT_TYPE: {
+		static char slot[4][64];
+		static int rot;
+		char *buf = slot[rot & 3];
+		int i = 0;
+		const char *tag = n->text != 0 ? n->text : "";
+
+		rot++;
+		buf[0] = 's'; buf[1] = 't'; buf[2] = 'r'; buf[3] = 'u';
+		buf[4] = 'c'; buf[5] = 't'; buf[6] = ' ';
+		i = 7;
+		while (tag[i - 7] != 0 && i < 60) {
+			buf[i] = tag[i - 7];
+			i++;
+		}
+		buf[i] = 0;
+		return buf;
+	}
 	case BLCC_AST_INT_LIT:
 		return "integer literal";
 	case BLCC_AST_CHAR_LIT:

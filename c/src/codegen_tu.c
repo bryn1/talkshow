@@ -22,6 +22,8 @@ extern int strncmp(const char *a, const char *b, size_t n);
 extern size_t strlen(const char *s);
 extern void sh_write(long fd, const void *buf, long n);
 extern void sh_exit(long code);
+extern BlccSym *blcc_define(BlccParser *p, const char *name, int kind,
+    BlccNode *ty, BlccNode *fty, long val, const Tok *pos);
 
 /* ---- the TU face (era compile()) ------------------------------------ */
 
@@ -212,6 +214,23 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 	g->n_cl = 0;
 	g->mk = 0;
 	g->n_mk = 0;
+	g->n_gl = g->cap_gl = 0;
+	g->gl_name = 0;
+	g->gl_node = 0;
+	g->n_db = g->cap_db = 0;
+	g->db = 0;
+	g->n_an = g->cap_an = 0;
+	g->an_lit = 0;
+	g->an_lab = 0;
+	g->d_err = 0;
+	{
+		static BlccParser sh;   /* era self.enums shell: the fold
+		                         * kernel + the enum scope, empty
+		                         * const-prop (era _fold_ice) */
+
+		blcc_parser_init(&sh, c, 0, 0, path);
+		g->fp = &sh;
+	}
 	defs = blcc_arena_alloc(&c->arena,
 	    sizeof(BlccNode *) * (size_t)tu->n_kids);
 	defname = blcc_arena_alloc(&c->arena,
@@ -289,7 +308,11 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 			if (tn != 0 && tn->kind == BLCC_AST_FUNC_TYPE) {
 				continue; /* era M6d: never an object */
 			}
-			cg_ice(g, "file-scope object (T6c)");
+			df_gl_reg(g, d);
+			if (g->fail) {
+				return 0;
+			}
+			continue;
 		}
 		if (d->kind == BLCC_AST_STRUCT_DECL) {
 			cg_reg_struct(g, d, 1);
@@ -298,8 +321,19 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 			}
 			continue;
 		}
-		if (d->kind == BLCC_AST_ENUM_DECL
-		    || d->kind == BLCC_AST_TYPEDEF_DECL) {
+		if (d->kind == BLCC_AST_ENUM_DECL) {
+			/* era _collect: the enum constants ride the fold
+			 * shell (the kernel and _const's Ident arm share
+			 * the ONE scope). */
+			for (j = 0; j < (int)d->n_kids; j++) {
+				BlccNode *kv = d->kids[j];
+
+				blcc_define(g->fp, kv->text, BLCC_SYM_ENUM,
+				    0, 0, (long)kv->imm, 0);
+			}
+			continue;
+		}
+		if (d->kind == BLCC_AST_TYPEDEF_DECL) {
 			continue;
 		}
 		cg_ice(g, "file-scope decl");
@@ -370,11 +404,24 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 		}
 	}
 
-	/* the data tail (T6c will fill the buckets; the heads are law) */
+	/* the data tail (T6c): the datablocks + anon statics are built
+	 * BEFORE the fixpoint (era order — a LOUD initializer aborts the
+	 * compile exactly where the era oracle raises), and only the
+	 * rodata head is in the tail TEXT the word scan reads. */
+	df_blocks_emit(g);
+	if (g->fail) {
+		return 0;
+	}
 	cg_vec_add(c, &g->out, &g->n_out, &g->cap_out,
 	    "    .section .rodata");
-	cg_vec_add(c, &g->out, &g->n_out, &g->cap_out, "    .data");
-	cg_vec_add(c, &g->out, &g->n_out, &g->cap_out, "    .bss");
+	{
+		char *at = df_anon_text(g);
+
+		if (g->fail) {
+			return 0;
+		}
+		g->anon_text = at != 0 ? at : (char *)"";
+	}
 
 	/* era _live_blocks: the DEAD-STATIC-FUNCTION fixpoint. Roots:
 	 * non-static, weak/used/alias/constructor/destructor, asm-bound
@@ -385,12 +432,13 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 	 * 2-deep chains revive too. */
 	{
 		char *tailtext = join_lines(g, g->out, g->n_out, 0);
-		char **texts;
+		char *texts[512];
 		int n_texts = 0;
 		int r;
 
-		texts = blcc_arena_alloc(&c->arena,
-		    sizeof(char *) * (size_t)(g->n_blk * 2 + 2));
+		/* era: tailtext = the fixpoint-time text + the anon-literal
+		 * text (the .quad _blcc_clit_N proof the scan must see). */
+		tailtext = cg_fmt(c, "%s\n%s", tailtext, g->anon_text);
 		texts[n_texts++] = tailtext;
 		for (i = 0; i < g->n_blk; i++) {
 			BlccNode *fd = g->blk[i].fd;
@@ -408,36 +456,53 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 				texts[n_texts++] = g->blk[i].text;
 			}
 		}
+		for (i = 0; i < g->n_db; i++) {
+			g->db[i].text = join_lines(g, g->db[i].lines,
+			    g->db[i].n, 0);
+			if (!(g->db[i].vd->imm & 1)
+			    || cg_attr_has(g->db[i].vd, "weak")
+			    || cg_attr_has(g->db[i].vd, "used")
+			    || cg_attr_has(g->db[i].vd, "alias")) {
+				g->db[i].keep = 1;
+				texts[n_texts++] = g->db[i].text;
+			}
+		}
 		for (;;) {
 			int revived = 0;
 
-			for (r = 0; r < g->n_blk; r++) {
+			for (r = 0; r < g->n_blk + g->n_db; r++) {
 				int k;
+				int is_fn = r < g->n_blk;
+				const char *nm = is_fn
+				    ? g->blk[r].name : g->db[r - g->n_blk].name;
+				int *keep = is_fn ? &g->blk[r].keep
+				    : &g->db[r - g->n_blk].keep;
+				char **txt = is_fn ? &g->blk[r].text
+				    : &g->db[r - g->n_blk].text;
 
-				if (g->blk[r].keep) {
+				if (*keep) {
 					continue;
 				}
 				for (k = 0; k < n_texts; k++) {
-					if (word_in(texts[k],
-					    g->blk[r].name)) {
+					if (word_in(texts[k], nm)) {
 						break;
 					}
 				}
 				if (k == n_texts) {
 					continue;
 				}
-				if (g->blk[r].lines == 0) {
+				if (is_fn && g->blk[r].lines == 0) {
 					if (!cg_compile_block(g,
 					    g->blk[r].fd, &g->blk[r],
 					    dsec_n, dsec_s, n_dsec)) {
 						return 0;
 					}
-					g->blk[r].text = join_lines(g,
+					*txt = join_lines(g,
 					    g->blk[r].lines,
 					    g->blk[r].n, 0);
 				}
-				g->blk[r].keep = 1;
-				texts[n_texts++] = g->blk[r].text;
+				*keep = 1;
+				texts[n_texts++] = *txt;
 				revived++;
 			}
 			if (!revived) {
@@ -446,11 +511,129 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 		}
 	}
 
-	cg_flag_upgrade(g);
+	{
+		char **sec_done = 0;
+		int n_sec_done = 0, sec_done_cap = 0;
+
+		cg_flag_upgrade(g, &sec_done, &n_sec_done, &sec_done_cap);
 
 
-	/* splice survivors at out[1:] (declaration order) */
-	n_out0 = g->n_out; /* keep tail: rebuild as .text + body + tail */
+	/* era tail law: rodata keeps, ".data", data keeps, the anon
+	 * literals, custom sections (flags at FIRST mention against the
+	 * SAME _asm_done the function upgrade produced), ".bss", bss
+	 * keeps — then the kept function bodies splice at out[1:]. */
+	for (i = 0; i < g->n_db; i++) {
+		if (g->db[i].keep && g->db[i].bucket == 0) {
+			for (j = 0; j < g->db[i].n; j++) {
+				cg_vec_add(c, &g->out, &g->n_out,
+				    &g->cap_out, g->db[i].lines[j]);
+			}
+		}
+	}
+	cg_vec_add(c, &g->out, &g->n_out, &g->cap_out, "    .data");
+	for (i = 0; i < g->n_db; i++) {
+		if (g->db[i].keep && g->db[i].bucket == 1) {
+			for (j = 0; j < g->db[i].n; j++) {
+				cg_vec_add(c, &g->out, &g->n_out,
+				    &g->cap_out, g->db[i].lines[j]);
+			}
+		}
+	}
+	for (i = 0; i < g->n_an; i++) {
+		/* the anon block is re-derived from the stored literal
+		 * (era _emit_anon at splice time): cheap carrier — the
+		 * text was computed pre-fixpoint; rebuild lines here. */
+		(void)i;
+	}
+	{
+		/* anons ride the joined text as individual lines */
+		char *t = g->anon_text;
+
+		if (t != 0 && t[0] != '\0') {
+			char **lines = 0;
+			int ln = 0, lc = 0;
+			int k = 0;
+			char *seg;
+
+			/* split on \n (join_lines(,0) law) */
+			{
+				char *p2 = t;
+				long total = 1;
+
+				(void)k;
+				while (*p2 != '\0') {
+					if (*p2 == '\n') {
+						total++;
+					}
+					p2++;
+				}
+				(void)total;
+			}
+			seg = t;
+			for (;;) {
+				char *nl = 0;
+				char *q = seg;
+				char *cut;
+
+				while (*q != '\0') {
+					if (*q == '\n') {
+						nl = q;
+						break;
+					}
+					q++;
+				}
+				if (nl == 0) {
+					cg_vec_add(c, &lines, &ln, &lc,
+					    cg_fmt(c, "%s", seg));
+					break;
+				}
+				*nl = '\0';
+				cut = cg_fmt(c, "%s", seg);
+				*nl = '\n';
+				seg = nl + 1;
+				cg_vec_add(c, &lines, &ln, &lc, cut);
+			}
+			for (k = 0; k < ln; k++) {
+				cg_vec_add(c, &g->out, &g->n_out,
+				    &g->cap_out, lines[k]);
+			}
+		}
+	}
+	for (i = 0; i < g->n_db; i++) {
+		int k, seen = 0;
+
+		if (!g->db[i].keep || g->db[i].bucket != 3) {
+			continue;
+		}
+		for (k = 0; k < n_sec_done; k++) {
+			if (strcmp(sec_done[k], g->db[i].sec) == 0) {
+				seen = 1;
+			}
+		}
+		cg_vec_add(c, &g->out, &g->n_out, &g->cap_out, seen
+		    ? cg_fmt(c, "    .section %s", g->db[i].sec)
+		    : cg_fmt(c, "    .section %s,\"%s\"", g->db[i].sec,
+		        g->db[i].flags));
+		if (!seen) {
+			cg_vec_add(c, &sec_done, &n_sec_done,
+			    &sec_done_cap, (char *)g->db[i].sec);
+		}
+		for (j = 0; j < g->db[i].n; j++) {
+			cg_vec_add(c, &g->out, &g->n_out,
+			    &g->cap_out, g->db[i].lines[j]);
+		}
+	}
+	cg_vec_add(c, &g->out, &g->n_out, &g->cap_out, "    .bss");
+	for (i = 0; i < g->n_db; i++) {
+		if (g->db[i].keep && g->db[i].bucket == 2) {
+			for (j = 0; j < g->db[i].n; j++) {
+				cg_vec_add(c, &g->out, &g->n_out,
+				    &g->cap_out, g->db[i].lines[j]);
+			}
+		}
+	}
+
+	n_out0 = g->n_out;
 	{
 		char **body = 0;
 		int bn = 0, bc = 0;
@@ -478,6 +661,8 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 		g->out = fin;
 		g->n_out = fn2;
 		g->cap_out = fc;
+	}
+
 	}
 
 	cg_weak_drain(g, defname, n_def);
