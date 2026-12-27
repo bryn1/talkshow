@@ -36,6 +36,31 @@ extern char *strncat(char *d, const char *s, size_t n);
 /* shared with parser.c (the §8 faces + arena helpers) */
 const char *blcc_msg(BlccParser *p, const char *a, const char *b,
                      const char *c);
+
+/* T6a (card 13844): the era Node.attrs face — attach the collected
+ * declarator attrs (decl-spec + declarator position, vsink order) to
+ * the minted node so the CODEGEN emitters can answer section/weak/
+ * used/aligned. Copy into the arena (the sink vector is reused). */
+static void pd_attr_attach(BlccParser *p, BlccNode *n, BlccAttrSink *s)
+{
+	BlccAttr *v;
+	int i;
+
+	if (s->n == 0) {
+		return;
+	}
+	v = blcc_arena_alloc(&p->c->arena,
+	    sizeof(BlccAttr) * (size_t)s->n);
+	if (v == 0) {
+		return;
+	}
+	for (i = 0; i < s->n; i++) {
+		v[i] = s->a[i];
+	}
+	n->attrs = v;
+	n->n_attrs = s->n;
+}
+
 /* ---- parse_decl (the big one) -------------------------------------------- */
 
 int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
@@ -360,6 +385,7 @@ int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
 			fd->text = name;
 			fd->imm = (is_static ? 1 : 0) | (variadic ? 2 : 0)
 			    | ((long)inline_kind << 2);
+			pd_attr_attach(p, fd, &vsink);
 			blcc_ast_add(p->c, fd, fty->kids[0]);
 			for (j = 1; j < (int)fty->n_kids; j++) {
 				blcc_ast_add(p->c, fd, fty->kids[j]);
@@ -506,6 +532,7 @@ int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
 			fd->text = name;
 			fd->imm = (is_static ? 1 : 0)
 			    | ((fty->imm & 1) ? 2 : 0);
+			pd_attr_attach(p, fd, &vsink);
 			blcc_ast_add(p->c, fd, fty->kids[0]);
 			for (j = 1; j < (int)fty->n_kids; j++) {
 				blcc_ast_add(p->c, fd, fty->kids[j]);
@@ -534,6 +561,7 @@ int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
 			vd->text = name;
 			vd->imm = (is_static ? 1 : 0)
 			    | ((is_extern && init == 0) ? 2 : 0);
+			pd_attr_attach(p, vd, &vsink);
 			blcc_ast_add(p->c, vd, ty);
 			if (init != 0) {
 				blcc_ast_add(p->c, vd, init);

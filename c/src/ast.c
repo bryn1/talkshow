@@ -58,6 +58,8 @@ BlccNode *blcc_ast_new(BlccCtx *c, int kind, ...)
 	n->text = 0;
 	n->len = 0;
 	n->imm = 0;
+	n->attrs = 0;  /* T6a (card 13844): the era Node.attrs face */
+	n->n_attrs = 0;
 	return n;
 }
 

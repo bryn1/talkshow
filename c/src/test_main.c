@@ -67,6 +67,10 @@ int main(int argc, char **argv)
 		mode_stmt();
 		return 0; /* the T5d differential rows + §8 lines are it */
 	}
+	if (argc > 1 && strcmp(argv[1], "cg") == 0) {
+		mode_cg();
+		return 0; /* the T6a differential rows + §8 lines are it */
+	}
 	if (argc > 1 && strcmp(argv[1], "diag") == 0) {
 		static long dslab[64];
 		BlccCtx c;

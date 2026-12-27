@@ -249,6 +249,19 @@ int blcc_skip_gnu_attrs(BlccParser *p, BlccAttrSink *sink)
 				}
 				continue;
 			}
+			if ((strcmp(nm, "used") == 0
+			        || strcmp(nm, "weak") == 0)
+			    && sink != 0) {
+				/* the era capture law (parser_core.py
+				 * 2004/2015): the emission-forcing `used`
+				 * and the weak-BINDING `weak` ride the
+				 * owner sink (M4b K1a / M4 W-LINK-1); the
+				 * optional-paren consume below still runs
+				 * through the ignore-class tail. T6a
+				 * (card 13844): codegen's liveness roots
+				 * and the .weak emission read this. */
+				blcc_sink_add(p, sink, nm, 0, 0);
+			}
 			if (strcmp(nm, "used") == 0 || strcmp(nm, "weak") == 0
 			    || strcmp(nm, "const") == 0
 			    || strcmp(nm, "pure") == 0

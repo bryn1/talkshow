@@ -38,6 +38,7 @@ void mode_types(void);
 void mode_expr(void);
 void mode_decl(void);
 void mode_stmt(void);
+void mode_cg(void);
 void ser_node(BlccNode *n);
 void print_i128(__uint128_t bits, int sgn);
 long lit_door(void *ud, const BlccNode *n, int *ok);

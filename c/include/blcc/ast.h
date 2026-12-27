@@ -45,7 +45,13 @@ enum BlccAstKind {
 /* Node: kind + the era Node-base location law + the child vector (the
  * grammar's edge face; T5 mints and links in era child order) + the
  * generic payload slots (name/string spelling, decoded-text face,
- * integer/char value) for the shapes that carry them. */
+ * integer/char value) for the shapes that carry them.
+ * T6a (card 13844): the era Node.attrs face lands — the decl node's
+ * `__attribute__` list the codegen emitters consume (section placement,
+ * weak/used liveness roots, aligned slot raise). The record itself is
+ * the parser BlccAttr (one mechanism, defined in parser.h; the tag is
+ * declared here so the leaf stays include-clean). */
+struct BlccAttr;
 typedef struct BlccNode {
 	int kind;
 	int file, line, col;
@@ -53,6 +59,8 @@ typedef struct BlccNode {
 	long n_kids, kid_cap;
 	const char *text; /* name/spelling; arena; NULL when the shape has none */
 	size_t len;       /* text bytes */
+	const struct BlccAttr *attrs; /* era Node.attrs; arena vector */
+	int n_attrs;
 	__int128_t imm;   /* T3g: INT/CHAR literal values = the era value
 	                   * EXACT (the §4.9-pinned i128 spelling of the era
 	                   * python int; Tok.imm carries the masked-64

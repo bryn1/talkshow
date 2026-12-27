@@ -1,0 +1,285 @@
+/*
+ * c/src/codegen.c — the CODEGEN-TEXT TU driver + function PROLOGUE
+ * emitter (DESIGN-v2 §3 CODEGEN-TEXT row, §4.4 blcc_compile_tu;
+ * MC 13792 phase 2 / card 13844, T6a). Ports era codegen_core.py
+ * compile() (the function-block loop, section placement, the
+ * DEAD-STATIC-FUNCTION fixpoint, the weak-decl drain) and _emit_func
+ * (prologue/epilogue, the ONE GP ladder with the W-L stack read-back,
+ * the §2.7 variadic save area, the W-M hidden pointer, the §4.9 T3g
+ * i128 slot bump, the W20d symtype law). Statements ride
+ * c/src/codegen_stmt.c; every era line range (ported AND deferred) is
+ * censused in .tmp/T6a-evidence.md.
+ * §4.9: NO libc includes — the extern-decl idiom as elsewhere; arena
+ * grow-copy text vectors; the arena printf rides the M2 stdarg
+ * builtins (%s/%ld only — the §4.9(a) ACCEPT-but-AVOID contract face).
+ */
+#include "blcc/blcc.h"
+#include "blcc/ast.h"
+#include "blcc/parser.h"
+#include "blcc/types.h"
+#include "blcc/codegen.h"
+
+extern int strcmp(const char *a, const char *b);
+extern int strncmp(const char *a, const char *b, size_t n);
+extern size_t strlen(const char *s);
+extern void sh_write(long fd, const void *buf, long n);
+extern void sh_exit(long code);
+
+void cg_panic(const char *what)
+{
+	static const char pre[] = "ICE: codegen T6a: shape not ported: ";
+
+	sh_write(2, pre, (long)(sizeof(pre) - 1));
+	sh_write(2, what, (long)strlen(what));
+	sh_write(2, "\n", 1);
+	sh_exit(2); /* §4.1 halt contract: the ICE tier; never returns */
+}
+
+/* ---- arena vectors of arena strings (era out / fn.lines lists) ----- */
+
+void cg_vec_add(BlccCtx *c, char ***vec, int *n, int *cap, const char *s)
+{
+	if (*n == *cap) {
+		int nc = *cap ? *cap * 2 : 16;
+		char **nv = blcc_arena_alloc(&c->arena,
+		    sizeof(char *) * (size_t)nc);
+		int i;
+
+		if (nv == 0) {
+			return;
+		}
+		for (i = 0; i < *n; i++) {
+			nv[i] = (*vec)[i];
+		}
+		*vec = nv;
+		*cap = nc;
+	}
+	(*vec)[(*n)++] = (char *)s;
+}
+
+/* the arena printf: %s and %ld only; a stray spec HALTS LOUD (refuse-
+ * don't-guess). Arguments are collected once into a slot table (the
+ * M2 builtins consume the va-list in one pass). */
+#define CG_FMT_SLOTS 12
+
+char *cg_fmt(BlccCtx *c, const char *fmt, ...)
+{
+	__builtin_va_list ap;
+	const char *p;
+	char *out, *q;
+	long w = 0;
+	int ns = 0;
+	char *sp[CG_FMT_SLOTS];
+	int sl[CG_FMT_SLOTS];
+	char num[CG_FMT_SLOTS][24];
+
+	__builtin_va_start(ap, fmt);
+	for (p = fmt; *p != '\0'; p++) {
+		if (*p != '%') {
+			w++;
+			continue;
+		}
+		if (p[1] == '%') {
+			w++; /* %%: one literal percent byte */
+			p++;
+			continue;
+		}
+		if (p[1] == 's') {
+			const char *s = __builtin_va_arg(ap, const char *);
+
+			sp[ns] = (char *)s;
+			sl[ns] = (int)strlen(s);
+			w += sl[ns];
+			ns++;
+			p++;
+			continue;
+		}
+		if (p[1] == 'l' && p[2] == 'd') {
+			long v = __builtin_va_arg(ap, long);
+			char tmp[24];
+			int len = 0, l, r2;
+
+			if (v < 0) {
+				tmp[len++] = '-';
+				v = -v;
+			}
+			l = len;
+			do {
+				tmp[len++] = (char)('0' + (int)(v % 10));
+				v /= 10;
+			} while (v != 0);
+			r2 = len - 1;
+			while (l < r2) {
+				char x = tmp[l];
+
+				tmp[l] = tmp[r2];
+				tmp[r2] = x;
+				l++;
+				r2--;
+			}
+			tmp[len] = '\0';
+			{
+				int j = 0;
+
+				while (tmp[j] != '\0') {
+					num[ns][j] = tmp[j];
+					j++;
+				}
+				num[ns][j] = '\0';
+				sp[ns] = num[ns];
+				sl[ns] = j;
+				w += j;
+			}
+			ns++;
+			p += 2;
+			continue;
+		}
+		cg_panic("cg_fmt spec");
+	}
+	__builtin_va_end(ap);
+	out = blcc_arena_alloc(&c->arena, (size_t)w + 1);
+	if (out == 0) {
+		return 0;
+	}
+	q = out;
+	{
+		int i;
+
+		for (p = fmt, i = 0; *p != '\0'; p++) {
+			if (*p != '%') {
+				*q++ = *p;
+				continue;
+			}
+			if (p[1] == '%') {
+				*q++ = '%';
+				p++;
+				continue;
+			}
+			{
+				const char *r = sp[i];
+				int L = sl[i];
+
+				while (L > 0) {
+					*q++ = *r;
+					r++;
+					L--;
+				}
+			}
+			i++;
+			p += (p[1] == 's') ? 1 : 2;
+			continue;
+		}
+	}
+	*q = '\0';
+	return out;
+}
+
+/* ---- shared primitives (declared in codegen.h) ---------------------- */
+
+void cg_err(BlccCodegen *g, BlccNode *at, const char *phase,
+            const char *found, const char *msg)
+{
+	blcc_diag(g->c, phase, g->path, at->line, at->col, found, "%s", msg);
+	g->fail = 1;
+}
+
+void cg_ice(BlccCodegen *g, const char *what)
+{
+	(void)g;
+	cg_panic(what);
+}
+
+const char *cg_label(BlccCodegen *g, const char *what)
+{
+	g->label_n++;
+	return cg_fmt(g->c, ".L%s_%ld", what, (long)g->label_n);
+}
+
+void cg_e(BlccCodegen *g, const char *s)
+{
+	cg_vec_add(g->c, &g->body, &g->n_body, &g->cap_body,
+	    cg_fmt(g->c, "    %s", s));
+}
+
+void cg_line(BlccCodegen *g, const char *s)
+{
+	cg_vec_add(g->c, &g->body, &g->n_body, &g->cap_body, s);
+}
+
+const BlccTy *cg_decay(BlccCodegen *g, const BlccTy *ty)
+{
+	return blcc_ty_decay(g->c, ty);
+}
+
+int cg_ty_is_fp(const BlccTy *ty)
+{
+	return ty->kind == BLCC_TY_BUILTIN
+	    && (ty->bid == BLCC_B_FLOAT || ty->bid == BLCC_B_DOUBLE);
+}
+
+long cg_size(BlccCodegen *g, const BlccTy *ty, BlccNode *at)
+{
+	long sz = blcc_ty_size(&g->tm, ty, ty);
+
+	(void)at;
+	if (sz < 0) {
+		g->fail = 1; /* the §2.13 guard already emitted its line */
+	}
+	return sz;
+}
+
+long cg_slot(BlccCodegen *g, const BlccTy *ty, BlccNode *at)
+{
+	long sz = cg_size(g, ty, at);
+	long sz8;
+
+	if (sz < 0) {
+		return -8; /* fail latched; the offset is never emitted */
+	}
+	sz8 = sz > 8 ? (sz + 7) & ~7L : 8;
+	if (blcc_ty_is_i128(blcc_ty_decay(g->c, ty)) && g->frame % 16) {
+		/* era _slot W-B (al.c measured): a 16-byte object's frame
+		 * slot is 16-byte ALIGNED — bump to a 16 boundary first. */
+		g->frame += 8;
+	}
+	g->frame += sz8;
+	return -g->frame;
+}
+
+
+void cg_loc_bind(BlccCodegen *g, const char *name, long off)
+{
+	if (name == 0) {
+		return;
+	}
+	if (g->n_loc == g->cap_loc) {
+		int nc = g->cap_loc ? g->cap_loc * 2 : 16;
+		BlccLoc *nv = blcc_arena_alloc(&g->c->arena,
+		    sizeof(BlccLoc) * (size_t)nc);
+		int i;
+
+		if (nv == 0) {
+			return;
+		}
+		for (i = 0; i < g->n_loc; i++) {
+			nv[i] = g->loc[i];
+		}
+		g->loc = nv;
+		g->cap_loc = nc;
+	}
+	g->loc[g->n_loc].name = name;
+	g->loc[g->n_loc].off = off;
+	g->n_loc++;
+}
+
+int sec_seen_p(BlccCodegen *g, const char *s)
+{
+	int i;
+
+	for (i = 0; i < g->n_sec; i++) {
+		if (strcmp(g->sec_seen[i], s) == 0) {
+			return 1;
+		}
+	}
+	return 0;
+}

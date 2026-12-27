@@ -28,8 +28,10 @@ Faces pinned (DESIGN-v2 §3 LEXER-AST row + §4.2, PLAN-v2 §T3):
 
 Port laws (stated readings, evidence .tmp/T3-evidence.md):
   - Tok.imm carries the literal's 64-bit two's-complement bit pattern
-    as `long` (§4.9 has no unsigned long long face; values >= 2**63
-    arrive negative — the oracle value is mapped the same way here).
+    as `long` (§4.9's single exception, the T3g carrier: the lexer
+    accepts unsigned long long literals and stores their value as this
+    bit pattern; values >= 2**63 arrive negative — the oracle value is
+    mapped the same way here).
   - FLT tokens carry text/line/col only; the era's IEEE-754 bits field
     is intentionally NOT computed by the C port (§4.9(c): the engine is
     FP-free, float/double REJECT-LOUD downstream — nothing consumes

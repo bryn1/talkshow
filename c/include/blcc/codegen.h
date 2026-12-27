@@ -1,0 +1,146 @@
+/*
+ * c/include/blcc/codegen.h — the codegen surface (DESIGN-v2 §3 CODEGEN-
+ * TEXT row; MC 13792 phase 2 / card 13844, T6a). ONE header serves
+ * codegen.c (TU driver + prologue emitter), codegen_stmt.c (statement
+ * emitters) and the later codegen_tail.c/expr faces (T6b/T7): the
+ * shared text-emitter state and the primitives every emitter rides
+ * (era codegen_core.py Codegen state, the _e/_label/_slot primitives).
+ * The §4.4 face: blcc_compile_tu returns the asm TEXT (arena string),
+ * byte-parity law vs the Python oracle on the differential corpus.
+ * T6a slice: function prologue + the no-expression statement face;
+ * calls/labels/switch/data/expression ranges are census-deferred to
+ * T6b/T6c/T7 (line-by-line census: .tmp/T6a-evidence.md).
+ */
+#ifndef BLCC_CODEGEN_H
+#define BLCC_CODEGEN_H
+
+#include "blcc.h"
+#include "ast.h"
+#include "types.h"
+
+/* One frame-slot binding (era _FnState.locals; the era tuple's type/
+ * role slots serve the expression face (T7) and ride the census row). */
+typedef struct BlccLoc {
+	const char *name;
+	long off;
+} BlccLoc;
+
+/* A struct registration (era self.structs entry: tag identity -> the
+ * StructDecl node (0 = the forward-decl None) + the converted members
+ * for the layout registry). */
+typedef struct BlccSD {
+	const char *tag;
+	BlccNode *node;            /* 0 = registered-only (era None) */
+	int is_union;
+	BlccTyMember *ms;
+	int n;
+} BlccSD;
+
+/* One collected function block (era fnblocks entry (name, fd, lines)). */
+typedef struct BlccFnBlock {
+	const char *name;
+	BlccNode *fd;
+	char **lines;
+	int n, cap;
+	char *text;                /* joined text (fixpoint word scan) */
+	int keep;
+} BlccFnBlock;
+
+/* The loop stack (era self.loops: (end-label, step-label-or-None)). */
+typedef struct BlccLoop {
+	const char *end;
+	const char *step;          /* 0 = no step label (do-while/for) */
+} BlccLoop;
+
+/* The emitter state (era Codegen + _FnState, T6a-carved fields). */
+typedef struct BlccCodegen {
+	BlccCtx *c;
+	const char *path;          /* §8 face (era node.file: "<input>") */
+	BlccTyMap tm;              /* struct layouts (era self.structs) */
+	int fail;                  /* a §8 diag fired: compile aborts */
+	int label_n;               /* era _label_n (per-TU counter) */
+
+	char **out;                /* the TU text (era compile out list) */
+	int n_out, cap_out;
+
+	BlccFnBlock *blk;          /* collected blocks (declaration order) */
+	int n_blk, cap_blk;
+	char **sec_seen;           /* era _sec_seen (flag-at-first-mention) */
+	int n_sec, cap_sec;
+
+	BlccSD *sd;                /* struct registry (era self.structs) */
+	int n_sd, cap_sd;
+
+	char **wk_decl;            /* weak-declared names (era drain list) */
+	int n_wk, cap_wk;
+	char **wk_def;             /* defined names (era _wk_defined) */
+	int n_wdk, cap_wdk;
+
+	/* per-function state (era _FnState `self.fn`) */
+	BlccNode *fd;
+	char **body;               /* fn.lines while emitting */
+	int n_body, cap_body;
+	long frame;
+	long temp_high;            /* expression temps: 0 on this slice */
+	BlccLoc *loc;
+	int n_loc, cap_loc;
+	BlccLoop loops[16];
+	int n_loops;
+	int variadic;
+	long var_save;             /* §2.7 save-area base */
+	int var_save_on;           /* era `fn.var_save is not None` */
+	const BlccTy *sret;        /* struct-by-value return, or 0 */
+	long sret_sz;
+	long hidden;               /* hidden-pointer slot (0 = none) */
+	const char *epilogue;
+} BlccCodegen;
+
+/* ---- the §4.4 face (refined at T6a: the era §8 path is a node field
+ * the C mirror keeps as the compile argument) ---- */
+char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu);
+
+/* ---- shared emitter primitives (definitions: c/src/codegen.c) ------ */
+/* the arena printf: %s and %ld ONLY (any other spec HALTS LOUD). */
+char *cg_fmt(BlccCtx *c, const char *fmt, ...);
+void cg_vec_add(BlccCtx *c, char ***vec, int *n, int *cap, const char *s);
+/* era _err: the §8 line + the found 'X' tail (found==0: no tail). */
+void cg_err(BlccCodegen *g, BlccNode *at, const char *phase,
+            const char *found, const char *msg);
+/* §4.1 ICE: a shape the shipped era EMITS that this slice has not
+ * ported (census-deferred): never a silent skip, never a wrong byte. */
+void cg_ice(BlccCodegen *g, const char *what);
+/* era _label: ".L<what>_<k>", k = the per-TU counter, pre-increment. */
+const char *cg_label(BlccCodegen *g, const char *what);
+/* body pushes: cg_e carries the era 4-space indent, cg_line none. */
+void cg_e(BlccCodegen *g, const char *s);
+void cg_line(BlccCodegen *g, const char *s);
+/* era _slot: the frame grows DOWN; returns the negative offset. */
+long cg_slot(BlccCodegen *g, const BlccTy *ty, BlccNode *at);
+long cg_size(BlccCodegen *g, const BlccTy *ty, BlccNode *at);
+const BlccTy *cg_decay(BlccCodegen *g, const BlccTy *ty);
+int cg_ty_is_fp(const BlccTy *ty);
+int cg_struct_has_fp(BlccCodegen *g, const BlccTy *ty);
+/* AST type node -> BlccTy (the layout bridge; ICE on unportable). */
+const BlccTy *cg_conv_ty(BlccCodegen *g, BlccNode *node);
+/* the struct registry (era self.structs): find + the (re)definition law
+ * (era _collect file arm and _stmt StructDecl arm; at_file picks the
+ * same-node re-emit tolerance). */
+BlccSD *cg_sd_find(BlccCodegen *g, const char *tag);
+void cg_reg_struct(BlccCodegen *g, BlccNode *sd, int at_file);
+/* block-scoped local binding (name -> last push wins; Compound scopes
+ * truncate; the frame NEVER rolls back). */
+void cg_loc_bind(BlccCodegen *g, const char *name, long off);
+/* the era attr lookup faces (node attrs: parser T6a wiring). */
+const char *cg_attr_section(BlccNode *n);   /* section str or 0 */
+int cg_attr_has(BlccNode *n, const char *nm);
+long cg_attr_aligned(BlccNode *n);          /* aligned(N) value, 0 = none */
+/* prologue faces (definitions: c/src/codegen.c; the TU driver's pair,
+ * exposed for the driver-side sequence only). */
+void cg_emit_prologue(BlccCodegen *g);
+void cg_finish_func(BlccCodegen *g, char ***dst, int *dn, int *dcap);
+
+/* ---- the statement face (definitions: c/src/codegen_stmt.c) -------- */
+void cg_stmt_seq(BlccCodegen *g, BlccNode **stmts, int n);
+void cg_stmt(BlccCodegen *g, BlccNode *n);
+
+#endif /* BLCC_CODEGEN_H */
