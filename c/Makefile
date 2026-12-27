@@ -1,4 +1,5 @@
 # c/Makefile — DEV-HOST build of the blcc C engine (M8 T1, MC 13792).
+.DEFAULT_GOAL := all
 # SEEDING-HOST ACT, stated: this Makefile is built on VM350 with gcc
 # 11.4.0 (PLAN-v2 §SEEDING row S1) and nothing else. The FINAL self-host
 # path (T12, noa) never invokes gcc, make, or this file — "No external
@@ -136,7 +137,7 @@ HARNESS_OBJS := $(BUILD)/test_foundation.o $(BUILD)/test_lexer.o \
                 $(BUILD)/test_decl.o $(BUILD)/test_stmt.o \
                 $(BUILD)/test_fold.o $(BUILD)/test_codegen.o
 
-all: $(BUILD)/blcc $(BUILD)/test_main
+all: $(BUILD)/blcc $(BUILD)/test_main $(BUILD)/blcc-cc
 
 $(BUILD):
 	mkdir -p $(BUILD)
@@ -144,7 +145,19 @@ $(BUILD):
 $(BUILD)/%.o: src/%.c | $(BUILD)
 	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
 
-$(BUILD)/blcc: $(BUILD)/main.o
+# T8 wiring (card 13868): the DRIVER binary — driver/depfile plus every
+# stage object and the dev-host sh_* shim (sh_dev.c). main.o's skeleton
+# face is retired; the version literal stays in main.c.
+DRIVER_OBJS := $(BUILD)/main.o $(BUILD)/driver.o $(BUILD)/depfile.o \
+               $(BUILD)/sh_dev.o $(FOUND_OBJS) $(LEX_OBJS) $(PP_OBJS) \
+               $(TY_OBJS) $(EXPR_OBJS) $(DECL_OBJS) $(CG_OBJS) \
+               $(RUNTIME_OBJS)
+
+$(BUILD)/blcc: $(DRIVER_OBJS)
+	$(CC) $(CFLAGS) $^ -o $@
+
+# T8: the kbuild wrapper binary (cc_wrapper + the depfile -Wp gate).
+$(BUILD)/blcc-cc: $(BUILD)/cc_wrapper.o $(BUILD)/depfile.o
 	$(CC) $(CFLAGS) $^ -o $@
 
 # The test binary relinks main.c with its main renamed, so test_main.c
@@ -153,7 +166,7 @@ $(BUILD)/blcc: $(BUILD)/main.o
 $(BUILD)/main_test.o: src/main.c | $(BUILD)
 	$(CC) $(CFLAGS) $(INCLUDES) -Dmain=blcc_skel_main -c $< -o $@
 
-$(BUILD)/test_main: $(BUILD)/main_test.o $(BUILD)/test_main.o $(FOUND_OBJS) \
+$(BUILD)/test_main: $(BUILD)/main_test.o $(BUILD)/driver.o $(BUILD)/depfile.o $(BUILD)/test_main.o $(FOUND_OBJS) \
                 $(LEX_OBJS) $(PP_OBJS) $(TY_OBJS) $(EXPR_OBJS) $(DECL_OBJS) \
                 $(CG_OBJS) $(RUNTIME_OBJS) $(HARNESS_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@

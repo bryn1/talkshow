@@ -1,0 +1,3 @@
+#!/bin/sh
+# c/bin/blcc-cc — T8 candidate entry: execs the C wrapper binary.
+exec "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)/build/blcc-cc" "$@"

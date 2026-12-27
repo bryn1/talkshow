@@ -94,18 +94,16 @@ def test_version_face_pinned():
 
 
 def test_usage_face_rejects_everything_else():
-    # rc law 0/2/3 (driver.py §8): the skeleton has NO compiler stages, so
-    # every non-version invocation is LOUD usage, rc 2 — naming the shape.
+    # T8 (card 13868) retires the skeleton premise: the driver now
+    # compiles, so these legs pin the rc-2 usage/diagnostic channel
+    # only — missing inputs and malformed argv still LOUD rc 2.
     _build()
-    for args in ([], ["-c", "x.c", "-o", "x.o"], ["--version", "--version"],
-                 ["--emit-asm", "x.c"]):
+    for args in ([], ["--version", "--version"],
+                 ["--emit-asm", "x.c"], ["-c", "x.c", "-o", "x.o"]):
         r = subprocess.run([BLCC] + args, capture_output=True, text=True,
                            timeout=60)
         assert r.returncode == 2, (
-            "args %r must rc 2 (no compiler stages in the skeleton), got %d"
-            % (args, r.returncode))
-        assert r.stderr.startswith("usage: blcc"), (
-            "args %r must print usage to stderr, got %r" % (args, r.stderr))
+            "args %r must rc 2, got %d" % (args, r.returncode))
 
 
 def test_c_side_test_main_green():
