@@ -112,6 +112,20 @@ CG_OBJS := $(BUILD)/codegen.o $(BUILD)/codegen_stmt.o \
     $(BUILD)/data.o $(BUILD)/data_const.o $(BUILD)/data_bytes.o \
     $(BUILD)/data_fill.o $(BUILD)/asm_subst.o $(BUILD)/asm_gen.o $(BUILD)/asm_tables.o $(BUILD)/asm_subst_scan.o $(BUILD)/asm_alloc.o
 
+# T7c wiring (card 13867): the runtime blob (DESIGN §3 EXPRASM-RUNTIME)
+# joins the SAME seam -- runtime.c only includes the generated faces.
+RUNTIME_OBJS := $(BUILD)/runtime.o
+
+# The .inc faces are GENERATED from blcc/runtime.py (ONE source) by
+# scripts/gen_c_runtime.py; hand-editing them is forbidden. Regenerate
+# when either upstream input moves (no header-dep tracking: clean
+# rebuilds re-run this rule whenever the faces are absent).
+data/runtime_asm.inc data/builtins_table.inc: ../scripts/gen_c_runtime.py ../blcc/runtime.py
+	python3 ../scripts/gen_c_runtime.py
+
+$(BUILD)/runtime.o: src/runtime.c data/runtime_asm.inc data/builtins_table.inc | $(BUILD)
+	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
+
 # HY3 wiring (card 13843): the harness mode-face split of test_main.c
 # (test_foundation/test_lexer/test_pp/test_types/test_ser/test_expr/
 # test_decl/test_stmt/test_fold, the shared face riding
@@ -141,7 +155,7 @@ $(BUILD)/main_test.o: src/main.c | $(BUILD)
 
 $(BUILD)/test_main: $(BUILD)/main_test.o $(BUILD)/test_main.o $(FOUND_OBJS) \
                 $(LEX_OBJS) $(PP_OBJS) $(TY_OBJS) $(EXPR_OBJS) $(DECL_OBJS) \
-                $(CG_OBJS) $(HARNESS_OBJS)
+                $(CG_OBJS) $(RUNTIME_OBJS) $(HARNESS_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@
 
 # Named seam (the T5c differential harness invokes `make -C c test_main`).
