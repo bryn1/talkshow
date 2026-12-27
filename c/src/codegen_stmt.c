@@ -19,6 +19,7 @@
 #include "blcc/types.h"
 #include "blcc/codegen.h"
 #include "blcc/codegen_int.h"
+#include "blcc/asm_int.h"
 
 extern int strcmp(const char *a, const char *b);
 
@@ -328,6 +329,9 @@ void cg_stmt(BlccCodegen *g, BlccNode *n)
 		return;
 	case BLCC_AST_FOR:
 		cg_for(g, n);
+		return;
+	case BLCC_AST_ASM_STMT:
+		cg_stmt_asm(g, n);
 		return;
 	case BLCC_AST_SWITCH:
 		cg_stmt_switch(g, n);

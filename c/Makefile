@@ -94,6 +94,7 @@ DECL_OBJS += $(BUILD)/parser_msg.o $(BUILD)/parser_tag.o \
              $(BUILD)/parser_stmt_tu.o $(BUILD)/parser_stmt_switch.o \
              $(BUILD)/parser_stmt_control.o $(BUILD)/parser_stmt_dispatch.o \
              $(BUILD)/parse_fold_num.o $(BUILD)/parse_fold_compat.o \
+	$(BUILD)/parser_asm.o \
              $(BUILD)/parse_fold_off1.o $(BUILD)/parse_fold_off2.o \
              $(BUILD)/parse_fold_text.o $(BUILD)/parse_fold_ops.o
 
@@ -109,7 +110,7 @@ CG_OBJS := $(BUILD)/codegen.o $(BUILD)/codegen_stmt.o \
     $(BUILD)/codegen_value.o $(BUILD)/expr_codegen.o $(BUILD)/expr_binary.o \
     $(BUILD)/expr_emit_tail.o $(BUILD)/codegen_fold.o \
     $(BUILD)/data.o $(BUILD)/data_const.o $(BUILD)/data_bytes.o \
-    $(BUILD)/data_fill.o
+    $(BUILD)/data_fill.o $(BUILD)/asm_subst.o $(BUILD)/asm_gen.o $(BUILD)/asm_tables.o $(BUILD)/asm_subst_scan.o $(BUILD)/asm_alloc.o
 
 # HY3 wiring (card 13843): the harness mode-face split of test_main.c
 # (test_foundation/test_lexer/test_pp/test_types/test_ser/test_expr/

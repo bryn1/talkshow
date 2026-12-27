@@ -40,6 +40,7 @@ BlccNode *ps_parse_while(BlccParser *p);
 BlccNode *ps_parse_do_while(BlccParser *p);
 BlccNode *ps_parse_for(BlccParser *p);
 BlccNode *parse_statement(BlccParser *p);
+BlccNode *parse_asm_statement(BlccParser *p);
 int blcc_starts_decl(BlccParser *p);
 int blcc_at_attr(BlccParser *p);
 int blcc_at_extension(BlccParser *p);
@@ -135,7 +136,9 @@ BlccNode *parse_statement(BlccParser *p)
 	if (t->kind == BLCC_TOK_KW) {
 		BlccNode *st;
 
-		if (strcmp(t->text, "if") == 0) {
+		if (strcmp(t->text, "asm") == 0 || strcmp(t->text, "__asm__") == 0) {
+			st = parse_asm_statement(p);
+		} else if (strcmp(t->text, "if") == 0) {
 			st = ps_parse_if(p);
 		} else if (strcmp(t->text, "while") == 0) {
 			st = ps_parse_while(p);
