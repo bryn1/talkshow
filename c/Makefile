@@ -106,7 +106,8 @@ CG_OBJS := $(BUILD)/codegen.o $(BUILD)/codegen_stmt.o \
     $(BUILD)/codegen_prologue.o $(BUILD)/codegen_tu.o \
     $(BUILD)/codegen_tail.o $(BUILD)/codegen_call.o \
     $(BUILD)/codegen_case.o $(BUILD)/codegen_w20c.o \
-    $(BUILD)/codegen_value.o $(BUILD)/codegen_fold.o \
+    $(BUILD)/codegen_value.o $(BUILD)/expr_codegen.o $(BUILD)/expr_binary.o \
+    $(BUILD)/expr_emit_tail.o $(BUILD)/codegen_fold.o \
     $(BUILD)/data.o $(BUILD)/data_const.o $(BUILD)/data_bytes.o \
     $(BUILD)/data_fill.o
 

@@ -143,7 +143,8 @@ only to the repeated-parse faces): `parser.c`'s `blcc_parser_init` now RESETS th
 FOR nodes carry a clause-presence mask in `imm` (`for(;;i++)` vs `for(i=0;;)` no longer collide
 in shape). `expr_emit_tail.c`
 (expression-emitter slice tail, T7a — PLAN's conditional slice law; named so its creation is lawful
-when the slice law demands). The seam was FILE-level, not header-level: `parser.h` serves
+when the slice law demands), plus `expr_binary.c` (T7a era-seam sibling: the binary /
+short-circuit / conditional arms split from `expr_codegen.c` at the 400-LOC law). The seam was FILE-level, not header-level: `parser.h` serves
 `parser.c`/`parser_decl.c`/`parser_stmt.c`; `codegen.h` serves `codegen.c`/`codegen_stmt.c`/
 `codegen_tail.c` AND carries the emitter entry points `codegen.c` calls into `expr_codegen.c`/
 `expr_emit_tail.c` (the one named codegen-surface header). No new header is named or needed. HY1 sweep honoured (MC 13792 phase 2 / card 13840 — the splits the T3/T4 header

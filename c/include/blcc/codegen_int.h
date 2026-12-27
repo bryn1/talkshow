@@ -77,6 +77,18 @@ void cg_conv(BlccCodegen *g, const BlccTy *to, BlccNode *at);
 void cg_fp_guard(BlccCodegen *g, const BlccTy *src, const BlccTy *tgt,
                  BlccNode *at, const char *found);
 void cg_val(BlccCodegen *g, BlccNode *n);
+/* T7a expression emitter (expr_codegen.c + expr_emit_tail.c). */
+const BlccTy *cg_expr_ty(BlccCodegen *g, BlccNode *n);
+void cg_expr(BlccCodegen *g, BlccNode *n);
+void cg_expr_tail(BlccCodegen *g, BlccNode *n);
+void cg_ex_addr(BlccCodegen *g, BlccNode *n);
+void cg_expr_store(BlccCodegen *g, const BlccTy *ty, const char *mem,
+    const char *src, BlccNode *at);
+const BlccTy *common_ty(BlccCodegen *g, BlccNode *n);
+void ex_binary(BlccCodegen *g, BlccNode *n);
+void ex_cond(BlccCodegen *g, BlccNode *n);
+void cg_expr_ptr_add(BlccCodegen *g, BlccNode *n, const char *op,
+    const BlccTy *elem_ty);
 void cg_addr(BlccCodegen *g, BlccNode *n);
 void cg_truth(BlccCodegen *g, BlccNode *cond);
 void cg_call(BlccCodegen *g, BlccNode *call);

@@ -213,73 +213,13 @@ void cg_fp_guard(BlccCodegen *g, const BlccTy *src, const BlccTy *tgt,
 
 void cg_val(BlccCodegen *g, BlccNode *n)
 {
-	if (n->kind == BLCC_AST_INT_LIT) {
-		cg_imm(g, (long)n->imm); /* era int: the signed print */
-		return;
-	}
-	if (n->kind == BLCC_AST_IDENT) {
-		const BlccLoc *l = cg_loc_find(g, n->text);
-
-		if (l == 0) {
-			cg_ice(g, "value face: name (T7)");
-			return;
-		}
-		if (l->ty->kind == BLCC_TY_ARRAY
-		    && l->ty->arrkind == BLCC_ARR_OK) {
-			cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rax", l->off));
-			return; /* decay (§4) */
-		}
-		cg_load(g, l->ty, cg_fmt(g->c, "%ld(%%rbp)", l->off), n);
-		return;
-	}
-	if (n->kind == BLCC_AST_CALL) {
-		cg_call(g, n);
-		return;
-	}
-	if (n->kind == BLCC_AST_UNARY && n->text != 0
-	    && strcmp(n->text, "-") == 0) {
-		/* era _ex_unary '-' (expr_emitter 331-335): operand, negq,
-		 * then _narrow_int = _convert of the RESULT type (int
-		 * movl+movslq; long/pointer stay 64-bit). The i128 arm is
-		 * the measured fneg pair law (T7 census). */
-		int known;
-		const BlccTy *ty = cg_scalar_ty(g, n, &known);
-
-		if (known && ty != 0 && blcc_ty_is_i128(cg_decay(g, ty))) {
-			cg_ice(g, "value i128 (T7)");
-			return;
-		}
-		cg_val(g, n->kids[0]);
-		if (g->fail) {
-			return;
-		}
-		cg_e(g, "negq %rax");
-		if (known && ty != 0) {
-			cg_conv(g, cg_decay(g, ty), n);
-		}
-		return;
-	}
-	cg_ice(g, "value (T7)");
+	cg_expr(g, n); /* T7a: full expression emitter */
 }
 
 /* era _emit_addr on the driven shapes: the SOURCE-address law. */
 void cg_addr(BlccCodegen *g, BlccNode *n)
 {
-	if (n->kind == BLCC_AST_IDENT) {
-		const BlccLoc *l = cg_loc_find(g, n->text);
-
-		if (l == 0) {
-			cg_ice(g, "value face: name (T7)");
-			return;
-		}
-		cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rax", l->off));
-		return;
-	}
-	if (n->kind == BLCC_AST_CALL) {
-		cg_call(g, n); /* the sret post leaves the ADDRESS in %rax */
-		return;
-	}
-	cg_ice(g, "address (T7)");
+	cg_ex_addr(g, n); /* T7a lvalue tail */
 }
 
 /* era _truth on the non-i128 class (i128.py:140); the pair test T7s. */
