@@ -11,6 +11,7 @@ int g_enc_sec;
 int g_suppress_rex; /* pending F0/F2/F3 prefix for next insn */
 int g_0f; /* emit 0x0F between REX and pre in emit_mem */
 int g_pass;
+int g_force_size; /* emit pass: settled branch size (2=short) from relax fixpoint */
 
 void as_put16(unsigned char *b, long v) { b[0] = (unsigned char)v; b[1] = (unsigned char)(v >> 8); }
 void as_put32(unsigned char *b, long v) { for (int i = 0; i < 4; i++) b[i] = (unsigned char)(v >> (8 * i)); }
@@ -109,7 +110,8 @@ int as_emit_reloc(AsAsm *a, int sec, long off, int type, int sym, long addend) {
 int g_numref_defer;
 int as_emit_reloc_defer(AsAsm *a, int sec, long off, int type, int sec_idx, long addend) {
     int rc = as_emit_reloc_sec(a, sec, off, type, sec_idx, addend);
-    if (!rc && a->nrelocs > 0 && g_numref_defer) a->relocs[a->nrelocs - 1].defer = 1;
+    if (!rc && a->nrelocs > 0 && g_numref_defer && (!strcmp(a->secs[sec].name, ".altinstr_replacement") || !strcmp(a->secs[sec_idx].name, ".altinstr_aux")))
+        a->relocs[a->nrelocs - 1].defer = 1;
     return rc;
 }
 int as_emit_reloc_sec(AsAsm *a, int sec, long off, int type, int sec_idx, long addend) {

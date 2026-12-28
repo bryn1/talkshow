@@ -139,7 +139,7 @@ int as_eval_expr_end(AsAsm *a, const char *s, AsExpr *e, const char **end);
 long as_eval_num(AsAsm *a, const char *s); /* absolute-only, 0 on label/bad */
 
 /* encode globals (defined in as_encode_helpers.c) */
-extern int g_sizing, g_prefix, g_enc_sec, g_suppress_rex, g_0f, g_pass, g_numref_defer;
+extern int g_sizing, g_prefix, g_enc_sec, g_suppress_rex, g_0f, g_pass, g_numref_defer, g_force_size;
 
 /* encode helpers (as_encode_helpers.c) */
 int is_reg_op(const char *op);

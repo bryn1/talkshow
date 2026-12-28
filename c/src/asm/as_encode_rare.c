@@ -69,10 +69,16 @@ int as_encode_special(AsAsm *a, AsInsn *in, int sec, long off,
         *handled = 1; return 0;
     }
     if (!strcmp(base, "invpcid") && in->nops == 2) {
-        buf[(*used)++] = 0x66; buf[(*used)++] = 0x0F; buf[(*used)++] = 0x38; buf[(*used)++] = 0xF0;
-        /* ModRM reg = second operand (reg or mem via generic) */
-        if (in->ops[1][0] == '%') { int n = as_reg_num(in->ops[1] + 1, NULL, NULL); buf[(*used)++] = (unsigned char)(0xC0 | (n & 7)); }
-        else { extern int as_emit_mem_reg(AsAsm*, const char*, int, int, long, unsigned char*, int*); return as_emit_mem_reg(a, in->ops[1], 0, 4, off, buf, used); }
+        buf[(*used)++] = 0x66; buf[(*used)++] = 0x0F; buf[(*used)++] = 0x38; buf[(*used)++] = 0x82;
+        /* AT&T: invpcid mem, reg -> ModRM.reg = reg (type), rm = mem */
+        if (is_reg_op(in->ops[1]) && is_mem_op(in->ops[0])) {
+            int n = as_reg_num(in->ops[1] + 1, NULL, NULL);
+            extern int as_emit_mem_reg(AsAsm*, const char*, int, int, long, unsigned char*, int*);
+            if (as_emit_mem_reg(a, in->ops[0], n, 4, off, buf, used) < 0) return -1;
+        } else if (is_reg_op(in->ops[1]) && is_reg_op(in->ops[0])) {
+            int n = as_reg_num(in->ops[1] + 1, NULL, NULL);
+            buf[(*used)++] = (unsigned char)(0xC0 | ((n & 7) << 3));
+        } else return -1;
         *handled = 1; return 0;
     }
     if (!strcmp(base, "wrmsr") || !strcmp(base, "rdmsr")) { *handled = 1; return 0; }
@@ -90,8 +96,9 @@ int as_encode_special(AsAsm *a, AsInsn *in, int sec, long off,
     for (unsigned i = 0; i < sizeof S / sizeof S[0]; i++) {
         if (!strcmp(in->mnem, S[i].n)) {
             if (in->nops != 0 && in->nops != 2) return -1;
-            if (in->mnem[4] == 'q') buf[(*used)++] = 0x48;
-            else if (in->mnem[4] == 'w') buf[(*used)++] = 0x66;
+            { size_t ml = strlen(in->mnem);
+            if (ml > 0 && in->mnem[ml-1] == 'q') buf[(*used)++] = 0x48;
+            else if (ml > 0 && in->mnem[ml-1] == 'w') buf[(*used)++] = 0x66; }
             buf[(*used)++] = (unsigned char)S[i].op;
             *handled = 1; return 0;
         }
@@ -99,20 +106,18 @@ int as_encode_special(AsAsm *a, AsInsn *in, int sec, long off,
     /* rdfsbase/wrfsbase/rdgsbase/wrgsbase: F3 0F AE /4|5|6 */
     if (!strcmp(base, "rdfsbase") || !strcmp(base, "wrfsbase") ||
         !strcmp(base, "rdgsbase") || !strcmp(base, "wrgsbase")) {
-        int sub = !strcmp(base, "rdfsbase") ? 4 : !strcmp(base, "wrfsbase") ? 5 :
-                  !strcmp(base, "rdgsbase") ? 4 : 6;
-        /* rdgsbase/wrgsbase are /4,/5? measured: rdfsbase /4, wrfsbase /5,
-         * rdgsbase /4 (F3 prefix distinguishes), wrgsbase /6 */
-        if (!strcmp(base, "rdgsbase")) sub = 4;
-        if (!strcmp(base, "wrgsbase")) sub = 6;
+        int sub = !strcmp(base, "rdfsbase") ? 0 : !strcmp(base, "rdgsbase") ? 1 :
+                  !strcmp(base, "wrfsbase") ? 2 : 3;
         if (in->nops != 1) return -1;
-        buf[(*used)++] = 0xF3; buf[(*used)++] = 0x0F; buf[(*used)++] = 0xAE;
+        buf[(*used)++] = 0xF3;
         if (in->ops[0][0] == '%') {
-            int n = as_reg_num(in->ops[0] + 1, NULL, NULL);
-            int rex = (width == 8 ? 8 : 0) | (n >= 8 ? 1 : 0);
+            int w = 0; int n = as_reg_num(in->ops[0] + 1, &w, NULL);
+            int rex = (w == 8 ? 8 : 0) | (n >= 8 ? 1 : 0);
             if (rex) buf[(*used)++] = (unsigned char)(0x40 | rex);
+            buf[(*used)++] = 0x0F; buf[(*used)++] = 0xAE;
             buf[(*used)++] = (unsigned char)(0xC0 | (sub << 3) | (n & 7));
         } else {
+            buf[(*used)++] = 0x0F; buf[(*used)++] = 0xAE;
             /* mem form: use emit_mem via a helper that takes reg field */
             extern int as_emit_mem_reg(AsAsm*, const char*, int, int, long, unsigned char*, int*);
             if (as_emit_mem_reg(a, in->ops[0], sub, 4, off, buf, used) < 0) return -1;
@@ -159,7 +164,7 @@ int as_encode_special(AsAsm *a, AsInsn *in, int sec, long off,
         *handled = 1; return 0;
     }
     if ((!strcmp(base, "prefetch") || !strcmp(base, "prefetcht0") || !strcmp(base, "prefetcht1") || !strcmp(base, "prefetcht2") || !strcmp(base, "prefetchnta")) && in->nops == 1) {
-        int sub = !strcmp(base, "prefetcht1") ? 2 : !strcmp(base, "prefetcht2") ? 3 : !strcmp(base, "prefetchnta") ? 1 : 0;
+        int sub = !strcmp(base, "prefetcht0") ? 1 : !strcmp(base, "prefetcht1") ? 2 : !strcmp(base, "prefetcht2") ? 3 : 0;
         buf[(*used)++] = 0x0F; buf[(*used)++] = 0x18;
         extern int as_emit_mem_reg(AsAsm*, const char*, int, int, long, unsigned char*, int*);
         if (as_emit_mem_reg(a, in->ops[0], sub, 4, off, buf, used) < 0) return -1;

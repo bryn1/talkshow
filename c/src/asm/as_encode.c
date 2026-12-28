@@ -38,6 +38,7 @@ static int handle_branch(AsAsm *a, AsInsn *in, int width, const char *base, int 
     if (as_eval_expr(a, t, &e) < 0) return -1;
     if (e.sec >= 0 && e.sec != sec) {
         int li = as_find_label(a, t, 0);
+        if (getenv("AS_TRACE") && !g_sizing) fprintf(stderr,"DEFER? base=%s t=%s cur=%d li=%d li_item=%d sec=%d e.sec=%d\n", base, t, a->cur_item, li, li>=0?a->labels[li].item_no:-1, sec, e.sec);
         if (li >= 0 && a->labels[li].item_no > a->cur_item) g_numref_defer = 1;
         else { /* numeric ref: forward if no earlier same-number label */
             const char *q = t; while (isdigit((unsigned char)*q)) q++;
@@ -70,7 +71,7 @@ static int handle_branch(AsAsm *a, AsInsn *in, int width, const char *base, int 
         if (!e.is_reloc && e.sec >= 0 && e.sec == sec) {
             long target = e.offset + e.imm;
             long disp = target - (off + 2);
-            if ((disp >= -128 && disp <= 127)) { buf[(*used)++] = (unsigned char)(0x70 + cc); buf[(*used)++] = (unsigned char)disp; return 0; }
+            if (g_force_size == 2 || (g_force_size == 0 && disp >= -128 && disp <= 127)) { buf[(*used)++] = (unsigned char)(0x70 + cc); buf[(*used)++] = (unsigned char)disp; return 0; }
         }
         buf[(*used)++] = 0x0F; buf[(*used)++] = (unsigned char)(0x80 + cc);
         long poff = off + *used;
@@ -88,7 +89,7 @@ static int handle_branch(AsAsm *a, AsInsn *in, int width, const char *base, int 
     /* jmp */
     if (!e.is_reloc && e.sec >= 0 && e.sec == sec) {
         long disp = e.offset + e.imm - (off + 2);
-        if ((disp >= -128 && disp <= 127)) { buf[(*used)++] = 0xEB; buf[(*used)++] = (unsigned char)disp; return 0; }
+        if (g_force_size == 2 || (g_force_size == 0 && disp >= -128 && disp <= 127)) { buf[(*used)++] = 0xEB; buf[(*used)++] = (unsigned char)disp; return 0; }
     }
     buf[(*used)++] = 0xE9;
     long poff = off + *used;
@@ -122,7 +123,12 @@ int as_emit_insn(AsAsm *a, AsInsn *in, int sec, long off, unsigned char *buf, in
         int w0 = 0, w1 = 0;
         if (is_reg_op(in->ops[0])) as_reg_num(in->ops[0] + 1, &w0, NULL);
         if (is_reg_op(in->ops[1])) as_reg_num(in->ops[1] + 1, &w1, NULL);
-        if (w0 && w1 && w0 != w1) { /* mixed: keep 4 */ }
+        if (w0 && w1 && w0 != w1) {
+            /* shift by %cl: destination (ops[1]) governs width */
+            if (!strcmp(base, "shl") || !strcmp(base, "shr") || !strcmp(base, "sar") ||
+                !strcmp(base, "rol") || !strcmp(base, "ror") || !strcmp(base, "rcl") || !strcmp(base, "rcr"))
+                defw = w1;
+        }
         else if (w0 || w1) defw = w0 ? w0 : w1;
     } else if (width == 0 && in->nops == 1 && is_reg_op(in->ops[0])) {
         int w = 0; as_reg_num(in->ops[0] + 1, &w, NULL);
@@ -134,6 +140,14 @@ int as_emit_insn(AsAsm *a, AsInsn *in, int sec, long off, unsigned char *buf, in
         }
     }
     if (in->prefix) { buf[(*used)++] = (unsigned char)in->prefix; }
+    /* fsbase/gsbase instructions: handled only by as_encode_special */
+    if (!strcmp(in->mnem, "rdfsbase") || !strcmp(in->mnem, "wrfsbase") ||
+        !strcmp(in->mnem, "rdgsbase") || !strcmp(in->mnem, "wrgsbase")) {
+        int handled = 0;
+        if (as_encode_special(a, in, sec, off, buf, used, &handled) != 0) return -1;
+        if (handled) return 0;
+        return -1;
+    }
     /* string ops are handled only by as_encode_special */
     {
         static const char *STR_OP[] = {"movsb","movsw","movsl","movsq","movs",
@@ -313,6 +327,9 @@ int as_emit_insn(AsAsm *a, AsInsn *in, int sec, long off, unsigned char *buf, in
                             as_put32(buf + *used, 0); *used += 4;
                         } else if (ie.sec == sec) {
                             as_put32(buf + *used, (long)(ie.offset + ie.imm)); *used += 4;
+                        } else if (ie.label_sym >= 0 && a->syms[ie.label_sym].bind > 0) {
+                            if (!g_sizing) as_emit_reloc(a, sec, off + *used, 11, ie.label_sym, ie.imm);
+                            as_put32(buf + *used, 0); *used += 4;
                         } else {
                             if (!g_sizing) as_emit_reloc_sec(a, sec, off + *used, 11, ie.sec, ie.offset + ie.imm);
                             as_put32(buf + *used, 0); *used += 4;

@@ -47,7 +47,7 @@ static int strrevcmp(const char *a, const char *b) {
 }
 static int is_suffix(const char *a, const char *b) {
     size_t la = strlen(a), lb = strlen(b);
-    return la > lb && !memcmp(a + la - lb, b, lb - 1);
+    return la > lb && !memcmp(a + la - lb, b, lb);
 }
 static void finalize_strtab(char **names, int n, int *offsets) {
     int *ord = as_xrealloc(NULL, sizeof(int) * (n + 1));

@@ -9,8 +9,11 @@
  * instruction items keep raw operand text for the encode pass. */
 
 static int g_cur_sec;
-static int g_prev_stack[64], g_prev_n;
-static int g_push_stack[64], g_push_n;
+/* GAS obj-elf.c: previous_section is a single slot swapped by .previous;
+ * .pushsection/.popsection keep their own stack carrying prev_seg. */
+static int g_prev_sec, g_prev_valid;
+static struct { int seg, prev_seg; } g_push_stack[64];
+static int g_push_n;
 static int g_skip_ifnc; /* inside an .ifnc whose operands compared equal */
 struct { char from[128], to[128]; } g_sets[256];
 static int g_nsets;
@@ -41,7 +44,7 @@ int as_find_section(AsAsm *a, const char *name, int *created) {
 }
 
 static void switch_section(AsAsm *a, int idx) {
-    if (g_prev_n < 64) g_prev_stack[g_prev_n++] = g_cur_sec;
+    g_prev_sec = g_cur_sec; g_prev_valid = 1;
     g_cur_sec = idx;
     if (a->secs[idx].first_switch_item < 0) a->secs[idx].first_switch_item = a->nitems;
 }
@@ -153,6 +156,7 @@ static void do_directive(AsAsm *a, char *rest) {
     char word[64]; size_t wl = (size_t)(e - sp); if (wl > 63) wl = 63;
     memcpy(word, sp, wl); word[wl] = 0;
     char *arg = e; while (*arg == ' ' || *arg == '\t') arg++;
+    { size_t al = strlen(arg); while (al > 0 && (arg[al-1] == ' ' || arg[al-1] == '\t' || arg[al-1] == '\r')) arg[--al] = 0; }
     if (!strcmp(word, ".text") || !strcmp(word, ".data") || !strcmp(word, ".bss")) {
         int idx = as_find_section(a, word, NULL);
         AsSection *s = &a->secs[idx];
@@ -204,13 +208,20 @@ static void do_directive(AsAsm *a, char *rest) {
         if (nobits) s->flags |= ASF_NOBITS;
         if (have_flags) s->is_code = (flags & ASF_EXEC) != 0;
         if (created && !have_flags && (s->flags & ASF_EXEC)) s->is_code = 1;
-        if (!strcmp(word, ".pushsection") && g_push_n < 64)
-            g_push_stack[g_push_n++] = g_cur_sec;
+        if (!strcmp(word, ".pushsection") && g_push_n < 64) {
+            g_push_stack[g_push_n].seg = g_cur_sec;
+            g_push_stack[g_push_n].prev_seg = g_prev_sec;
+            g_push_n++;
+        }
         switch_section(a, idx);
     } else if (!strcmp(word, ".popsection")) {
-        if (g_push_n > 0) g_cur_sec = g_push_stack[--g_push_n];
+        if (g_push_n > 0) {
+            g_push_n--;
+            g_prev_sec = g_push_stack[g_push_n].prev_seg;
+            g_cur_sec = g_push_stack[g_push_n].seg;
+        }
     } else if (!strcmp(word, ".previous")) {
-        if (g_prev_n > 0) g_cur_sec = g_prev_stack[--g_prev_n];
+        if (g_prev_valid) { int t = g_cur_sec; g_cur_sec = g_prev_sec; g_prev_sec = t; }
     } else if (!strcmp(word, ".globl") || !strcmp(word, ".global")) {
         int si = as_lookup_sym(a, arg); if (si >= 0) a->syms[si].bind = 1;
     } else if (!strcmp(word, ".weak")) {
@@ -360,7 +371,7 @@ int as_parse(AsAsm *a, const char *text, size_t len) {
     a->secs[0].flags = ASF_ALLOC | ASF_EXEC; a->secs[0].is_code = 1;
     a->secs[1].flags = ASF_ALLOC | ASF_WRITE;
     a->secs[2].flags = ASF_ALLOC | ASF_WRITE | ASF_NOBITS;
-    g_cur_sec = 0; g_prev_n = 0; g_push_n = 0;
+    g_cur_sec = 0; g_prev_sec = 0; g_prev_valid = 0; g_push_n = 0;
     char *buf = as_xrealloc(NULL, len + 2); memcpy(buf, text, len); buf[len] = 0;
     char *line = buf;
     while (line && *line) {

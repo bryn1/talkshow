@@ -74,6 +74,7 @@ static int parse_term(AsAsm *a, const char **p, AsExpr *e) {
                 /* defined global/local named label: absolute value when
                  * in same section handled by caller via sec; mark sec */
                 e->sec = sy->ndx; e->offset = sy->value;
+                e->label_sym = si; e->global_sym = sy->bind > 0;
             } else if (sy->defined && sy->ndx < 0) {
                 e->is_reloc = 1; e->sym = si;
             } else {

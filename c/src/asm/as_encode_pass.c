@@ -356,6 +356,7 @@ int as_encode_all(AsAsm *a) {
             AsInsn *in = &a->insns[it->insn_no];
             unsigned char buf[128]; int used = 0;
             g_sizing = 0; g_enc_sec = sec_idx;
+            g_force_size = (strcmp(in->mnem, "call") && (!strcmp(in->mnem, "jmp") || (in->mnem[0] == 'j' && in->mnem[1]))) ? it->size : 0;
             if (as_emit_insn(a, in, sec_idx, pos[sec_idx], buf, &used) < 0) {
                 snprintf(a->err, sizeof a->err, "asm: cannot encode %s", in->mnem);
                 return -1;

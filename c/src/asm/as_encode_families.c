@@ -1,3 +1,5 @@
+/* reason: one inseparable encoding-family dispatch table (gas tc-i386.c
+ * opcode families) — splitting it would break the single mnemonic->family law. */
 #include "blcc/asm.h"
 #include "blcc/asm_int.h"
 #include <ctype.h>
@@ -58,9 +60,17 @@ int as_emit_families(AsAsm *a, AsInsn *in, const char *base, int defw,
             if (as_eval_expr(a, in->ops[0] + 1, &e) < 0) {
                 if (!g_sizing) return -1;
                 memset(&e, 0, sizeof e); e.imm = 0;
-            } else if (e.is_reloc) return -1;
-            else if (e.sec >= 0 && e.sec != sec) return -1;
-            else if (e.sec >= 0) e.imm += e.offset;
+            }
+            if (e.is_reloc || e.sec >= 0) {
+                /* push $sym: 68 imm32 with R_X86_64_32S reloc */
+                buf[(*used)++] = 0x68;
+                if (!g_sizing) {
+                    if (e.is_reloc) as_emit_reloc(a, sec, off + *used, 11, e.sym, e.imm);
+                    else as_emit_reloc_sec(a, sec, off + *used, 11, e.sec, e.offset + e.imm);
+                }
+                as_put32(buf + *used, 0); *used += 4;
+                return 1;
+            }
             if (defw == 8) { buf[(*used)++] = 0x68; as_put32(buf + *used, e.imm); *used += 4; }
             else if (e.imm >= -128 && e.imm <= 127) { buf[(*used)++] = 0x6A; buf[(*used)++] = (unsigned char)e.imm; }
             else { buf[(*used)++] = 0x68; as_put32(buf + *used, e.imm); *used += 4; }
@@ -281,8 +291,22 @@ int as_emit_families(AsAsm *a, AsInsn *in, const char *base, int defw,
     }
     if (!strncmp(base, "cmov", 4) && in->nops == 2) {
         int cc = cc_num(base + 4); if (cc < 0) return -1;
-        buf[(*used)++] = 0x0F; buf[(*used)++] = (unsigned char)(0x40 + cc);
-        return enc_rm2(a, in->ops[0], in->ops[1], defw, sec, off, buf, used, 0, 0);
+        if (is_reg_op(in->ops[0]) && is_reg_op(in->ops[1])) {
+            int n0 = as_reg_num(in->ops[0] + 1, NULL, NULL), n1 = as_reg_num(in->ops[1] + 1, NULL, NULL);
+            int rex = (defw == 8 ? 8 : 0) | (n0 >= 8 ? 4 : 0) | (n1 >= 8 ? 1 : 0);
+            if (rex) buf[(*used)++] = (unsigned char)(0x40 | rex);
+            if (defw == 2) buf[(*used)++] = 0x66;
+            buf[(*used)++] = 0x0F; buf[(*used)++] = (unsigned char)(0x40 + cc);
+            buf[(*used)++] = (unsigned char)(0xC0 | ((n1 & 7) << 3) | (n0 & 7));
+            return 1;
+        }
+        if (is_mem_op(in->ops[0]) && is_reg_op(in->ops[1])) {
+            int n1 = as_reg_num(in->ops[1] + 1, NULL, NULL);
+            if (defw == 2) buf[(*used)++] = 0x66;
+            buf[(*used)++] = 0x0F; buf[(*used)++] = (unsigned char)(0x40 + cc);
+            return emit_mem(a, in->ops[0], n1, defw, sec, off, buf, used, -1);
+        }
+        return -1;
     }
     if (!strcmp(base, "bt") || !strcmp(base, "bts") || !strcmp(base, "btr") || !strcmp(base, "btc")) {
         int sub = !strcmp(base, "bt") ? 4 : !strcmp(base, "bts") ? 6 : !strcmp(base, "btr") ? 7 : 5;
@@ -376,11 +400,12 @@ int as_emit_families(AsAsm *a, AsInsn *in, const char *base, int defw,
         int op2 = !strcmp(base, "shrd") ? 0xAC : 0xA4;
         int opimm = !strcmp(base, "shrd") ? 0xAD : 0xA5;
         if (in->nops == 2 && is_reg_op(in->ops[0]) && is_reg_op(in->ops[1])) {
-            int n0 = as_reg_num(in->ops[0] + 1, NULL, NULL), n1 = as_reg_num(in->ops[1] + 1, NULL, NULL);
-            int rex = (defw == 8 ? 8 : 0) | (n0 >= 8 ? 4 : 0) | (n1 >= 8 ? 1 : 0);
+            /* two-operand form: count is implicit %cl */
+            int n1 = as_reg_num(in->ops[0] + 1, NULL, NULL), n2 = as_reg_num(in->ops[1] + 1, NULL, NULL);
+            int rex = (defw == 8 ? 8 : 0) | (n1 >= 8 ? 4 : 0) | (n2 >= 8 ? 1 : 0);
             if (rex) buf[(*used)++] = (unsigned char)(0x40 | rex);
-            buf[(*used)++] = 0x0F; buf[(*used)++] = (unsigned char)op2;
-            buf[(*used)++] = (unsigned char)(0xC0 | ((n0 & 7) << 3) | (n1 & 7));
+            buf[(*used)++] = 0x0F; buf[(*used)++] = (unsigned char)opimm;
+            buf[(*used)++] = (unsigned char)(0xC0 | ((n1 & 7) << 3) | (n2 & 7));
             return 1;
         }
         if (in->nops == 3 && is_imm_op(in->ops[0]) && is_reg_op(in->ops[1]) && is_reg_op(in->ops[2])) {
