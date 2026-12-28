@@ -26,6 +26,7 @@ BlccNode *ep_walk_field_type(BlccParser *p, const char *tag,
 BlccSym *blcc_lookup(BlccParser *p, const char *name);
 BlccNode **blcc_tag_members(BlccParser *p, const char *ident, int *n);
 BlccNode *blcc_unqual(BlccNode *ty);
+BlccNode *blcc_expr_type_light(BlccParser *p, const BlccNode *n);
 int blcc_is_unsigned_name(const char *nm);
 int blcc_type_rank(const char *nm);
 int blcc_fold_truthy128(BlccParser *p, const BlccNode *n,
@@ -88,8 +89,9 @@ BlccNode *blcc_light_type_view(BlccParser *p, BlccNode *ty)
 	if (ty == 0) {
 		return 0;
 	}
-	if (ty->kind == BLCC_AST_TYPE_OF) {
-		return 0;
+	if (ty->kind == BLCC_AST_TYPE_OF && ty->n_kids > 0) {
+		/* T11-pre gap 1: materialize through the light mirror. */
+		return blcc_expr_type_light(p, ty->kids[0]);
 	}
 	if (ty->kind == BLCC_AST_QUALIFIED) {
 		return blcc_light_type_view(p, ty->kids[0]);

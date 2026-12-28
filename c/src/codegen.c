@@ -21,6 +21,7 @@
 
 extern int strcmp(const char *a, const char *b);
 extern int strncmp(const char *a, const char *b, size_t n);
+extern int memcmp(const void *a, const void *b, size_t n);
 extern size_t strlen(const char *s);
 extern void sh_write(long fd, const void *buf, long n);
 extern void sh_exit(long code);
@@ -208,7 +209,49 @@ void cg_line(BlccCodegen *g, const char *s)
 
 const BlccTy *cg_decay(BlccCodegen *g, const BlccTy *ty)
 {
-	return blcc_ty_decay(g->c, ty);
+	return ty == 0 ? 0 : blcc_ty_decay(g->c, ty);
+}
+
+/* T11-pre: expression string literals (era _str_label): dedup by
+ * bytes, .LC<n> labels in first-mention order. */
+const char *cg_str_label(BlccCodegen *g, const char *val, long len)
+{
+	int i;
+
+	for (i = 0; i < g->n_str; i++) {
+		if (g->str_len[i] == len
+		    && memcmp(g->str_val[i], val, (size_t)len) == 0) {
+			return g->str_lab[i];
+		}
+	}
+	if (g->n_str == g->cap_str) {
+		int nc = g->cap_str ? g->cap_str * 2 : 16;
+		const char **nl = blcc_arena_alloc(&g->c->arena,
+		    sizeof(char *) * (size_t)nc);
+		const char **nv = blcc_arena_alloc(&g->c->arena,
+		    sizeof(char *) * (size_t)nc);
+		long *nn = blcc_arena_alloc(&g->c->arena,
+		    sizeof(long) * (size_t)nc);
+		int k;
+
+		if (nl == 0 || nv == 0 || nn == 0) {
+			return 0;
+		}
+		for (k = 0; k < g->n_str; k++) {
+			nl[k] = g->str_lab[k];
+			nv[k] = g->str_val[k];
+			nn[k] = g->str_len[k];
+		}
+		g->str_lab = nl;
+		g->str_val = nv;
+		g->str_len = nn;
+		g->cap_str = nc;
+	}
+	g->str_lab[g->n_str] = cg_fmt(g->c, ".LC%ld", (long)g->n_str);
+	g->str_val[g->n_str] = val;
+	g->str_len[g->n_str] = len;
+	g->n_str++;
+	return g->str_lab[g->n_str - 1];
 }
 
 int cg_ty_is_fp(const BlccTy *ty)
@@ -219,6 +262,9 @@ int cg_ty_is_fp(const BlccTy *ty)
 
 long cg_size(BlccCodegen *g, const BlccTy *ty, BlccNode *at)
 {
+	if (ty == 0) {
+		return -1;
+	}
 	long sz = blcc_ty_size(&g->tm, ty, ty);
 
 	(void)at;

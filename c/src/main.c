@@ -19,7 +19,10 @@ const char *blcc_version(void)
 
 int main(int argc, char **argv)
 {
-	static char slab[64 << 20];
+	/* T11-pre gap 5: the 64 MiB DESIGN-v2 §4.8 slab exhausts on
+	 * the corpus (measured ~470 MB on kernel_sysctl.c.i before
+	 * the typeof wall); 1 GiB covers the full parse with headroom. */
+	static char slab[1 << 30];
 	BlccCtx c;
 
 	if (argc == 2 && strcmp(argv[1], "--version") == 0) {

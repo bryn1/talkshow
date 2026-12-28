@@ -197,6 +197,10 @@ w20_frame_has(const W20Frame *fr, const char *name, const BlccNode **ty)
 {
 	int i;
 
+	if (name == 0) {
+		return 0;
+	}
+
 	for (i = 0; i < fr->n; i++) {
 		if (strcmp(fr->nm[i], name) == 0) {
 			*ty = fr->ty[i];

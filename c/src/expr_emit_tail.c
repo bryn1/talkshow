@@ -37,6 +37,9 @@ static long member_off(BlccCodegen *g, BlccNode *n)
 		}
 		bt = cg_decay(g, bt->inner);
 	}
+	while (bt->kind == BLCC_TY_QUAL) {
+		bt = bt->inner; /* era W-X: the door unwraps */
+	}
 	if (bt->kind != BLCC_TY_STRUCT
 	    || blcc_ty_layout(&g->tm, bt, 0, &out) != 0) {
 		return -1;
@@ -64,12 +67,21 @@ void cg_ex_addr(BlccCodegen *g, BlccNode *n)
 	switch (n->kind) {
 	case BLCC_AST_IDENT: {
 		const BlccLoc *l = cg_loc_find(g, n->text);
+		int gi;
 
-		if (l == 0) {
-			cg_ice(g, "address global (T7a deferred)");
+		if (l != 0) {
+			cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rax",
+			    l->off));
 			return;
 		}
-		cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rax", l->off));
+		/* T11-pre: a file-scope object's address is rip-rel. */
+		gi = df_gl_find(g, n->text);
+		if (gi >= 0) {
+			cg_e(g, cg_fmt(g->c, "leaq %s(%%rip), %%rax",
+			    n->text));
+			return;
+		}
+		cg_ice(g, "address global (T7a deferred)");
 		return;
 	}
 	case BLCC_AST_UNARY:

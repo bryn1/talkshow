@@ -15,6 +15,7 @@
 #include "blcc/types.h"
 #include "blcc/codegen.h"
 #include "blcc/codegen_int.h"
+#include "blcc/parser_int.h"
 
 extern int strcmp(const char *a, const char *b);
 
@@ -41,6 +42,9 @@ static int is_i128t(const BlccTy *ty)
 /* era _promote: narrow integer types -> int. */
 static const BlccTy *promote(BlccCodegen *g, const BlccTy *ty, BlccNode *at)
 {
+	if (ty == 0) {
+		return 0;
+	}
 	if (ty->kind == BLCC_TY_BUILTIN
 	    && (ty->bid == BLCC_B_CHAR || ty->bid == BLCC_B_SIGNED_CHAR
 	        || ty->bid == BLCC_B_UNSIGNED_CHAR || ty->bid == BLCC_B_SHORT
@@ -54,7 +58,12 @@ static const BlccTy *promote(BlccCodegen *g, const BlccTy *ty, BlccNode *at)
 static const BlccTy *uac(BlccCodegen *g, const BlccTy *lt, const BlccTy *rt,
     BlccNode *at)
 {
-	const BlccTy *a = promote(g, cg_decay(g, lt), at);
+	const BlccTy *a;
+
+	if (lt == 0 || rt == 0) {
+		return 0;
+	}
+	a = promote(g, cg_decay(g, lt), at);
 	const BlccTy *b = promote(g, cg_decay(g, rt), at);
 	int ua, ub, ra, rb;
 
@@ -84,6 +93,9 @@ const BlccTy *common_ty(BlccCodegen *g, BlccNode *n)
 	const BlccTy *lt = cg_decay(g, cg_expr_ty(g, n->kids[0]));
 	const BlccTy *rt = cg_decay(g, cg_expr_ty(g, n->kids[1]));
 
+	if (lt == 0 || rt == 0) {
+		return 0;
+	}
 	if (lt->kind == BLCC_TY_PTR || rt->kind == BLCC_TY_PTR) {
 		return 0;
 	}
@@ -93,13 +105,20 @@ const BlccTy *common_ty(BlccCodegen *g, BlccNode *n)
 static const BlccTy *member_ty(BlccCodegen *g, BlccNode *n)
 {
 	const BlccTy *bt = cg_decay(g, cg_expr_ty(g, n->kids[0]));
+
 	BlccTyLayout out;
 
+	if (bt == 0) {
+		return 0;
+	}
 	if (n->imm != 0) {
 		if (bt->kind != BLCC_TY_PTR) {
 			return 0;
 		}
 		bt = cg_decay(g, bt->inner);
+	}
+	while (bt->kind == BLCC_TY_QUAL) {
+		bt = bt->inner; /* era W-X: the door unwraps */
 	}
 	if (bt->kind != BLCC_TY_STRUCT) {
 		return 0;
@@ -133,8 +152,31 @@ const BlccTy *cg_expr_ty(BlccCodegen *g, BlccNode *n)
 		return mkb(g, "int", n);
 	case BLCC_AST_IDENT: {
 		const BlccLoc *l = cg_loc_find(g, n->text);
+		int gi;
 
-		return l != 0 ? l->ty : 0;
+		if (l != 0) {
+			return l->ty;
+		}
+		/* T11-pre: a file-scope object types through the
+		 * data-layer registry. */
+		gi = df_gl_find(g, n->text);
+		if (gi >= 0 && g->gl_node[gi]->n_kids > 0) {
+			return cg_conv_ty(g, g->gl_node[gi]->kids[0]);
+		}
+		/* T11-pre: a function designator types as its
+		 * pointer-to-function view. */
+		{
+			BlccNode *fd = cg_sig_get(g, n->text);
+
+			if (fd != 0 && fd->n_kids > 0) {
+				const BlccTy *ft = cg_conv_ty(g, fd->kids[0]);
+
+				return ft != 0
+				    ? blcc_ty_ptr(g->c, ft, g->path,
+				        n->line, n->col) : 0;
+			}
+		}
+		return 0;
 	}
 	case BLCC_AST_CAST:
 		return n->n_kids > 0 ? cg_conv_ty(g, n->kids[0]) : 0;
@@ -149,9 +191,25 @@ const BlccTy *cg_expr_ty(BlccCodegen *g, BlccNode *n)
 			    n->line, n->col) : 0;
 		}
 		if (strcmp(n->text, "*") == 0) {
-			const BlccTy *o = cg_decay(g, cg_expr_ty(g, n->kids[0]));
+			const BlccTy *o = cg_expr_ty(g, n->kids[0]);
 
-			return o != 0 && o->kind == BLCC_TY_PTR ? o->inner : 0;
+			/* T11-pre: untypeable operand answers 0 (era None
+			 * direction), never a NULL decay deref. */
+			if (o == 0) {
+				return 0;
+			}
+			o = cg_decay(g, o);
+			while (o->kind == BLCC_TY_QUAL) {
+				o = o->inner;
+			}
+			if (o->kind != BLCC_TY_PTR) {
+				return 0;
+			}
+			o = o->inner;
+			while (o->kind == BLCC_TY_QUAL) {
+				o = o->inner;
+			}
+			return o;
 		}
 		return n->n_kids > 0 ? cg_expr_ty(g, n->kids[0]) : 0;
 	case BLCC_AST_BINARY: {
@@ -187,7 +245,8 @@ const BlccTy *cg_expr_ty(BlccCodegen *g, BlccNode *n)
 	case BLCC_AST_INCDEC:
 		return n->n_kids > 0 ? cg_expr_ty(g, n->kids[0]) : 0;
 	case BLCC_AST_INDEX: {
-		const BlccTy *bt = cg_decay(g, cg_expr_ty(g, n->kids[0]));
+		const BlccTy *raw = cg_expr_ty(g, n->kids[0]);
+		const BlccTy *bt = raw != 0 ? cg_decay(g, raw) : 0;
 		const BlccTy *in;
 
 		if (bt == 0 || bt->kind != BLCC_TY_PTR) {
@@ -205,6 +264,23 @@ const BlccTy *cg_expr_ty(BlccCodegen *g, BlccNode *n)
 	case BLCC_AST_SIZEOF:
 	case BLCC_AST_ALIGNOF:
 		return mkb(g, "unsigned long", n);
+	case BLCC_AST_STR_LIT: {
+		const BlccTy *ch = mkb(g, "char", n);
+
+		return ch != 0 ? blcc_ty_ptr(g->c, ch, g->path, n->line,
+		    n->col) : 0;
+	}
+	case BLCC_AST_WSTR_LIT: {
+		const BlccTy *sh = mkb(g, "short", n);
+
+		return sh != 0 ? blcc_ty_ptr(g->c, sh, g->path, n->line,
+		    n->col) : 0;
+	}
+	case BLCC_AST_STMT_EXPR:
+		return (n->imm & 1) && n->n_kids > 0
+		    ? cg_expr_ty(g, n->kids[n->n_kids - 1]) : 0;
+	case BLCC_AST_TYPE_OF:
+		return n->n_kids > 0 ? cg_expr_ty(g, n->kids[0]) : 0;
 	default:
 		return 0;
 	}
@@ -268,17 +344,51 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 		return;
 	case BLCC_AST_IDENT: {
 		const BlccLoc *l = cg_loc_find(g, n->text);
+		int gi;
 
-		if (l == 0) {
-			cg_ice(g, "ident global (T7a deferred)");
+		if (l != 0) {
+			if (l->ty->kind == BLCC_TY_ARRAY
+			    && l->ty->arrkind == BLCC_ARR_OK) {
+				cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rax",
+				    l->off));
+				return;
+			}
+			cg_load(g, l->ty, cg_fmt(g->c, "%ld(%%rbp)",
+			    l->off), n);
 			return;
 		}
-		if (l->ty->kind == BLCC_TY_ARRAY
-		    && l->ty->arrkind == BLCC_ARR_OK) {
-			cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rax", l->off));
+		/* T11-pre: a file-scope object loads rip-relative. */
+		gi = df_gl_find(g, n->text);
+		if (gi >= 0 && g->gl_node[gi]->n_kids > 0) {
+			const BlccTy *ty = cg_conv_ty(g,
+			    g->gl_node[gi]->kids[0]);
+
+			if (ty->kind == BLCC_TY_ARRAY
+			    && ty->arrkind == BLCC_ARR_OK) {
+				cg_e(g, cg_fmt(g->c, "leaq %s(%%rip), %%rax",
+				    n->text));
+				return;
+			}
+			cg_load(g, ty, cg_fmt(g->c, "%s(%%rip)", n->text),
+			    n);
 			return;
 		}
-		cg_load(g, l->ty, cg_fmt(g->c, "%ld(%%rbp)", l->off), n);
+		/* T11-pre: a function designator loads its address. */
+		if (cg_sig_get(g, n->text) != 0) {
+			cg_e(g, cg_fmt(g->c, "leaq %s(%%rip), %%rax",
+			    n->text));
+			return;
+		}
+		/* T11-pre: an enum constant folds to its value. */
+		{
+			BlccSym *sym = blcc_lookup(g->fp, n->text);
+
+			if (sym != 0 && sym->kind == BLCC_SYM_ENUM) {
+				cg_imm(g, sym->val);
+				return;
+			}
+		}
+		cg_ice(g, "ident global (T7a deferred)");
 		return;
 	}
 	case BLCC_AST_CALL:
@@ -393,6 +503,22 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 	case BLCC_AST_SELECT:
 		cg_expr_tail(g, n);
 		return;
+	case BLCC_AST_STR_LIT:
+		cg_e(g, cg_fmt(g->c, "leaq %s(%%rip), %%rax",
+		    cg_str_label(g, n->text, n->len)));
+		return;
+	case BLCC_AST_STMT_EXPR: {
+		int i;
+		int last = (n->imm & 1) ? n->n_kids - 1 : n->n_kids;
+
+		for (i = 0; i < last; i++) {
+			cg_stmt(g, n->kids[i]);
+		}
+		if (n->imm & 1) {
+			cg_expr(g, n->kids[n->n_kids - 1]);
+		}
+		return;
+	}
 	default:
 		cg_ice(g, "expression kind (T7a deferred)");
 		return;

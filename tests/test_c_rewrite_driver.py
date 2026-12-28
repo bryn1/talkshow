@@ -92,24 +92,28 @@ def test_emit_asm_keeps_output_s():
     os.remove(out); os.remove(out + ".s"); os.remove(src)
 
 
-def test_verbose_echoes_exact_external_commands():
+def test_verbose_echoes_no_external_commands():
+    """T11: the as/ld shell-outs are DELETED — -v must not echo any
+    external tool command line (no `as --64`, no `ld -static`)."""
     _build()
     src = src_file("verb", RETURN3)
     out = os.path.join(TMP, "t8_verb_out.%d" % os.getpid())
     r = blcc(src, "-o", out, "-v")
     assert r.returncode == 0, r.stderr
-    assert re.search(r"^as --64 -o \S+\.o \S+\.s$", r.stdout, re.M)
-    assert re.search(r"^ld -static -o \S+ \S+\.o$", r.stdout, re.M)
+    assert not re.search(r"^as --64", r.stdout, re.M)
+    assert not re.search(r"^ld -static", r.stdout, re.M)
     os.remove(out); os.remove(src)
 
 
-def test_linker_failure_exit3_scratch_kept():
+def test_linker_failure_exit3_no_scratch_s():
+    """T11: internal linker — undefined symbol is LOUD rc 3 naming it;
+    no external-tool scratch .s is left behind."""
     _build()
     src = src_file("link", "long nowhere(void);\nint main(void){ return nowhere(); }\n")
     out = os.path.join(TMP, "t8_link_out.%d" % os.getpid())
     r = blcc(src, "-o", out)
     assert r.returncode == 3 and "nowhere" in r.stderr
-    assert glob.glob(os.path.join(TMP, "t8_link_out.*.s"))
+    assert not glob.glob(os.path.join(TMP, "t8_link_out.*.s"))
     for f in glob.glob(os.path.join(TMP, "t8_link_out.*")):
         os.remove(f)
     os.remove(src)

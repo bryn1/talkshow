@@ -61,6 +61,8 @@ static void pd_attr_attach(BlccParser *p, BlccNode *n, BlccAttrSink *s)
 	n->n_attrs = s->n;
 }
 
+BlccNode *pd_xexpr(BlccParser *p);
+
 /* ---- parse_decl (the big one) -------------------------------------------- */
 
 int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
@@ -186,9 +188,80 @@ int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
 		}
 	}
 	if (AT_KW("__auto_type")) {
-		blcc_perr(p, PEEK(), "__auto_type is not in the T5c subset "
-		    "(DEFER, disclosed)");
-		return 2;
+		/* T11-pre: __auto_type (era W-H) — plain identifier +
+		 * required initializer; the type is the initializer's
+		 * light type, value-converted (top quals drop, arrays
+		 * and functions decay). */
+		Tok *at = NEXT();
+		Tok *nt;
+		BlccNode *init, *ty, *vd;
+
+		if (PEEK()->kind != BLCC_TOK_ID) {
+			blcc_perr(p, PEEK(), "'__auto_type' requires a "
+			    "plain identifier as declarator");
+			return 2;
+		}
+		nt = NEXT();
+		if (AT_P("[") || AT_P("(")) {
+			blcc_perr(p, PEEK(), "'__auto_type' requires a "
+			    "plain identifier as declarator");
+			return 2;
+		}
+		if (!ACC_P("=")) {
+			blcc_sema_tok(p, nt, "'__auto_type' requires an "
+			    "initialized data declaration");
+			return 2;
+		}
+		init = pd_xexpr(p);
+		if (init == 0) {
+			return 2;
+		}
+		ty = blcc_expr_type_light(p, init);
+		if (ty == 0) {
+			blcc_sema_tok(p, nt, "'__auto_type' initializer "
+			    "has no inferable type");
+			return 2;
+		}
+		ty = blcc_unqual(ty);
+		if (ty->kind == BLCC_AST_BUILTIN_TYPE
+		    && strcmp(ty->text, "void") == 0) {
+			blcc_sema_tok(p, nt, "'__auto_type' of a void "
+			    "expression");
+			return 2;
+		}
+		if (ty->kind == BLCC_AST_ARRAY_TYPE
+		    || ty->kind == BLCC_AST_FUNC_TYPE) {
+			BlccNode *dec = blcc_ast_new(p->c,
+			    BLCC_AST_PTR_TYPE, 0, at->line, at->col);
+
+			if (dec == 0) {
+				return 2;
+			}
+			blcc_ast_add(p->c, dec, ty);
+			ty = dec;
+		}
+		if (AT_P(",")) {
+			blcc_perr(p, PEEK(), "'__auto_type' may only be "
+			    "used with a single declarator");
+			return 2;
+		}
+		if (!blcc_define(p, nt->text, BLCC_SYM_VAR, ty, 0, 0, nt)) {
+			return 2;
+		}
+		vd = blcc_ast_new(p->c, BLCC_AST_VAR_DECL, 0,
+		    at->line, at->col);
+		if (vd == 0) {
+			return 2;
+		}
+		vd->text = nt->text;
+		vd->imm = is_static ? 1 : 0;
+		blcc_ast_add(p->c, vd, ty);
+		blcc_ast_add(p->c, vd, init);
+		pd_o_add(p, vd);
+		if (pd_expect_punct(p, ";") == 0) {
+			return 2;
+		}
+		goto done;
 	}
 	pmark = p->n_pending;
 	base = pd_parse_base_type(p, &decl_sink, 0);
@@ -351,6 +424,28 @@ int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
 				    "string register name");
 				return 2;
 			}
+			/* T11-pre: record the bind as an attr (era
+			 * asm_bind) — the file-scope data walk drops it
+			 * (a REG fact, never an object). */
+			if (vsink.n == vsink.cap) {
+				int nc = vsink.cap ? vsink.cap * 2 : 4;
+				BlccAttr *na = blcc_arena_alloc(&p->c->arena,
+				    sizeof(BlccAttr) * (size_t)nc);
+				int k;
+
+				if (na == 0) {
+					return 2;
+				}
+				for (k = 0; k < vsink.n; k++) {
+					na[k] = vsink.a[k];
+				}
+				vsink.a = na;
+				vsink.cap = nc;
+			}
+			vsink.a[vsink.n].nm = "asm_bind";
+			vsink.a[vsink.n].arg = 0;
+			vsink.a[vsink.n].str = PEEK()->text;
+			vsink.n++;
 			NEXT();
 			if (pd_expect_punct(p, ")") == 0) {
 				return 2;

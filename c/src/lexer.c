@@ -37,16 +37,31 @@ void tok_set(Tok *d, const Tok *s)
 Tok *tok_push(BlccCtx *c, TokVec *tv)
 {
 	if (tv->n == tv->cap) {
-		long cap = (tv->cap != 0) ? tv->cap * 2 : 64;
-		Tok *q = blcc_arena_alloc(&c->arena, (size_t)cap * sizeof(Tok));
-		long i = 0;
+		/* T11-pre gap 5: the arena is bump-only, so a doubling
+		 * copy leaks every superseded array (~1x final cap).
+		 * Extend in place when the array sits at the arena top;
+		 * otherwise grow x4 (superseded waste <= cap/3). */
+		long cap = (tv->cap != 0) ? tv->cap * 4 : 64;
 
-		while (i < tv->n) {
-			tok_set(&q[i], &tv->v[i]);
-			i++;
+		if (tv->v != 0
+		    && (char *)tv->v + (size_t)tv->cap * sizeof(Tok)
+			== (char *)c->arena.cur
+		    && (long)(cap - tv->cap) * (long)sizeof(Tok)
+			<= (long)(c->arena.end - c->arena.cur)) {
+			c->arena.cur += (long)(cap - tv->cap) * sizeof(Tok);
+			tv->cap = cap;
+		} else {
+			Tok *q = blcc_arena_alloc(&c->arena,
+			    (size_t)cap * sizeof(Tok));
+			long i = 0;
+
+			while (i < tv->n) {
+				tok_set(&q[i], &tv->v[i]);
+				i++;
+			}
+			tv->v = q;
+			tv->cap = cap;
 		}
-		tv->v = q;
-		tv->cap = cap;
 	}
 	tv->n++;
 	return &tv->v[tv->n - 1];

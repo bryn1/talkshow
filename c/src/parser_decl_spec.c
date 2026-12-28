@@ -138,7 +138,8 @@ int blcc_starts_decl(BlccParser *p)
 	int i;
 
 	if (t->kind == BLCC_TOK_KW) {
-		for (i = 0; i < 34; i++) {
+		for (i = 0; i < (int)(sizeof(DECL_START_KW)
+		    / sizeof(DECL_START_KW[0])); i++) {
 			if (strcmp(t->text, DECL_START_KW[i]) == 0) {
 				return 1;
 			}
@@ -176,8 +177,14 @@ int pd_peek_past_run(BlccParser *p, int k)
 		int j = 0;
 		int depth;
 
-		while (blcc_at_attr(p) || blcc_at_extension(p)) {
-			if (blcc_at_extension(p)) {
+		/* lookahead at j (NOT PEEK(): the cursor never moves
+		 * during this scan, so a PEEK check re-enters forever). */
+		while ((PEEKK(j)->kind == BLCC_TOK_ID
+		       || PEEKK(j)->kind == BLCC_TOK_KW)
+		    && (strcmp(PEEKK(j)->text, "__attribute__") == 0
+			|| strcmp(PEEKK(j)->text, "__attribute") == 0
+			|| strcmp(PEEKK(j)->text, "__extension__") == 0)) {
+			if (strcmp(PEEKK(j)->text, "__extension__") == 0) {
 				j++;
 				continue;
 			}
@@ -356,6 +363,17 @@ BlccNode *pd_parse_base_type(BlccParser *p, BlccAttrSink *sink,
 	}
 	if (!pd_base_type_core(p, quals, &nq, sink, &ty)) {
 		return 0;
+	}
+	if (ty != 0 && ty->kind == BLCC_AST_TYPE_OF && ty->n_kids > 0) {
+		/* T11-pre gap 1: typeof(expr) resolves HERE through the
+		 * light type mirror (era _untype's _ty(ty.expr) face;
+		 * the operand is typed, never evaluated). An untypeable
+		 * operand keeps the TYPE_OF node for cg_conv_ty. */
+		BlccNode *resolved = blcc_expr_type_light(p, ty->kids[0]);
+
+		if (resolved != 0) {
+			ty = resolved;
+		}
 	}
 	if (!blcc_skip_gnu_attrs(p, sink)) {
 		return 0;

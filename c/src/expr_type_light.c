@@ -60,6 +60,11 @@ BlccNode *blcc_expr_type_light(BlccParser *p, const BlccNode *node)
 	if (node == 0) {
 		return 0;
 	}
+	if (node->kind == BLCC_AST_TYPE_OF && node->n_kids > 0) {
+		/* T11-pre gap 1: nested typeof(expr) — the operand's
+		 * type, typed never evaluated. */
+		return blcc_expr_type_light(p, node->kids[0]);
+	}
 	if (node->kind == BLCC_AST_INT_LIT) {
 		/* M4 W-Z: the mirror TYPES literals — the itype the
 		 * lexer pinned (the signed-64 itype spelling is the

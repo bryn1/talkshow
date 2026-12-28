@@ -39,6 +39,7 @@ int blcc_at_attr(BlccParser *p);
 int blcc_at_extension(BlccParser *p);
 int blcc_skip_gnu_attrs(BlccParser *p, BlccAttrSink *sink);
 BlccNode *pd_parse_type_cast(BlccParser *p);
+BlccNode *pd_xexpr(BlccParser *p);
 int pd_base_type_core(BlccParser *p, QualPair *quals, int *nq,
                           BlccAttrSink *sink, BlccNode **out);
 int parse_struct_type(BlccParser *p, BlccNode **out);
@@ -64,6 +65,18 @@ int pd_base_type_core(BlccParser *p, QualPair *quals, int *nq,
 			return 0;
 		}
 	}
+	/* Leading qualifiers ride BEFORE the type-word dispatch (the
+	 * Python _base_type_core face): `const struct S` / `const
+	 * typeof(x)` must reach the struct/typeof arms, not fall into
+	 * the spec-word loop (T11-pre gap 2). */
+	if (pd_is_qual_tok(PEEK())) {
+		pd_take_qualifiers(p, quals, nq);
+		while (blcc_at_attr(p) || blcc_at_extension(p)) {
+			if (!blcc_skip_gnu_attrs(p, sink)) {
+				return 0;
+			}
+		}
+	}
 	t = PEEK();
 	if (t->kind == BLCC_TOK_KW) {
 		if (strcmp(t->text, "float") == 0
@@ -75,6 +88,9 @@ int pd_base_type_core(BlccParser *p, QualPair *quals, int *nq,
 		if (strcmp(t->text, "typeof") == 0
 		    || strcmp(t->text, "__typeof__") == 0
 		    || strcmp(t->text, "__typeof") == 0) {
+			BlccNode *operand;
+			BlccNode *node;
+
 			NEXT();
 			if (pd_expect_punct(p, "(") == 0) {
 				return 0;
@@ -88,11 +104,25 @@ int pd_base_type_core(BlccParser *p, QualPair *quals, int *nq,
 				}
 				return pd_expect_punct(p, ")") != 0;
 			}
-			/* the EXPR spelling is DEFERRED (T5d: the light
-			 * mirror door; the corpus never drives it). */
-			blcc_perr(p, t, "typeof expression form is not in "
-			    "the T5c subset (DEFER, disclosed)");
-			return 0;
+			/* the EXPR spelling (T11-pre gap 1): mint a
+			 * TYPE_OF node carrying the operand expression;
+			 * pd_parse_base_type resolves it through the
+			 * light type mirror (never evaluated). */
+			operand = pd_xexpr(p);
+			if (operand == 0) {
+				return 0;
+			}
+			if (pd_expect_punct(p, ")") == 0) {
+				return 0;
+			}
+			node = blcc_ast_new(p->c, BLCC_AST_TYPE_OF, 0,
+			    t->line, t->col);
+			if (node == 0) {
+				return 0;
+			}
+			blcc_ast_add(p->c, node, operand);
+			*out = node;
+			return 1;
 		}
 		if (strcmp(t->text, "struct") == 0
 		    || strcmp(t->text, "union") == 0) {
@@ -101,15 +131,6 @@ int pd_base_type_core(BlccParser *p, QualPair *quals, int *nq,
 		if (strcmp(t->text, "enum") == 0) {
 			return parse_enum_type(p, out);
 		}
-	}
-	if (pd_is_qual_tok(t)) {
-		pd_take_qualifiers(p, quals, nq);
-		while (blcc_at_attr(p) || blcc_at_extension(p)) {
-			if (!blcc_skip_gnu_attrs(p, sink)) {
-				return 0;
-			}
-		}
-		t = PEEK();
 	}
 	/* the commutative spec-word loop */
 	while (1) {
@@ -239,9 +260,11 @@ int pd_base_type_core(BlccParser *p, QualPair *quals, int *nq,
 	/* the COMPOSE tail */
 	if (is_bool || is_void || has_i128 || has_char || has_short
 	    || has_int || longs) {
+		/* T11-pre: `int` is the filler noun of a length pair
+		 * (`long int`, `short int` — era row 2467); it never
+		 * counts toward the distinct-length set. */
 		int lenset = (has_char ? 1 : 0) + (has_short ? 1 : 0)
-		    + (has_int ? 1 : 0) + (longs ? 1 : 0)
-		    + (has_i128 ? 1 : 0);
+		    + (longs ? 1 : 0) + (has_i128 ? 1 : 0);
 
 		if (is_void && (unsigned_ || signed_)) {
 			blcc_sema_tok(p, t, unsigned_

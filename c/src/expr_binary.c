@@ -100,6 +100,31 @@ void ex_binary(BlccCodegen *g, BlccNode *n)
 		cg_conv(g, cg_expr_ty(g, n), n);
 		return;
 	}
+	if ((strcmp(op, "==") == 0 || strcmp(op, "!=") == 0
+	    || strcmp(op, "<") == 0 || strcmp(op, "<=") == 0
+	    || strcmp(op, ">") == 0 || strcmp(op, ">=") == 0)
+	    && (lp || rp)) {
+		/* era _SETCC_U: pointer comparisons are unsigned. */
+		cg_expr(g, n->kids[0]);
+		{
+			const char *t = cg_t(g);
+
+			cg_e(g, cg_fmt(g->c, "movq %%rax, %s", t));
+			cg_expr(g, n->kids[1]);
+			cg_e(g, "movq %rax, %rcx");
+			cg_e(g, cg_fmt(g->c, "movq %s, %%rax", t));
+			cg_unt(g, 1);
+			cg_e(g, "cmpq %rcx, %rax");
+			cg_e(g, cg_fmt(g->c, "%s %%cl",
+			    strcmp(op, "==") == 0 ? "sete"
+			    : strcmp(op, "!=") == 0 ? "setne"
+			    : strcmp(op, "<") == 0 ? "setb"
+			    : strcmp(op, "<=") == 0 ? "setbe"
+			    : strcmp(op, ">") == 0 ? "seta" : "setae"));
+			cg_e(g, "movzbq %cl, %rax");
+			return;
+		}
+	}
 	ct = common_ty(g, n);
 	if (ct == 0) {
 		cg_ice(g, "binary common type (T7a deferred)");

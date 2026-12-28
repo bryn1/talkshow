@@ -143,11 +143,13 @@ static int bitfield_width(BlccParser *p, const char *name, BlccNode *unit,
 int pd_parse_struct_members(BlccParser *p, int is_union, BlccNode ***m,
                                 int *m_n)
 {
-	BlccNode *members[64];
-	int nm_ = 0;
+	/* T11-pre: unbounded member list (was a 64 cap that
+	 * rejected wide kernel structs). */
+	BlccNode **members = 0;
+	int nm_ = 0, mem_cap = 0;
 	/* the flat-name namespace (promoted § law) */
-	const char *seen[128];
-	int n_seen = 0;
+	const char **seen = 0;
+	int n_seen = 0, seen_cap = 0;
 	int fam_at[8];
 	int n_fam = 0;
 	int i;
@@ -199,11 +201,14 @@ int pd_parse_struct_members(BlccParser *p, int is_union, BlccNode ***m,
 						    fnm, "'");
 						return 0;
 					}
-					if (n_seen < 128) {
-						seen[n_seen++] = fnm;
+					seen = blcc_grow(p, seen, &seen_cap,
+					    n_seen + 1, sizeof(const char *));
+					if (seen == 0) {
+						return 0;
 					}
+					seen[n_seen++] = fnm;
 				}
-				if (nm_ < 64) {
+				{
 					BlccNode *w = blcc_ast_new(p->c,
 					    BLCC_AST_IDENT, 0, semi->line,
 					    semi->col);
@@ -214,6 +219,12 @@ int pd_parse_struct_members(BlccParser *p, int is_union, BlccNode ***m,
 					w->text = 0;
 					w->imm = 0;
 					blcc_ast_add(p->c, w, base);
+					members = blcc_grow(p, members,
+					    &mem_cap, nm_ + 1,
+					    sizeof(BlccNode *));
+					if (members == 0) {
+						return 0;
+					}
 					members[nm_++] = w;
 				}
 			}
@@ -274,9 +285,12 @@ int pd_parse_struct_members(BlccParser *p, int is_union, BlccNode ***m,
 					    "duplicate member '", name, "'");
 					return 0;
 				}
-				if (n_seen < 128) {
-					seen[n_seen++] = name;
+				seen = blcc_grow(p, seen, &seen_cap,
+				    n_seen + 1, sizeof(const char *));
+				if (seen == 0) {
+					return 0;
 				}
+				seen[n_seen++] = name;
 				for (k = 0; k < bsink.n + msink.n; k++) {
 					BlccAttr *a = k < bsink.n
 					    ? &bsink.a[k]
@@ -313,9 +327,9 @@ int pd_parse_struct_members(BlccParser *p, int is_union, BlccNode ***m,
 				w->text = name;
 				w->imm = width + 1;   /* 0 => width None */
 				blcc_ast_add(p->c, w, ty);
-				if (nm_ >= 64) {
-					blcc_perr(p, pos, "struct member "
-					    "overflow (T5c bound)");
+				members = blcc_grow(p, members, &mem_cap,
+				    nm_ + 1, sizeof(BlccNode *));
+				if (members == 0) {
 					return 0;
 				}
 				/* fam position tracking (m.type is the

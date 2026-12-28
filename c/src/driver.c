@@ -1,22 +1,22 @@
-/* c/src/driver.c — the blcc driver (DESIGN-v2 §4.5, T8): argv via
+/* c/src/driver.c — the blcc driver (DESIGN-v2 §4.5, T8/T11): argv via
  * blcc_argv_parse (§4.1 arity), pp -> depfile write (gcc-measured
- * point) -> -E / lex -> parse -> codegen -> as/ld HERE (deleted T11).
+ * point) -> -E / lex -> parse -> codegen -> internal assembler/linker
+ * (T11: the as/ld shell-outs are DELETED; no external tool is exec'd).
  * Failure laws (era driver.py): -c diagnostics leave no -o file;
- * link failures rc 3 with scratch .s kept; -E needs no -o. */
+ * link failures rc 3; -E needs no -o. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sys/types.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 #include "blcc/argv.h"
+#include "blcc/asm.h"
 #include "blcc/ast.h"
 #include "blcc/codegen.h"
 #include "blcc/depfile.h"
 #include "blcc/driver.h"
-#include "blcc/linker.h"
 #include "blcc/linker.h"
 #include "blcc/parser.h"
 #include "blcc/preprocessor.h"
@@ -87,34 +87,24 @@ static void collect_pp_opts(char **argv, int argc, BlccPpOpts *o)
 	}
 }
 
-static int run_tool(char **cmd, int verbose)
-{
-	int status;
-
-	if (verbose) {
-		int i;
-		for (i = 0; cmd[i]; i++)
-			printf("%s%s", i ? " " : "", cmd[i]);
-		printf("\n");
-		fflush(stdout);
-	}
-	if (fork() == 0) {
-		execvp(cmd[0], cmd);
-		_exit(127);
-	}
-	if (wait(&status) < 0)
-		return 3;
-	if (!WIFEXITED(status) || WEXITSTATUS(status) != 0)
-		return 3;
-	return 0;
-}
-
 static int write_file(const char *path, const char *text)
 {
 	FILE *fh = fopen(path, "w");
 	if (!fh)
 		return 2;
 	fputs(text, fh);
+	return fclose(fh) == 0 ? 0 : 2;
+}
+
+static int write_bytes(const char *path, const unsigned char *data, size_t len)
+{
+	FILE *fh = fopen(path, "wb");
+	if (!fh)
+		return 2;
+	if (len && fwrite(data, 1, len, fh) != len) {
+		fclose(fh);
+		return 2;
+	}
 	return fclose(fh) == 0 ? 0 : 2;
 }
 
@@ -131,49 +121,51 @@ static char *scratch_path(const char *out, const char *ext)
 int blcc_assemble_to_object(BlccCtx *c, const char *asm_text,
 			    const char *out_path)
 {
-	char *scratch = scratch_path(out_path, ".s");
-	char *cmd[6];
+	unsigned char *obj = 0;
+	size_t obj_len = 0;
+	char err[512];
 
 	(void)c;
-	mkdir(".tmp", 0777);
-	if (write_file(scratch, asm_text) != 0)
-		return 2;
-	cmd[0] = "as";
-	cmd[1] = "--64";
-	cmd[2] = "-o";
-	cmd[3] = (char *)out_path;
-	cmd[4] = scratch;
-	cmd[5] = 0;
-	{
-		int rc = run_tool(cmd, 0);
-		unlink(scratch);
-		return rc;
+	if (blcc_asm_assemble(asm_text, strlen(asm_text), &obj, &obj_len,
+			      err, sizeof(err)) < 0) {
+		fprintf(stderr, "%s\n", err);
+		return 3;
 	}
+	if (write_bytes(out_path, obj, obj_len) != 0) {
+		free(obj);
+		return 2;
+	}
+	free(obj);
+	return 0;
 }
 
 int blcc_link_one(BlccCtx *c, const char *asm_text, const char *out_path)
 {
-	char *scratch_s, *scratch_o;
-	char *ascmd[6], *ldcmd[6];
+	unsigned char *obj = 0;
+	size_t obj_len = 0;
+	char err[512];
+	char *scratch_o;
+	BlccObj *objs[1];
 	int rc;
 
-	(void)c;
 	mkdir(".tmp", 0777);
-	scratch_s = scratch_path(out_path, ".s");
-	scratch_o = scratch_path(out_path, ".o");
-	if (write_file(scratch_s, asm_text) != 0)
-		return 2;
-	ascmd[0] = "as"; ascmd[1] = "--64"; ascmd[2] = "-o";
-	ascmd[3] = scratch_o; ascmd[4] = scratch_s; ascmd[5] = 0;
-	rc = run_tool(ascmd, 0);
-	if (rc != 0) {
-		unlink(scratch_s);
-		return rc;
+	if (blcc_asm_assemble(asm_text, strlen(asm_text), &obj, &obj_len,
+			      err, sizeof(err)) < 0) {
+		fprintf(stderr, "%s\n", err);
+		return 3;
 	}
-	ldcmd[0] = "ld"; ldcmd[1] = "-static"; ldcmd[2] = "-o";
-	ldcmd[3] = (char *)out_path; ldcmd[4] = scratch_o; ldcmd[5] = 0;
-	rc = run_tool(ldcmd, 0);
-	unlink(scratch_s);
+	scratch_o = scratch_path(out_path, ".o");
+	if (write_bytes(scratch_o, obj, obj_len) != 0) {
+		free(obj);
+		return 2;
+	}
+	free(obj);
+	objs[0] = blcc_obj_read(c, scratch_o);
+	if (!objs[0]) {
+		unlink(scratch_o);
+		return 3;
+	}
+	rc = blcc_link(c, objs, 1, objs[0], out_path);
 	unlink(scratch_o);
 	return rc;
 }
@@ -324,43 +316,15 @@ int blcc_driver_main(BlccCtx *c, int argc, char **argv)
 				goto fail;
 		}
 		if (av.compile_only) {
-			/* verbose echo via run path: assemble verbatim -o */
-			char *scratch = scratch_path(av.out_path, ".s");
-			char *cmd[6];
-			int trc;
-			mkdir(".tmp", 0777);
-			if (write_file(scratch, asm_text) != 0)
-				return 2;
-			cmd[0] = "as"; cmd[1] = "--64"; cmd[2] = "-o";
-			cmd[3] = (char *)av.out_path; cmd[4] = scratch; cmd[5] = 0;
-			trc = run_tool(cmd, av.verbose);
-			unlink(scratch);
-			return trc;
-		}
-		{
-			char *scratch_s, *scratch_o;
-			char *ascmd[6], *ldcmd[6];
-			int trc;
-			mkdir(".tmp", 0777);
-			scratch_s = scratch_path(av.out_path, ".s");
-			scratch_o = scratch_path(av.out_path, ".o");
-			if (write_file(scratch_s, asm_text) != 0)
-				return 2;
-			ascmd[0] = "as"; ascmd[1] = "--64"; ascmd[2] = "-o";
-			ascmd[3] = scratch_o; ascmd[4] = scratch_s; ascmd[5] = 0;
-			trc = run_tool(ascmd, av.verbose);
-			if (trc != 0)
-				return trc; /* scratch kept on failure */
-			ldcmd[0] = "ld"; ldcmd[1] = "-static"; ldcmd[2] = "-o";
-			ldcmd[3] = (char *)av.out_path; ldcmd[4] = scratch_o;
-			ldcmd[5] = 0;
-			trc = run_tool(ldcmd, av.verbose);
-			if (trc != 0)
-				return trc; /* scratch kept on failure */
-			unlink(scratch_s);
-			unlink(scratch_o);
+			/* T11: internal assembler, object lands at -o verbatim */
+			rc = blcc_assemble_to_object(c, asm_text, av.out_path);
+			if (rc != 0) {
+				unlink(av.out_path);
+				return rc;
+			}
 			return 0;
 		}
+		return blcc_link_one(c, asm_text, av.out_path);
 	}
 fail:
 	if (av.compile_only && av.out_path)

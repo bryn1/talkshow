@@ -4,8 +4,8 @@
 #include "blcc.h"
 
 /* DESIGN-v2 §4.5 driver face: rc 0/2/3. Modes -E, -c, link-one,
- * --link-static; arity via blcc_argv_parse (§4.1). DEV-HOST build:
- * the -c/link paths shell out to as/ld (deleted at T11). */
+ * --link-static; arity via blcc_argv_parse (§4.1). T11: the -c/link
+ * paths use the internal assembler/linker; no external as/ld is exec'd. */
 int blcc_driver_main(BlccCtx *c, int argc, char **argv);
 int blcc_assemble_to_object(BlccCtx *c, const char *asm_text,
 			    const char *out_path);

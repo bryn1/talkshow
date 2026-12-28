@@ -138,7 +138,12 @@ void cg_load(BlccCodegen *g, const BlccTy *ty, const char *mem,
 
 void cg_conv(BlccCodegen *g, const BlccTy *to, BlccNode *at)
 {
-	const BlccTy *d = cg_decay(g, to);
+	const BlccTy *d;
+
+	if (to == 0) {
+		return; /* untypeable value: the caller's ICE names it */
+	}
+	d = cg_decay(g, to);
 
 	if (blcc_ty_is_i128(d)) {
 		cg_err(g, at, "sema", "128-bit value",

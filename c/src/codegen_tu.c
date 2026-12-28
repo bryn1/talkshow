@@ -17,6 +17,8 @@
 #include "blcc/codegen.h"
 #include "blcc/codegen_int.h"
 
+extern int snprintf(char *s, size_t n, const char *fmt, ...);
+
 extern int strcmp(const char *a, const char *b);
 extern int strncmp(const char *a, const char *b, size_t n);
 extern size_t strlen(const char *s);
@@ -302,6 +304,11 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 		if (d->kind == BLCC_AST_VAR_DECL) {
 			BlccNode *tn = d->kids[0];
 
+			if (cg_attr_has(d, "asm_bind")) {
+				continue; /* era _asm_file_bind: a REG fact,
+				           * never an object */
+			}
+
 			while (tn != 0 && tn->kind == BLCC_AST_QUALIFIED) {
 				tn = tn->kids[0];
 			}
@@ -335,6 +342,10 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 		}
 		if (d->kind == BLCC_AST_TYPEDEF_DECL) {
 			continue;
+		}
+		if (d->kind == BLCC_AST_TOP_ASM) {
+			continue; /* T11-pre: emitted verbatim after the
+			 * function blocks (era W-N) */
 		}
 		cg_ice(g, "file-scope decl");
 	}
@@ -402,6 +413,42 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 		    n_dsec)) {
 			return 0;
 		}
+	}
+
+	/* T11-pre: file-scope asm blocks — VERBATIM inside #APP/#NO_APP,
+	 * declaration order, after the function blocks (era W-N). */
+	for (i = 0; i < (int)tu->n_kids; i++) {
+		BlccNode *d = tu->kids[i];
+		const char *p;
+
+		if (d->kind != BLCC_AST_TOP_ASM) {
+			continue;
+		}
+		cg_vec_add(c, &g->out, &g->n_out, &g->cap_out, "#APP");
+		p = d->text != 0 ? d->text : "";
+		for (;;) {
+			const char *e = p;
+			char buf[1024];
+			int bi = 0;
+
+			while (*e != '\0' && *e != '\n') {
+				e++;
+			}
+			while (p < e && (*p == ' ' || *p == '\t')) {
+				p++;
+			}
+			buf[bi++] = '\t';
+			while (p < e && bi < 1022) {
+				buf[bi++] = *p++;
+			}
+			buf[bi] = '\0';
+			cg_vec_add(c, &g->out, &g->n_out, &g->cap_out, buf);
+			if (*e != '\n') {
+				break;
+			}
+			p = e + 1;
+		}
+		cg_vec_add(c, &g->out, &g->n_out, &g->cap_out, "#NO_APP");
 	}
 
 	/* the data tail (T6c): the datablocks + anon statics are built
@@ -598,6 +645,35 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 				    &g->cap_out, lines[k]);
 			}
 		}
+	/* T11-pre: expression string literals (era _str_order tail). */
+	cg_vec_add(c, &g->out, &g->n_out, &g->cap_out,
+	    "    .section .rodata");
+	{
+		int si;
+
+		for (si = 0; si < g->n_str; si++) {
+			char *bytes = cg_fmt(c, "%s:", g->str_lab[si]);
+			long bi;
+
+			cg_vec_add(c, &g->out, &g->n_out, &g->cap_out, bytes);
+			bytes = blcc_arena_alloc(&c->arena,
+			    (size_t)g->str_len[si] * 5 + 8);
+			if (bytes != 0) {
+				char *q = bytes;
+
+				for (bi = 0; bi < g->str_len[si]; bi++) {
+					int w = snprintf(q, 6, "%d,",
+					    (unsigned char)g->str_val[si][bi]);
+
+					q += w;
+				}
+				*q++ = '0';
+				*q = '\0';
+				cg_vec_add(c, &g->out, &g->n_out, &g->cap_out,
+				    cg_fmt(c, "    .byte %s", bytes));
+			}
+		}
+	}
 	}
 	for (i = 0; i < g->n_db; i++) {
 		int k, seen = 0;

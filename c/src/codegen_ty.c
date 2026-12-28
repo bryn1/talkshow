@@ -63,6 +63,18 @@ const BlccTy *cg_conv_ty(BlccCodegen *g, BlccNode *node)
 	case BLCC_AST_STRUCT_TYPE:
 		return blcc_ty_view(c, node->text, (int)(node->imm & 1),
 		    g->path, node->line, node->col);
+	case BLCC_AST_TYPE_OF: {
+		/* T11-pre gap 1 fallback: a typeof(expr) the parse-time
+		 * light mirror could not type — resolve via cg_expr_ty
+		 * (the codegen type-of-expression face). */
+		const BlccTy *ot = node->n_kids > 0
+		    ? cg_expr_ty(g, node->kids[0]) : 0;
+
+		if (ot == 0) {
+			cg_panic("typeof operand untypeable");
+		}
+		return ot;
+	}
 	default:
 		cg_panic("ast type node");
 		return 0;

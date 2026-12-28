@@ -151,6 +151,13 @@ typedef struct BlccCodegen {
 	long sret_sz;
 	long hidden;               /* hidden-pointer slot (0 = none) */
 	const char *epilogue;
+	/* T11-pre: expression string literals (era _str_order: .LC
+	 * labels, .byte stream, dedup by bytes) */
+	const char **str_lab;
+	const char **str_val;
+	long *str_len;
+	int n_str, cap_str;
+
 	/* ---- T6c data face (era self.globals / datablocks / anons) ---- */
 	const char **gl_name;      /* era globals dict: insertion order */
 	BlccNode **gl_node;
@@ -192,6 +199,7 @@ void cg_line(BlccCodegen *g, const char *s);
 long cg_slot(BlccCodegen *g, const BlccTy *ty, BlccNode *at);
 long cg_size(BlccCodegen *g, const BlccTy *ty, BlccNode *at);
 const BlccTy *cg_decay(BlccCodegen *g, const BlccTy *ty);
+const char *cg_str_label(BlccCodegen *g, const char *val, long len);
 int cg_ty_is_fp(const BlccTy *ty);
 int cg_struct_has_fp(BlccCodegen *g, const BlccTy *ty);
 /* AST type node -> BlccTy (the layout bridge; ICE on unportable). */

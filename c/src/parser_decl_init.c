@@ -5,6 +5,7 @@
  * c/include/blcc/parser_int.h (the token.h/preprocessor.h idiom).
  */
 
+#include "blcc/arena.h"
 #include "blcc/parser.h"
 #include "blcc/parser_int.h"
 
@@ -196,8 +197,10 @@ BlccNode *pd_parse_initializer(BlccParser *p)
 	if (AT_P("{")) {
 		Tok *brace = NEXT();
 		BlccNode *list;
-		BlccNode *items[64];
-		int n = 0;
+		/* T11-pre: growable (was items[64] — a >64-item list
+		 * smashed the stack frame). */
+		BlccNode **items = 0;
+		int n = 0, items_cap = 0;
 
 		while (!AT_P("}")) {
 			if (AT_P(".") || AT_P("[")) {
@@ -213,11 +216,21 @@ BlccNode *pd_parse_initializer(BlccParser *p)
 					return 0;
 				}
 				set_desig_pos(chain, brace);
+				items = blcc_grow(p, items, &items_cap,
+				    n + 1, sizeof(BlccNode *));
+				if (items == 0) {
+					return 0;
+				}
 				items[n++] = chain;
 			} else {
 				BlccNode *it = pd_parse_initializer(p);
 
 				if (it == 0) {
+					return 0;
+				}
+				items = blcc_grow(p, items, &items_cap,
+				    n + 1, sizeof(BlccNode *));
+				if (items == 0) {
 					return 0;
 				}
 				items[n++] = it;

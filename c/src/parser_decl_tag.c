@@ -229,8 +229,9 @@ int parse_enum_type(BlccParser *p, BlccNode **out)
 	Tok *tok = NEXT();                    /* 'enum' */
 	const char *etag = 0;
 	BlccNode *int_ty;
-	BlccNode *consts[64];
-	int n_consts = 0, i;
+	/* T11-pre: unbounded (was a 64 cap). */
+	BlccNode **consts = 0;
+	int n_consts = 0, const_cap = 0, i;
 	long prev = 0;
 	BlccAttrSink esink;
 
@@ -272,9 +273,9 @@ int parse_enum_type(BlccParser *p, BlccNode **out)
 				return 0;
 			}
 		}
-		if (n_consts >= 64) {
-			blcc_perr(p, name, "enum constant overflow (T5c "
-			    "bound)");
+		consts = blcc_grow(p, consts, &const_cap, n_consts + 1,
+		    sizeof(BlccNode *));
+		if (consts == 0) {
 			return 0;
 		}
 		{

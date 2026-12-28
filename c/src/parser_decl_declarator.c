@@ -182,12 +182,28 @@ int pd_declarator_walk(BlccParser *p, const char *ctx,
 			op.kind = 1;
 			op.pos = bracket;
 			if (!ACC_P("]")) {
+				long fv;
+
 				op.size = pd_xexpr(p);
 				if (op.size == 0) {
 					return 0;
 				}
 				if (pd_expect_punct(p, "]") == 0) {
 					return 0;
+				}
+				/* T11-pre: a foldable size becomes an
+				 * INT_LIT (codegen's array arm keys on
+				 * it; `440+1` and friends must fold). */
+				if (op.size->kind != BLCC_AST_INT_LIT
+				    && blcc_fold_truthy(p, op.size, &fv)) {
+					BlccNode *lit = blcc_ast_new(p->c,
+					    BLCC_AST_INT_LIT, 0,
+					    bracket->line, bracket->col);
+
+					if (lit != 0) {
+						lit->imm = fv;
+						op.size = lit;
+					}
 				}
 			}
 			if (!pd_op_push(p, &post, &op)) {

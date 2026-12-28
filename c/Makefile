@@ -174,7 +174,7 @@ $(BUILD)/linker/%.o: src/linker/%.c | $(BUILD)/linker
 DRIVER_OBJS := $(BUILD)/main.o $(BUILD)/driver.o $(BUILD)/depfile.o \
                $(BUILD)/sh_dev.o $(FOUND_OBJS) $(LEX_OBJS) $(PP_OBJS) \
                $(TY_OBJS) $(EXPR_OBJS) $(DECL_OBJS) $(CG_OBJS) \
-               $(RUNTIME_OBJS) $(LINKER_OBJS)
+               $(RUNTIME_OBJS) $(LINKER_OBJS) $(ASM_OBJS)
 
 $(BUILD)/blcc: $(DRIVER_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@
@@ -191,7 +191,7 @@ $(BUILD)/main_test.o: src/main.c | $(BUILD)
 
 $(BUILD)/test_main: $(BUILD)/main_test.o $(BUILD)/driver.o $(BUILD)/depfile.o $(BUILD)/test_main.o $(FOUND_OBJS) \
                 $(LEX_OBJS) $(PP_OBJS) $(TY_OBJS) $(EXPR_OBJS) $(DECL_OBJS) \
-                $(CG_OBJS) $(RUNTIME_OBJS) $(LINKER_OBJS) $(HARNESS_OBJS)
+                $(CG_OBJS) $(RUNTIME_OBJS) $(LINKER_OBJS) $(ASM_OBJS) $(HARNESS_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@
 
 # Named seam (the T5c differential harness invokes `make -C c test_main`).

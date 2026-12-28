@@ -22,6 +22,8 @@
 #include "blcc/asm_int.h"
 
 extern int strcmp(const char *a, const char *b);
+extern BlccSym *blcc_define(BlccParser *p, const char *name, int kind,
+    BlccNode *ty, BlccNode *fty, long val, const Tok *pos);
 
 #define CG_LOUD_SRET \
 	"return with no value in a struct-returning function (\xc2\xa7" "4)"
@@ -161,6 +163,9 @@ void cg_stmt_seq(BlccCodegen *g, BlccNode **stmts, int n)
 /* ---- _stmt_vardecl (era 2840+): slot + aligned raise + the sized-
  * array completion; statics/inits/casts ride the T6c/T7 census. ------ */
 
+static void cg_init_local(BlccCodegen *g, const BlccTy *ty, long off,
+                              BlccNode *init, BlccNode *vd);
+
 static void cg_stmt_vardecl(BlccCodegen *g, BlccNode *vd)
 {
 	BlccNode *tn = vd->kids[0];
@@ -211,8 +216,55 @@ static void cg_stmt_vardecl(BlccCodegen *g, BlccNode *vd)
 	}
 	cg_loc_bind(g, vd->text, off, ty, vd->kids[0]);
 	if (vd->n_kids > 1) {
-		cg_ice(g, "local initializer (T7)");
+		cg_init_local(g, ty, off, vd->kids[1], vd);
 	}
+}
+
+/* T11-pre gap 4: local initializers (era _stmt_vardecl tail):
+ * scalar expr -> emit + store; string -> byte stores; InitList ->
+ * flat element stores (nested lists recurse). Struct/compound
+ * element copies stay ICE (the _copy_block door). */
+static void cg_init_local_at(BlccCodegen *g, const BlccTy *ty, long off,
+                                 BlccNode *init, BlccNode *vd)
+{
+	if (init->kind == BLCC_AST_INIT_LIST) {
+		const BlccTy *el;
+		long esz, i;
+
+		if (ty->kind != BLCC_TY_ARRAY) {
+			cg_ice(g, "local initializer (T7)");
+			return;
+		}
+		el = ty->inner;
+		esz = cg_size(g, el, vd);
+		for (i = 0; i < init->n_kids; i++) {
+			cg_init_local_at(g, el, off + i * esz,
+			    init->kids[i], vd);
+		}
+		return;
+	}
+	if (init->kind == BLCC_AST_STR_LIT && ty->kind == BLCC_TY_ARRAY) {
+		long i, n = (long)init->len;
+
+		for (i = 0; i < n; i++) {
+			cg_e(g, cg_fmt(g->c, "movq $%d, %%rax",
+			    (unsigned char)init->text[i]));
+			cg_e(g, cg_fmt(g->c, "movb %%al, %ld(%%rbp)",
+			    off + i));
+		}
+		cg_e(g, cg_fmt(g->c, "movq $0, %%rax"));
+		cg_e(g, cg_fmt(g->c, "movb %%al, %ld(%%rbp)", off + n));
+		return;
+	}
+	cg_expr(g, init);
+	cg_expr_store(g, cg_decay(g, ty),
+	    cg_fmt(g->c, "%ld(%%rbp)", off), "%rax", vd);
+}
+
+static void cg_init_local(BlccCodegen *g, const BlccTy *ty, long off,
+                              BlccNode *init, BlccNode *vd)
+{
+	cg_init_local_at(g, ty, off, init, vd);
 }
 
 /* ---- _stmt dispatch (era 2640-2810, the T6a+T6b driven slice) ------ */
@@ -315,9 +367,22 @@ void cg_stmt(BlccCodegen *g, BlccNode *n)
 		cg_reg_struct(g, n, 0);
 		return;
 	case BLCC_AST_LABEL_DECL:
-	case BLCC_AST_ENUM_DECL:
 	case BLCC_AST_TYPEDEF_DECL:
 		return; /* era: registered, never emitted here */
+	case BLCC_AST_ENUM_DECL:
+		/* T11-pre: local enum constants ride the fold shell
+		 * (era _collect scope) so cg_expr/cg_expr_ty resolve
+		 * them; file-scope enums are defined in the TU pass. */
+		{
+			int j;
+
+			for (j = 0; j < (int)n->n_kids; j++) {
+				blcc_define(g->fp, n->kids[j]->text,
+				    BLCC_SYM_ENUM, 0, 0,
+				    (long)n->kids[j]->imm, 0);
+			}
+		}
+		return;
 	case BLCC_AST_IF:
 		cg_if(g, n);
 		return;

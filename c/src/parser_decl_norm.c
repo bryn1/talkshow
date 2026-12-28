@@ -161,8 +161,9 @@ BlccNode *pd_norm_init_c(BlccParser *p, BlccNode *ty_in,
 	pos = init;
 	if (ty->kind == BLCC_AST_ARRAY_TYPE) {
 		BlccNode *outv;
-		BlccNode *cells[256];
-		int n_cells = 0;
+		/* T11-pre: growable (was cells[256] / idxs[8]). */
+		BlccNode **cells = 0;
+		int n_cells = 0, cells_cap = 0;
 		long cur = 0;
 		long declared = -1;
 
@@ -180,8 +181,8 @@ BlccNode *pd_norm_init_c(BlccParser *p, BlccNode *ty_in,
 		}
 		for (i = 0; i < init->n_kids; i++) {
 			BlccNode *it = init->kids[i];
-			long idxs[8];
-			int n_idx = 0;
+			long *idxs = 0;
+			int n_idx = 0, idxs_cap = 0;
 			BlccNode *rest, *value;
 			int j;
 
@@ -202,6 +203,11 @@ BlccNode *pd_norm_init_c(BlccParser *p, BlccNode *ty_in,
 					    it->kids[1], at);
 
 					if (k1 == -2) {
+						return 0;
+					}
+					idxs = blcc_grow(p, idxs, &idxs_cap,
+					    n_idx + 1, sizeof(long));
+					if (idxs == 0) {
 						return 0;
 					}
 					idxs[n_idx++] = k1;
@@ -238,14 +244,13 @@ BlccNode *pd_norm_init_c(BlccParser *p, BlccNode *ty_in,
 						    "(\xc2\xa7""4)");
 						return 0;
 					}
-					if (hi - lo > 7) {
-						blcc_sema_tok(p, at,
-						    "range designator "
-						    "exceeds the T5c "
-						    "corpus bound");
-						return 0;
-					}
 					for (k = lo; k <= hi; k++) {
+						idxs = blcc_grow(p, idxs,
+						    &idxs_cap, n_idx + 1,
+						    sizeof(long));
+						if (idxs == 0) {
+							return 0;
+						}
 						idxs[n_idx++] = k;
 					}
 				}
@@ -276,6 +281,11 @@ BlccNode *pd_norm_init_c(BlccParser *p, BlccNode *ty_in,
 					    blcc_astr(p, bufn),
 					    " elements "
 					    "(\xc2\xa7""4)"));
+					return 0;
+				}
+				idxs = blcc_grow(p, idxs, &idxs_cap,
+				    n_idx + 1, sizeof(long));
+				if (idxs == 0) {
 					return 0;
 				}
 				idxs[n_idx++] = cur;
@@ -310,13 +320,12 @@ BlccNode *pd_norm_init_c(BlccParser *p, BlccNode *ty_in,
 					    " elements (\xc2\xa7""4)"));
 					return 0;
 				}
-				if (n_cells > 255 && idxs[j] > 255) {
-					blcc_sema_tok(p, at, "designator "
-					    "index exceeds the T5c corpus "
-					    "bound (256 cells)");
-					return 0;
-				}
 				while (n_cells <= (int)idxs[j]) {
+					cells = blcc_grow(p, cells, &cells_cap,
+					    n_cells + 1, sizeof(BlccNode *));
+					if (cells == 0) {
+						return 0;
+					}
 					cells[n_cells++] = 0;
 				}
 				r = pd_norm_init_c(p, ty->kids[0],

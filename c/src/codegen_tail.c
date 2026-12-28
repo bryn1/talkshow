@@ -554,14 +554,6 @@ void cg_for(BlccCodegen *g, BlccNode *n)
 		return; /* the init-free zero-fold (row f18) */
 	}
 	if (init != 0) {
-		if (init->kind == BLCC_AST_EXPR_STMT
-		    && init->n_kids > 0
-		    && init->kids[0]->kind != BLCC_AST_INT_LIT
-		    && init->kids[0]->kind != BLCC_AST_IDENT
-		    && init->kids[0]->kind != BLCC_AST_CALL) {
-			cg_ice(g, "for init (T7)");
-			return;
-		}
 		cg_stmt(g, init);
 	}
 	l_top = cg_label(g, "for");
@@ -587,15 +579,7 @@ void cg_for(BlccCodegen *g, BlccNode *n)
 	}
 	cg_line(g, cg_fmt(g->c, "%s:", l_step));
 	if (step != 0) {
-		if (step->n_kids > 0
-		    && step->kids[0]->kind != BLCC_AST_INT_LIT
-		    && step->kids[0]->kind != BLCC_AST_IDENT) {
-			cg_ice(g, "for step (T7)"); /* assigns/binops: T7 */
-			return;
-		}
-		if (step->n_kids > 0) {
-			cg_val(g, step->kids[0]); /* the value dies (W11) */
-		}
+		cg_val(g, step); /* the value dies (W11) */
 	}
 	cg_e(g, cg_fmt(g->c, "jmp %s", l_top));
 	cg_line(g, cg_fmt(g->c, "%s:", l_end));

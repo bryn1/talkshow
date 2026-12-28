@@ -48,6 +48,11 @@ void cg_call(BlccCodegen *g, BlccNode *call)
 	}
 	fd = cg_sig_get(g, callee->text);
 	if (fd == 0) {
+		/* T11-pre: builtin hint families (era _ex_call). */
+		if (strcmp(callee->text, "__builtin_unreachable") == 0) {
+			cg_imm(g, 0);
+			return;
+		}
 		cg_ice(g, "call target (T7)"); /* builtin families: T7 */
 		return;
 	}
