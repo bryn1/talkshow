@@ -123,9 +123,17 @@ static void handle_directive(AsAsm *a, AsItem *it, long *pos, int sec_idx) {
         !strcmp(it->text, ".quad")) {
         int width = !strcmp(it->text, ".byte") ? 1 : !strcmp(it->text, ".word") ? 2 :
                     !strcmp(it->text, ".short") ? 2 : !strcmp(it->text, ".long") ? 4 : 8;
-        char bufcopy[8192]; strncpy(bufcopy, it->label, sizeof bufcopy - 1); bufcopy[sizeof bufcopy - 1] = 0;
-        char ops[1024][160]; int n = split_commas(bufcopy, ops, 1024);
-        for (int i = 0; i < n; i++) { const char *v = ops[i]; while (*v == ' ' || *v == '\t') v++; if (!*v) v = "0"; emit_data_value(a, sec_idx, *pos, v, width); *pos += width; }
+        /* stream fields (no cap: .byte blobs can exceed 1024 values) */
+        char bufcopy[65536]; strncpy(bufcopy, it->label, sizeof bufcopy - 1); bufcopy[sizeof bufcopy - 1] = 0;
+        char *p = bufcopy;
+        while (1) {
+            int depth = 0; char *st = p;
+            while (*p && (*p != ',' || depth > 0)) { if (*p == '(') depth++; else if (*p == ')') depth--; p++; }
+            char save = *p; *p = 0;
+            const char *v = st; while (*v == ' ' || *v == '\t') v++; if (!*v) v = "0";
+            emit_data_value(a, sec_idx, *pos, v, width); *pos += width;
+            if (!save) break; p++;
+        }
         return;
     }
     if (!strcmp(it->text, ".zero") || !strcmp(it->text, ".skip")) {
@@ -197,7 +205,7 @@ int as_encode_all(AsAsm *a) {
                 }
                 continue;
             }
-            if (it->kind == IT_DIRECTIVE) { handle_directive(a, it, &pos[sec_idx], sec_idx); continue; }
+            if (it->kind == IT_DIRECTIVE) { long b4 = pos[sec_idx]; handle_directive(a, it, &pos[sec_idx], sec_idx); it->size = (int)(pos[sec_idx] - b4); continue; }
             if (it->kind != IT_INSN) continue;
             AsInsn *in = &a->insns[it->insn_no];
             int is_branch = !strcmp(in->mnem, "jmp") || !strcmp(in->mnem, "call") ||
@@ -212,64 +220,112 @@ int as_encode_all(AsAsm *a) {
             pos[sec_idx] += sz;
         }
     }
-    /* Phase B: iterate branch sizes from a complete offset layout. */
-    long *insn_off = as_xrealloc(NULL, sizeof(long) * a->nitems);
-    long prev_pos[AS_MAX_SECTIONS]; memset(prev_pos, -1, sizeof prev_pos);
-    for (int pass = 0; pass < 32; pass++) {
-        g_pass = pass;
-        /* offset pass with current sizes */
-        long pos[AS_MAX_SECTIONS]; memset(pos, 0, sizeof pos);
-        g_prefix = 0;
+    /* Phase B: GAS relax fixpoint (write.c:2842-3161 inner chain order,
+     * 2170-2198 outer section fixpoint). Regions break only at
+     * .align/.balign/.p2align (and .org, unparsed in this corpus);
+     * a forward branch to an unvisited label in a different region does
+     * not get this pass's stretch added (write.c:2600-2615). */
+    {
+        int region_of[AS_MAX_SECTIONS]; memset(region_of, 0, sizeof region_of);
         for (int ii = 0; ii < a->nitems; ii++) {
             AsItem *it = &a->items[ii];
-            int sec_idx = it->cur_sec;
-            AsSection *sec = &a->secs[sec_idx];
-            a->dot_off = pos[sec_idx]; a->dot_sec = sec_idx; a->cur_item = ii;
-
+            it->frag = region_of[it->cur_sec];
             if (it->kind == IT_LABEL) {
-
-                int li = find_label_by_item(a, ii); if (li < 0) li = as_find_label(a, it->label, it->label[0] && (int)strspn(it->label, "0123456789") == (int)strlen(it->label));
-                if (li >= 0) {
-                    a->labels[li].offset = pos[sec_idx];
-                    a->labels[li].sec_idx = sec_idx;
-                    if (a->labels[li].sym >= 0) {
-                        AsSym *sy = &a->syms[a->labels[li].sym];
-                        sy->defined = 1; sy->ndx = sec_idx; sy->value = pos[sec_idx];
-                    }
-                }
-                continue;
+                int li = find_label_by_item(a, ii);
+                if (li >= 0) a->labels[li].frag = it->frag;
             }
-            if (it->kind == IT_DIRECTIVE) { handle_directive(a, it, &pos[sec_idx], sec_idx); continue; }
-            if (it->kind != IT_INSN) continue;
-            insn_off[ii] = pos[sec_idx];
-            pos[sec_idx] += it->size;
+            if (it->kind == IT_DIRECTIVE &&
+                (!strcmp(it->text, ".align") || !strcmp(it->text, ".balign") ||
+                 !strcmp(it->text, ".p2align") || !strcmp(it->text, ".org")))
+                region_of[it->cur_sec]++;
         }
-        /* re-size branches against the layout just computed */
-        int changed = 0;
-
-        for (int ii = 0; ii < a->nitems; ii++) {
-            AsItem *it = &a->items[ii];
-            if (it->kind != IT_INSN) continue;
-            AsInsn *in = &a->insns[it->insn_no];
-            int is_branch = !strcmp(in->mnem, "jmp") || !strcmp(in->mnem, "call") ||
-                            (in->mnem[0] == 'j' && in->mnem[1] && strcmp(in->mnem, "jmp"));
-            if (is_branch) {
-                int nsz;
-                a->dot_off = insn_off[ii]; a->dot_sec = it->cur_sec; a->cur_item = ii;
-                if (as_size_insn(a, in, it->cur_sec, insn_off[ii], &nsz) < 0) {
-                    snprintf(a->err, sizeof a->err, "asm: cannot encode %s", in->mnem);
-                    return -1;
-                }
-                if (nsz != it->size) { it->size = nsz; changed = 1; }
-            }
-        }
-        /* also re-run when the section-end layout moved (directives such
-         * as .skip depend on label offsets from the previous pass) */
-        int moved = 0;
-        for (int i = 0; i < a->nsecs; i++) if (prev_pos[i] != pos[i]) { moved = 1; prev_pos[i] = pos[i]; }
-        if (!changed && !moved) break;
     }
-    free(insn_off);
+    long *saved_off = as_xrealloc(NULL, sizeof(long) * (a->nlabels + 1));
+    int pass_id = 0;
+    for (int outer = 0; outer < 3; outer++) {
+        for (int i = 0; i < a->nlabels; i++) saved_off[i] = a->labels[i].offset;
+        for (int pass = 0; pass < 256; pass++) {
+            g_pass = pass; pass_id++;
+            for (int i = 0; i < a->nsecs; i++) { a->secs[i].len = 0; a->secs[i].data = NULL; a->secs[i].cap = 0; a->secs[i].rela_off = -1; }
+            long pos[AS_MAX_SECTIONS]; memset(pos, 0, sizeof pos);
+            long stretch[AS_MAX_SECTIONS]; memset(stretch, 0, sizeof stretch);
+            g_prefix = 0;
+            int stretched = 0;
+            for (int ii = 0; ii < a->nitems; ii++) {
+                AsItem *it = &a->items[ii];
+                int sec_idx = it->cur_sec;
+                a->dot_off = pos[sec_idx]; a->dot_sec = sec_idx; a->cur_item = ii;
+                if (it->kind == IT_LABEL) {
+                    int li = find_label_by_item(a, ii); if (li < 0) li = as_find_label(a, it->label, it->label[0] && (int)strspn(it->label, "0123456789") == (int)strlen(it->label));
+                    if (li >= 0) {
+                        a->labels[li].offset = pos[sec_idx];
+                        a->labels[li].stamp = pass_id;
+                        a->labels[li].sec_idx = sec_idx;
+                        if (a->labels[li].sym >= 0) {
+                            AsSym *sy = &a->syms[a->labels[li].sym];
+                            sy->defined = 1; sy->ndx = sec_idx; sy->value = pos[sec_idx];
+                        }
+                    }
+                    continue;
+                }
+                if (it->kind == IT_DIRECTIVE) {
+                    long before = pos[sec_idx];
+                    handle_directive(a, it, &pos[sec_idx], sec_idx);
+                    long growth = (pos[sec_idx] - before) - it->size;
+                    if (growth) stretched = 1;
+                    it->size = (int)(pos[sec_idx] - before);
+                    stretch[sec_idx] += growth;
+                    continue;
+                }
+                if (it->kind != IT_INSN) continue;
+                AsInsn *in = &a->insns[it->insn_no];
+                int is_branch = !strcmp(in->mnem, "jmp") || !strcmp(in->mnem, "call") ||
+                                (in->mnem[0] == 'j' && in->mnem[1] && strcmp(in->mnem, "jmp"));
+                int nsz = it->size;
+                if (is_branch) {
+                    int keep = 0, patched = 0;
+                    long saved_target = 0; int target_li = -1;
+                    if (in->nops >= 1 && strcmp(in->mnem, "call")) {
+                        /* nearest .L definition by item order (as_expr.c) */
+                        long best_d = -1;
+                        for (int q = 0; q < a->nlabels; q++) {
+                            AsLabel *lb = &a->labels[q];
+                            if (lb->numeric || strcmp(lb->name, in->ops[0])) continue;
+                            long d = labs((long)lb->item_no - (long)ii);
+                            if (best_d < 0 || d < best_d) { best_d = d; target_li = q; }
+                        }
+                        if (target_li >= 0 && a->labels[target_li].sec_idx == sec_idx &&
+                            a->labels[target_li].stamp != pass_id && stretch[sec_idx] != 0) {
+                            long est = a->labels[target_li].offset;
+                            if (stretch[sec_idx] < 0 || a->labels[target_li].frag == it->frag)
+                                est += stretch[sec_idx];
+                            else if (est < pos[sec_idx] + 1) keep = 1;
+                            if (!keep) { saved_target = a->labels[target_li].offset; a->labels[target_li].offset = est; patched = 1; }
+                        }
+                    }
+                    if (!keep) {
+                        if (as_size_insn(a, in, sec_idx, pos[sec_idx], &nsz) < 0) {
+                            snprintf(a->err, sizeof a->err, "asm: cannot encode %s", in->mnem);
+                            free(saved_off); return -1;
+                        }
+                        /* relax_frag (write.c) only grows (rlx_more); never shrink */
+                        if (nsz < it->size) nsz = it->size;
+                    }
+                    if (patched) a->labels[target_li].offset = saved_target;
+                }
+                long growth = (long)nsz - it->size;
+                if (growth) stretched = 1;
+                it->size = nsz;
+                stretch[sec_idx] += growth;
+                pos[sec_idx] += nsz;
+            }
+            if (!stretched) break;
+        }
+        int moved = 0;
+        for (int i = 0; i < a->nlabels; i++) if (saved_off[i] != a->labels[i].offset) { moved = 1; break; }
+        if (!moved) break;
+    }
+    free(saved_off);
     /* emit pass: encode every insn once with settled sizes/offsets */
     {
         a->nrelocs = 0;

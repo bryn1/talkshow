@@ -33,6 +33,45 @@ int blcc_asm_assemble(const char *text, size_t len, unsigned char **out,
 
 typedef struct { int name; int type, flags, link, info; long long addr, off, size, align, entsize; } Sh;
 
+/* BFD elf-strtab.c:346-471 finalize: sort by reverse compare (shorter
+ * first on a common suffix), scan from longest backwards merging into
+ * the nearest longer suffix container, emit kept entries in creation
+ * order. `names` are distinct (caller dedups); offsets[i] is filled. */
+static int strrevcmp(const char *a, const char *b) {
+    long la = (long)strlen(a), lb = (long)strlen(b), i = la - 1, j = lb - 1;
+    while (i >= 0 && j >= 0 && a[i] == b[j]) { i--; j--; }
+    if (i < 0 && j < 0) return (int)(la - lb);
+    if (i < 0) return -1; /* a is a suffix of b: shorter first */
+    if (j < 0) return 1;
+    return (unsigned char)a[i] - (unsigned char)b[j];
+}
+static int is_suffix(const char *a, const char *b) {
+    size_t la = strlen(a), lb = strlen(b);
+    return la > lb && !memcmp(a + la - lb, b, lb - 1);
+}
+static void finalize_strtab(char **names, int n, int *offsets) {
+    int *ord = as_xrealloc(NULL, sizeof(int) * (n + 1));
+    for (int i = 0; i < n; i++) ord[i] = i;
+    for (int i = 1; i < n; i++) { int t = ord[i], j = i - 1;
+        while (j >= 0 && strrevcmp(names[ord[j]], names[t]) > 0) { ord[j+1] = ord[j]; j--; }
+        ord[j+1] = t; }
+    int *merged = as_xrealloc(NULL, sizeof(int) * (n + 1));
+    for (int i = 0; i < n; i++) merged[i] = -1;
+    if (n > 0) {
+        int keeper = ord[n - 1];
+        for (int k = n - 2; k >= 0; k--) {
+            int idx = ord[k];
+            if (is_suffix(names[keeper], names[idx])) merged[idx] = keeper;
+            else keeper = idx;
+        }
+    }
+    int off = 1;
+    for (int i = 0; i < n; i++) if (merged[i] < 0) { offsets[i] = off; off += (int)strlen(names[i]) + 1; }
+    for (int i = 0; i < n; i++) if (merged[i] >= 0)
+        offsets[i] = offsets[merged[i]] + (int)strlen(names[merged[i]]) - (int)strlen(names[i]);
+    free(ord); free(merged);
+}
+
 int as_write_elf(AsAsm *a, unsigned char **out, size_t *out_len) {
     /* group relocs by owner, preserving order */
     int nsec = a->nsecs;
@@ -82,11 +121,11 @@ int as_write_elf(AsAsm *a, unsigned char **out, size_t *out_len) {
     }
     /* globals/weak in symbol-creation order (defined and undefined interleaved) */
     for (int i = 0; i < a->nsyms; i++) if (!a->syms[i].is_section && a->syms[i].bind > 0) final_sym[nf++] = i;
-    int first_global = nf; /* 1-based index in symtab (0 is null) */
+    int first_global = nf + 1; /* 1-based index of first non-local (0 is null) */
     for (int k = 0; k < nf; k++) if (a->syms[final_sym[k]].bind > 0) { first_global = k + 1; break; }
-    /* strtab: NUL + named names in final order; pass 1 adds every name
-     * (exact-dedup), pass 2 resolves suffix reuse against the complete
-     * table, preferring the latest strictly-longer entry (GNU as) */
+    /* strtab: BFD elf-strtab.c finalize (reverse-sort, longest-container
+     * merge, creation-order emit) over named non-section symbols in
+     * final symtab order */
     unsigned char *strtab = NULL; size_t str_len = 0, str_cap = 0;
     int *sym_name_off = as_xrealloc(NULL, sizeof(int) * (a->nsyms + 2));
     for (int i = 0; i < a->nsyms; i++) sym_name_off[i] = -1;
@@ -94,36 +133,28 @@ int as_write_elf(AsAsm *a, unsigned char **out, size_t *out_len) {
         if (str_len + l_ > str_cap) { str_cap = str_len + l_ + 64; strtab = as_xrealloc(strtab, str_cap); } \
         memcpy(strtab + str_len, s_, l_); str_len += l_; } while (0)
     STR_APPEND("");
-    int entry_start[AS_MAX_SYMBOLS]; int entry_sym[AS_MAX_SYMBOLS]; int nentry = 0;
-    for (int k = 0; k < nf; k++) {
-        AsSym *sy = &a->syms[final_sym[k]];
-        if (sy->is_section) continue;
-        /* skip if the name is a suffix of any other symbol's name */
-        int suffixable = 0;
-        for (int m = 0; m < nf && !suffixable; m++) {
-            AsSym *o = &a->syms[final_sym[m]];
-            if (o->is_section || o == sy) continue;
-            size_t ol = strlen(o->name), nl = strlen(sy->name);
-            if (ol > nl && !strcmp(o->name + ol - nl, sy->name)) suffixable = 1;
-        }
-        if (!suffixable) {
-            entry_start[nentry] = (int)str_len; entry_sym[nentry++] = final_sym[k];
-            sym_name_off[final_sym[k]] = (int)str_len; STR_APPEND(sy->name);
-        }
-    }
-    /* pass 2: suffix resolution against the complete table; shortest
-     * containing entry wins, latest on ties (GNU as) */
-    for (int k = 0; k < nf; k++) {
-        AsSym *sy = &a->syms[final_sym[k]];
-        if (sy->is_section) continue;
-        size_t nl = strlen(sy->name); long best_off = -1; size_t best_len = 0;
-        for (long jj = 1; jj < (long)str_len; jj++) if (strtab[jj] == 0 &&
-            nl < (size_t)jj && !strcmp((const char *)strtab + jj - nl, sy->name)) {
-            long es = jj - nl; while (es > 0 && strtab[es - 1] != 0) es--;
-            size_t elen = (size_t)(jj - es);
-            if (best_off < 0 || elen < best_len) { best_len = elen; best_off = jj - nl; }
-        }
-        if (best_off >= 0) sym_name_off[final_sym[k]] = (int)best_off;
+    { char **names = as_xrealloc(NULL, sizeof(char *) * (nf + 1));
+      int *syms_for = as_xrealloc(NULL, sizeof(int) * (nf + 1)); int nn = 0;
+      for (int k = 0; k < nf; k++) {
+          AsSym *sy = &a->syms[final_sym[k]];
+          if (sy->is_section || !sy->name[0]) continue;
+          int dup = 0, dup_of = -1; for (int q = 0; q < nn; q++) if (!strcmp(names[q], sy->name)) { dup = 1; dup_of = syms_for[q]; break; }
+          if (!dup) { names[nn] = sy->name; syms_for[nn] = final_sym[k]; nn++; }
+          else if (dup_of >= 0) sym_name_off[final_sym[k]] = -3 - dup_of;
+      }
+      int *offs = as_xrealloc(NULL, sizeof(int) * (nn + 1));
+      finalize_strtab(names, nn, offs);
+      for (int q = 0; q < nn; q++) { sym_name_off[syms_for[q]] = offs[q];
+          if (offs[q] == (int)str_len) { /* kept entry: emit in creation order */
+              STR_APPEND(names[q]);
+          } }
+      /* merged entries are not appended; their offsets point into a kept
+       * entry already emitted. Re-emit check: offsets of kept entries are
+       * exactly the running str_len values, so the loop above appends in
+       * creation order and merged offsets were computed from kept ones. */
+      for (int k = 0; k < nf; k++) if (sym_name_off[final_sym[k]] <= -3)
+          sym_name_off[final_sym[k]] = sym_name_off[-3 - sym_name_off[final_sym[k]]];
+      free(names); free(syms_for); free(offs);
     }
     /* shstrtab */
     unsigned char *shstr = NULL; size_t shstr_len = 0, shstr_cap = 0;
@@ -146,22 +177,15 @@ int as_write_elf(AsAsm *a, unsigned char **out, size_t *out_len) {
             if (rela_hdr[i] >= 0) { rn = as_xrealloc(NULL, 64); snprintf(rn, 64, ".rela%s", a->secs[i].name); names[nn] = rn; hdrs[nn] = rela_hdr[i]; nn++; }
             names[nn] = a->secs[i].name; hdrs[nn] = sec_hdr[i]; nn++;
         }
-        /* pass 1: add names that are not suffixes of any other name */
-        for (int t = 0; t < nn; t++) {
-            int suffixable = 0;
-            for (int u = 0; u < nn && !suffixable; u++) if (u != t && strlen(names[u]) > strlen(names[t]) && !strcmp(names[u] + strlen(names[u]) - strlen(names[t]), names[t])) suffixable = 1;
-            if (!suffixable) { hdr_name_off[hdrs[t]] = (int)shstr_len; SHSTR_APPEND(names[t]); }
-        }
-        /* pass 2: resolve suffix offsets — first (earliest-offset)
-         * containing entry wins (GNU as, shstrtab) */
-        for (int t = 0; t < nn; t++) {
-            size_t nl = strlen(names[t]); long best_off = -1;
-            for (long k = 1; k < (long)shstr_len && best_off < 0; k++) if (shstr[k] == 0 &&
-                nl < (size_t)k && !strcmp((const char *)shstr + k - nl, names[t])) {
-                best_off = k - nl;
-            }
-            if (best_off >= 0) hdr_name_off[hdrs[t]] = (int)best_off;
-        }
+        /* BFD finalize (reverse-sort, longest-container, creation-order
+         * emit) over header names in shstrtab order */
+        { int *offs = as_xrealloc(NULL, sizeof(int) * (nn + 1));
+          finalize_strtab(names, nn, offs);
+          for (int t = 0; t < nn; t++) {
+              hdr_name_off[hdrs[t]] = offs[t];
+              if (offs[t] == (int)shstr_len) SHSTR_APPEND(names[t]);
+          }
+          free(offs); }
     }
     /* file layout */
     Sh *sh = as_xrealloc(NULL, sizeof(Sh) * (hdr_n + 1));
@@ -170,7 +194,7 @@ int as_write_elf(AsAsm *a, unsigned char **out, size_t *out_len) {
     for (int i = 0; i < nsec; i++) {
         AsSection *s = &a->secs[i];
         Sh *d = &sh[sec_hdr[i]];
-        d->name = hdr_name_off[sec_hdr[i]]; d->type = (s->flags & ASF_NOBITS) ? 8 : 1;
+        d->name = hdr_name_off[sec_hdr[i]]; d->type = (s->flags & ASF_NOBITS) ? 8 : (!strncmp(s->name, ".note", 5) ? 7 : 1);
         d->flags = (s->flags & ASF_WRITE ? 1 : 0) | (s->flags & ASF_ALLOC ? 2 : 0) |
                    (s->flags & ASF_EXEC ? 4 : 0);
         d->align = s->align > 1 ? s->align : 1;

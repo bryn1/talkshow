@@ -167,7 +167,8 @@ int as_encode_special(AsAsm *a, AsInsn *in, int sec, long off,
     }
     if (!strcmp(base, "movnti") && in->nops == 2) {
         if (in->ops[0][0] == '%') {
-            int n = as_reg_num(in->ops[0] + 1, NULL, NULL);
+            /* source reg width wins (movnti %r8 => REX.W) */
+            int n = as_reg_num(in->ops[0] + 1, &width, NULL);
             if (in->ops[1][0] == '%') {
                 int m = as_reg_num(in->ops[1] + 1, NULL, NULL);
                 int rex = (width == 8 ? 8 : 0) | (n >= 8 ? 4 : 0) | (m >= 8 ? 1 : 0);

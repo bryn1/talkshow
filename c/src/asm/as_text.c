@@ -252,6 +252,27 @@ static void do_directive(AsAsm *a, char *rest) {
                 } else p++;
             }
         }
+        if ((!strcmp(word, ".byte") || !strcmp(word, ".word") || !strcmp(word, ".short") ||
+             !strcmp(word, ".long") || !strcmp(word, ".quad")) && strlen(arg) > 1800) {
+            /* chunk long data lines (AsItem.label cap): split on
+             * top-level commas into <=1800-char items */
+            const char *p = arg;
+            while (*p) {
+                const char *q = p; int depth = 0; size_t len = 0;
+                while (*q && (len < 1800 || *q == ',')) {
+                    if (*q == '(') depth++;
+                    else if (*q == ')') depth--;
+                    if (*q == ',' && depth == 0 && len >= 1500) break;
+                    q++; len++;
+                }
+                char chunk[1801]; size_t cl = (size_t)(q - p); if (cl > 1800) cl = 1800;
+                memcpy(chunk, p, cl); chunk[cl] = 0;
+                add_item(a, IT_DIRECTIVE, word, chunk);
+                while (*q == ' ' || *q == '\t') q++;
+                if (*q == ',') q++;
+                p = q;
+            }
+        } else
         add_item(a, IT_DIRECTIVE, word, arg);
     }
 }
