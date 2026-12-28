@@ -71,8 +71,15 @@ void ex_binary(BlccCodegen *g, BlccNode *n)
 	}
 	lt = cg_decay(g, cg_expr_ty(g, n->kids[0]));
 	rt = cg_decay(g, cg_expr_ty(g, n->kids[1]));
-	if (lt == 0 || rt == 0 || is_i128t(lt) || is_i128t(rt)) {
-		cg_ice(g, "binary untyped/i128 (T7a deferred)");
+	if (lt == 0 || rt == 0) {
+		cg_ice(g, "binary untyped (T7a deferred)");
+		return;
+	}
+	if ((is_i128t(lt) || is_i128t(rt))
+	    && lt->kind != BLCC_TY_PTR && rt->kind != BLCC_TY_PTR) {
+		/* era _ex_binary: pure-128 pairs ride the pair module;
+		 * ptr+i128 mixes stay LOUD. */
+		cg_i128_binary(g, n, cg_i128_signed(g, lt, rt));
 		return;
 	}
 	lp = lt->kind == BLCC_TY_PTR;
@@ -127,7 +134,10 @@ void ex_binary(BlccCodegen *g, BlccNode *n)
 	}
 	ct = common_ty(g, n);
 	if (ct == 0) {
-		cg_ice(g, "binary common type (T7a deferred)");
+		/* era _uac/_common_ty: non-numeric (fp, void, non-builtin)
+		 * operands are a LOUD error, not a codegen ICE. */
+		cg_err(g, n, "sema", op,
+		    "arithmetic on a non-numeric type is not in the subset (§4)");
 		return;
 	}
 	cg_expr(g, n->kids[0]);
@@ -189,6 +199,24 @@ void ex_cond(BlccCodegen *g, BlccNode *n)
 {
 	const char *l_else, *l_end;
 
+	if (n->imm & 1) { /* GNU a ?: b: true value is the test itself */
+		if (n->n_kids < 2) {
+			cg_ice(g, "cond shape");
+			return;
+		}
+		cg_expr(g, n->kids[0]);
+		cg_truth(g, n->kids[0]);
+		l_else = cg_label(g, "tern");
+		cg_e(g, cg_fmt(g->c, "je %s", l_else));
+		cg_conv(g, cg_expr_ty(g, n), n);
+		l_end = cg_label(g, "ternend");
+		cg_e(g, cg_fmt(g->c, "jmp %s", l_end));
+		cg_line(g, cg_fmt(g->c, "%s:", l_else));
+		cg_expr(g, n->kids[1]);
+		cg_conv(g, cg_expr_ty(g, n), n);
+		cg_line(g, cg_fmt(g->c, "%s:", l_end));
+		return;
+	}
 	if (n->n_kids < 3) {
 		cg_ice(g, "cond shape");
 		return;

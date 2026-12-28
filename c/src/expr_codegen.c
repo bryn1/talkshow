@@ -1,4 +1,6 @@
 /*
+ * reason: the expression emitter is one dispatch (era _emit_expr);
+ * the binary/i128 arms live in expr_binary.c / expr_i128.c.
  * c/src/expr_codegen.c — the expression emitter (MC 13792 phase 2 /
  * T7a): era expr_emitter.py's value dispatch — literals, ident, unary,
  * cast, binary (usual arithmetic conversions, signed/unsigned
@@ -67,8 +69,11 @@ static const BlccTy *uac(BlccCodegen *g, const BlccTy *lt, const BlccTy *rt,
 	const BlccTy *b = promote(g, cg_decay(g, rt), at);
 	int ua, ub, ra, rb;
 
+	/* era _uac: i128 rides the same rank ladder (rank 4); fp and
+	 * void stay LOUD (0 -> the caller's error, era _err). */
 	if (a->kind != BLCC_TY_BUILTIN || b->kind != BLCC_TY_BUILTIN
-	    || is_i128t(a) || is_i128t(b) || cg_ty_is_fp(a) || cg_ty_is_fp(b)) {
+	    || cg_ty_is_fp(a) || cg_ty_is_fp(b) || a->bid == BLCC_B_VOID
+	    || b->bid == BLCC_B_VOID) {
 		return 0;
 	}
 	if (a->bid == b->bid) {
@@ -102,6 +107,8 @@ const BlccTy *common_ty(BlccCodegen *g, BlccNode *n)
 	return uac(g, lt, rt, n);
 }
 
+static const BlccTy *sd_member(BlccCodegen *g, BlccSD *sd, const char *name);
+
 static const BlccTy *member_ty(BlccCodegen *g, BlccNode *n)
 {
 	const BlccTy *bt = cg_decay(g, cg_expr_ty(g, n->kids[0]));
@@ -123,19 +130,30 @@ static const BlccTy *member_ty(BlccCodegen *g, BlccNode *n)
 	if (bt->kind != BLCC_TY_STRUCT) {
 		return 0;
 	}
-	if (blcc_ty_layout(&g->tm, bt, 0, &out) != 0) {
+	(void)out; /* type lookup needs only the registry, not layout */
+	return sd_member(g, cg_sd_find(g, bt->tag), n->text);
+}
+
+/* era _ty Select: an unnamed (anonymous union/struct) member is
+ * transparent — search inside it, recursively. */
+static const BlccTy *sd_member(BlccCodegen *g, BlccSD *sd, const char *name)
+{
+	int i;
+
+	if (sd == 0) {
 		return 0;
 	}
-	{
-		BlccSD *sd = cg_sd_find(g, bt->tag);
-		int i;
+	for (i = 0; i < sd->n; i++) {
+		if (sd->ms[i].name != 0 && strcmp(sd->ms[i].name, name) == 0) {
+			return sd->ms[i].ty;
+		}
+		if (sd->ms[i].name == 0 && sd->ms[i].ty != 0
+		    && sd->ms[i].ty->kind == BLCC_TY_STRUCT) {
+			const BlccTy *r = sd_member(g,
+			    cg_sd_find(g, sd->ms[i].ty->tag), name);
 
-		if (sd != 0) {
-			for (i = 0; i < sd->n; i++) {
-				if (sd->ms[i].name != 0
-				    && strcmp(sd->ms[i].name, n->text) == 0) {
-					return sd->ms[i].ty;
-				}
+			if (r != 0) {
+				return r;
 			}
 		}
 	}
@@ -148,8 +166,31 @@ const BlccTy *cg_expr_ty(BlccCodegen *g, BlccNode *n)
 
 	switch (n->kind) {
 	case BLCC_AST_INT_LIT:
+		/* era _ty IntLit: the lexer's typed suffix/range answer
+		 * (n->text = blcc_tok_itype); fall back to int when the
+		 * parser minted the literal without one. */
+		return n->text != 0 && n->text[0] != 0
+		    ? mkb(g, n->text, n) : mkb(g, "int", n);
 	case BLCC_AST_CHAR_LIT:
 		return mkb(g, "int", n);
+	case BLCC_AST_FLOAT_LIT:
+		/* era _ty FloatLit: float when the spelling carries an
+		 * f/F suffix, else double (Tok carries no bits face). */
+		return mkb(g, n->text != 0 && n->len > 0
+		    && (n->text[n->len - 1] == 'f' || n->text[n->len - 1] == 'F')
+		    ? "float" : "double", n);
+	case BLCC_AST_OVERFLOW:
+	case BLCC_AST_BCP_DEFERRED:
+		/* era _ty: overflow trio and deferred bcp answer int. */
+		return mkb(g, "int", n);
+	case BLCC_AST_LABEL_ADDR: {
+		const BlccTy *v = mkb(g, "void", n);
+
+		return v != 0 ? blcc_ty_ptr(g->c, v, g->path, n->line,
+		    n->col) : 0;
+	}
+	case BLCC_AST_COMPOUND_LIT:
+		return n->n_kids > 0 ? cg_conv_ty(g, n->kids[0]) : 0;
 	case BLCC_AST_IDENT: {
 		const BlccLoc *l = cg_loc_find(g, n->text);
 		int gi;
@@ -174,6 +215,14 @@ const BlccTy *cg_expr_ty(BlccCodegen *g, BlccNode *n)
 				return ft != 0
 				    ? blcc_ty_ptr(g->c, ft, g->path,
 				        n->line, n->col) : 0;
+			}
+		}
+		/* era _ty Ident: an enum constant answers int. */
+		{
+			BlccSym *sym = blcc_lookup(g->fp, n->text);
+
+			if (sym != 0 && sym->kind == BLCC_SYM_ENUM) {
+				return mkb(g, "int", n);
 			}
 		}
 		return 0;
@@ -229,11 +278,26 @@ const BlccTy *cg_expr_ty(BlccCodegen *g, BlccNode *n)
 		if (ct != 0) {
 			return ct;
 		}
+		/* era _binary_ty: pointer - pointer answers long. */
+		if (strcmp(n->text, "-") == 0
+		    && cg_decay(g, lt) != 0
+		    && cg_decay(g, lt)->kind == BLCC_TY_PTR) {
+			const BlccTy *rt = cg_decay(g, cg_expr_ty(g, n->kids[1]));
+
+			if (rt != 0 && rt->kind == BLCC_TY_PTR) {
+				return mkb(g, "long", n);
+			}
+		}
 		return lt; /* pointer +/- : the pointer side */
 	}
 	case BLCC_AST_COMMA:
 		return n->n_kids > 1 ? cg_expr_ty(g, n->kids[1]) : 0;
 	case BLCC_AST_COND:
+		if (n->imm & 1) { /* GNU a ?: b: usual conversions of test+tail */
+			return n->n_kids >= 2
+			    ? uac(g, cg_expr_ty(g, n->kids[0]),
+			          cg_expr_ty(g, n->kids[1]), n) : 0;
+		}
 		if (n->n_kids < 3) {
 			return 0;
 		}
@@ -444,9 +508,11 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 		const BlccTy *ty = n->n_kids > 0 ? cg_conv_ty(g, n->kids[0])
 		    : 0;
 
-		if (ty == 0 || is_i128t(cg_decay(g, ty))
-		    || is_i128t(cg_decay(g, cg_expr_ty(g, n->kids[1])))) {
-			cg_ice(g, "cast i128 (T7a deferred)");
+		if (ty == 0) {
+			cg_ice(g, "cast untyped");
+			return;
+		}
+		if (cg_i128_cast(g, n, ty)) {
 			return;
 		}
 		cg_expr(g, n->kids[1]);
