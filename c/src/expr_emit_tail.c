@@ -31,6 +31,9 @@ static long member_off(BlccCodegen *g, BlccNode *n)
 	const BlccTy *bt = cg_decay(g, cg_expr_ty(g, n->kids[0]));
 	BlccTyLayout out;
 
+	if (bt == 0) {
+		return -1;
+	}
 	if (n->imm != 0) {
 		if (bt->kind != BLCC_TY_PTR) {
 			return -1;
@@ -64,6 +67,10 @@ static long member_off(BlccCodegen *g, BlccNode *n)
 /* era _emit_addr on the local / deref / index / select shapes. */
 void cg_ex_addr(BlccCodegen *g, BlccNode *n)
 {
+	if (n == 0) {
+		cg_ice(g, "address shape (T7a deferred)");
+		return;
+	}
 	switch (n->kind) {
 	case BLCC_AST_IDENT: {
 		const BlccLoc *l = cg_loc_find(g, n->text);
@@ -93,6 +100,10 @@ void cg_ex_addr(BlccCodegen *g, BlccNode *n)
 	case BLCC_AST_INDEX: {
 		const char *t;
 
+		if (n->n_kids < 2 || n->kids[0] == 0 || n->kids[1] == 0) {
+			cg_ice(g, "address shape (T7a deferred)");
+			return;
+		}
 		cg_expr(g, n->kids[0]);
 		t = cg_t(g);
 		cg_e(g, cg_fmt(g->c, "movq %%rax, %s", t));
@@ -111,8 +122,13 @@ void cg_ex_addr(BlccCodegen *g, BlccNode *n)
 		return;
 	}
 	case BLCC_AST_SELECT: {
-		long off = member_off(g, n);
+		long off;
 
+		if (n->n_kids < 1 || n->kids[0] == 0) {
+			cg_ice(g, "address shape (T7a deferred)");
+			return;
+		}
+		off = member_off(g, n);
 		if (off < 0) {
 			return;
 		}

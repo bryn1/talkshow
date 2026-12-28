@@ -100,7 +100,15 @@ void cg_emit_prologue(BlccCodegen *g)
 		g->fr_name = blcc_arena_alloc(&c->arena,
 		    sizeof(char *) * 64);
 		g->fr_cnt = blcc_arena_alloc(&c->arena, sizeof(int) * 64);
+		g->inl_from = blcc_arena_alloc(&c->arena,
+		    sizeof(char *) * 32);
+		g->inl_to = blcc_arena_alloc(&c->arena,
+		    sizeof(char *) * 32);
+		g->inl_active = blcc_arena_alloc(&c->arena,
+		    sizeof(char *) * 32);
 	}
+	g->inl_n = 0;
+	g->inl_active_n = 0;
 	cg_fn_refs(g);
 	cg_collect_labels(g);
 	if (g->fail) {

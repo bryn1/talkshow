@@ -169,6 +169,14 @@ typedef struct BlccCodegen {
 	char **an_lab;
 	int n_an, cap_an;
 	char *anon_text;           /* era _clit_text (fixpoint tail leg) */
+	/* T11-pre2 inline-splice state (codegen_inl.c): alpha-rename
+	 * table (orig -> fresh binding), recursion guard, and the
+	 * n_loc base at splice entry for shadow-aware lookup. */
+	const char **inl_from;
+	const char **inl_to;
+	int inl_n, inl_base;
+	const char **inl_active;
+	int inl_active_n;
 	/* the pending fold error (era DiagError the _const doors CATCH) */
 	int d_err;
 	BlccNode *d_at;

@@ -19,11 +19,29 @@ extern int strcmp(const char *a, const char *b);
 
 const BlccLoc *cg_loc_find(BlccCodegen *g, const char *name)
 {
-	int i;
+	int i, j;
 
 	for (i = g->n_loc - 1; i >= 0; i--) {
 		if (g->loc[i].name != 0 && strcmp(g->loc[i].name, name) == 0) {
+			/* T11-pre2: a binding made after the splice
+			 * entry (a body-local shadow) wins; only a
+			 * pre-splice hit falls through to the alpha
+			 * rename of the callee param. */
+			if (i < g->inl_base) {
+				for (j = 0; j < g->inl_n; j++) {
+					if (strcmp(g->inl_from[j],
+					    name) == 0) {
+						return cg_loc_find(g,
+						    g->inl_to[j]);
+					}
+				}
+			}
 			return &g->loc[i];
+		}
+	}
+	for (j = 0; j < g->inl_n; j++) {
+		if (strcmp(g->inl_from[j], name) == 0) {
+			return cg_loc_find(g, g->inl_to[j]);
 		}
 	}
 	return 0;

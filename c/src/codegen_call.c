@@ -57,6 +57,9 @@ void cg_call(BlccCodegen *g, BlccNode *call)
 		return;
 	}
 	ik = (int)((fd->imm >> 2) & 3);
+	if (ik == 2 && cg_inl_splice(g, call, fd)) {
+		return;
+	}
 	if (ik != 0) {
 		cg_ice(g, "inline splice (T7)");
 		return;

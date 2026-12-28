@@ -247,8 +247,12 @@ w20_seen_add(const W20Seen *in, const char *name, W20Seen *out)
 		out->over = 1;
 		return;
 	}
-	for (; in->n > 0 && out->n < W20_SEEN_MAX - 1; in++) {
-		out->nm[out->n++] = in->nm[0];
+	{
+		int k;
+
+		for (k = 0; k < in->n && out->n < W20_SEEN_MAX - 1; k++) {
+			out->nm[out->n++] = in->nm[k];
+		}
 	}
 	out->nm[out->n++] = name;
 }

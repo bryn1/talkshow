@@ -180,7 +180,14 @@ char *cg_fmt(BlccCtx *c, const char *fmt, ...)
 void cg_err(BlccCodegen *g, BlccNode *at, const char *phase,
             const char *found, const char *msg)
 {
-	blcc_diag(g->c, phase, g->path, at->line, at->col, found, "%s", msg);
+	if (at == 0) {
+		at = g->fd != 0 ? g->fd->kids[0] : 0;
+	}
+	if (msg == 0) {
+		msg = "(no message)";
+	}
+	blcc_diag(g->c, phase, g->path, at != 0 ? at->line : 0,
+	    at != 0 ? at->col : 0, found, "%s", msg);
 	g->fail = 1;
 }
 

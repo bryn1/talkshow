@@ -72,6 +72,19 @@ void blcc_diag(BlccCtx *c, const char *phase, const char *path, int line,
 	/* separators: ':' + ':' + ": " + ": " + ", found '" + "'\n" = 16;
 	 * two ints reserve at most 11+11; then the parts + fmt (%s args
 	 * counted, their "%s" spelling removed). */
+	/* T11-pre2: a pending fold error may carry no found name. */
+	if (found == 0) {
+		found = "";
+	}
+	if (path == 0) {
+		path = "";
+	}
+	if (phase == 0) {
+		phase = "";
+	}
+	if (fmt == 0) {
+		fmt = "";
+	}
 	long size = (long)strlen(path) + (long)strlen(phase)
 		+ (long)strlen(found) + (long)strlen(fmt) + 16 + 22;
 	const char *s = fmt;
@@ -84,7 +97,9 @@ void blcc_diag(BlccCtx *c, const char *phase, const char *path, int line,
 	__builtin_va_start(ap, fmt);
 	while (*s != 0) {
 		if (s[0] == '%' && s[1] == 's') {
-			size += (long)strlen(__builtin_va_arg(ap, const char *)) - 2;
+			const char *va = __builtin_va_arg(ap, const char *);
+
+			size += (long)strlen(va != 0 ? va : "") - 2;
 			s += 2;
 		} else {
 			s++;
