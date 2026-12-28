@@ -63,6 +63,7 @@ typedef struct {
     int sym;            /* AsSym index if named and in symtab, else -1 */
     int stamp;          /* pass id when offset was last set */
     int item_no;        /* item index of this label's definition */
+    int frag;           /* fragment id of the defining item */
 } AsLabel;
 
 typedef enum {
@@ -79,6 +80,7 @@ typedef struct {
     long offset;        /* offset in cur_sec (computed in sizing) */
     int size;           /* encoded size (insn/align/data), -1 unknown yet */
     int insn_no;        /* index into AsInsn for IT_INSN */
+    int frag;           /* fragment id (breaks at .align/.skip/.zero/section switch) */
 } AsItem;
 
 /* Parsed instruction: mnemonic + operand strings. */
@@ -136,7 +138,27 @@ int as_eval_expr(AsAsm *a, const char *s, AsExpr *e); /* numeric/label/+/- */
 int as_eval_expr_end(AsAsm *a, const char *s, AsExpr *e, const char **end);
 long as_eval_num(AsAsm *a, const char *s); /* absolute-only, 0 on label/bad */
 
+/* encode globals (defined in as_encode_helpers.c) */
+extern int g_sizing, g_prefix, g_enc_sec, g_suppress_rex, g_0f, g_pass, g_numref_defer;
+
+/* encode helpers (as_encode_helpers.c) */
+int is_reg_op(const char *op);
+int is_mem_op(const char *op);
+int is_imm_op(const char *op);
+int emit_mem(AsAsm *a, const char *s, int reg, int width, int sec, long off,
+             unsigned char *buf, int *used, int pre);
+int enc_rm2(AsAsm *a, const char *src, const char *dst, int width, int sec, long off,
+            unsigned char *buf, int *used, int src_to_dst, int dst_to_src);
+int emit_imm_rm(AsAsm *a, const char *src, const char *dst, int width, int sec, long off,
+                unsigned char *buf, int *used, int op8, int op32, int op64, int force64);
+int as_emit_reloc_defer(AsAsm *a, int sec, long off, int type, int sec_idx, long addend);
+int emit_group(AsAsm *a, const char *dst, int width, int sub, int sec, long off,
+               unsigned char *buf, int *used, int op);
+int cc_num(const char *cc);
+
 /* encode (as_encode.c) */
+int as_emit_families(AsAsm *a, AsInsn *in, const char *base, int defw,
+                     int width, int sec, long off, unsigned char *buf, int *used);
 int as_size_insn(AsAsm *a, AsInsn *in, int sec, long off, int *sz);
 int as_emit_insn(AsAsm *a, AsInsn *in, int sec, long off,
 		 unsigned char *buf, int *used);
