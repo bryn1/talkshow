@@ -1,0 +1,333 @@
+#include "blcc/asm.h"
+#include "blcc/asm_int.h"
+#include <ctype.h>
+#include <stdio.h>
+/* Encode passes: sizing, directive handling, and as_encode_all. */
+int as_size_insn(AsAsm *a, AsInsn *in, int sec, long off, int *sz) {
+    unsigned char buf[64]; int used = 0;
+    int saved_sizing = g_sizing, saved_prefix = g_prefix;
+    g_sizing = 1; g_enc_sec = sec;
+    int rc = as_emit_insn(a, in, sec, off, buf, &used);
+    g_sizing = saved_sizing;
+    if (rc < 0) { g_prefix = saved_prefix; return -1; }
+    /* prefix insns set g_prefix for the NEXT insn; keep it live */
+    if (!(!strcmp(in->mnem, "rep") || !strcmp(in->mnem, "repe") ||
+          !strcmp(in->mnem, "repne") || !strcmp(in->mnem, "lock")))
+        g_prefix = 0;
+    if (rc < 0) return -1;
+    *sz = used; return 0;
+}
+
+int as_emit_mem_reg(AsAsm *a, const char *s, int reg, int width, long off,
+		    unsigned char *buf, int *used) {
+    return emit_mem(a, s, reg, width, g_enc_sec, off, buf, used, -1);
+}
+int as_emit_mem_reg_pre(AsAsm *a, const char *s, int reg, int width, long off,
+		    unsigned char *buf, int *used, int pre) {
+    return emit_mem(a, s, reg, width, g_enc_sec, off, buf, used, pre);
+}
+
+void as_align_pad(int is_code, long *pos, int align, unsigned char *buf,
+		  size_t *blen, size_t *bcap) {
+    (void)buf; (void)blen; (void)bcap; (void)is_code; (void)pos; (void)align;
+}
+
+/* GNU as 2.38 multi-byte NOP ladder (§5.2). */
+static void emit_nop(AsAsm *a, AsSection *sec, int n, long *pos) {
+    static const unsigned char NOP[16][11] = {
+        {}, {0x90}, {0x66,0x90}, {0x0F,0x1F,0x00}, {0x0F,0x1F,0x40,0x00},
+        {0x0F,0x1F,0x44,0x00,0x00}, {0x66,0x0F,0x1F,0x44,0x00,0x00},
+        {0x0F,0x1F,0x80,0x00,0x00,0x00,0x00}, {0x0F,0x1F,0x84,0x00,0x00,0x00,0x00,0x00},
+        {0x66,0x0F,0x1F,0x84,0x00,0x00,0x00,0x00,0x00},
+        {0x66,0x2E,0x0F,0x1F,0x84,0x00,0x00,0x00,0x00,0x00},
+        {0x66,0x66,0x2E,0x0F,0x1F,0x84,0x00,0x00,0x00,0x00,0x00},
+    };
+    static const int NLEN[16] = {0,1,2,3,4,5,6,7,8,9,10,11,11,11,11,11};
+    if (!sec->is_code) { /* zeros */
+        for (int i = 0; i < n; i++) { unsigned char z = 0; sec_append(sec, &z, 1); }
+        *pos += n; return;
+    }
+    while (n > 0) {
+        int k = n >= 11 ? 11 : n;
+        if (n > 11 && n <= 15) { /* 11-byte NOP + ladder(n-11) */
+            sec_append(sec, NOP[11], 11); *pos += 11; n -= 11; continue;
+        }
+        sec_append(sec, NOP[k], NLEN[k]); *pos += NLEN[k]; n -= NLEN[k];
+    }
+    (void)a;
+}
+
+static int split_commas(char *s, char ops[][160], int maxops) {
+    int n = 0, depth = 0; char *st = s;
+    for (char *p = s; *p; p++) {
+        if (*p == '(') depth++;
+        else if (*p == ')') depth--;
+        else if (*p == ',' && depth == 0) { *p = 0; if (n < maxops) strncpy(ops[n++], st, 159); st = p + 1; }
+    }
+    if (*st && n < maxops) strncpy(ops[n++], st, 159);
+    return n;
+}
+
+/* Emit one data value of `width` bytes at sec_idx/pos; handles relocs. */
+static void emit_data_value(AsAsm *a, int sec_idx, long pos, const char *expr,
+			    int width) {
+    AsExpr e; memset(&e, 0, sizeof e); e.sym = -1; e.sec = -1; e.label_sym = -1; e.global_sym = 0;
+    if (as_eval_expr(a, expr, &e) < 0) return;
+    unsigned char tmp[8]; memset(tmp, 0, sizeof tmp);
+    /* "symbol - ." forms emit PC32 against the section/symbol */
+    int pc32 = 0;
+    { const char *q = expr; while (*q) { if (*q == '-' || *q == '+') { const char *r = q + 1; while (*r == ' ' || *r == '\t') r++; if (*r == '.' && (r[1] == 0 || !(isalnum((unsigned char)r[1]) || r[1] == '_' || r[1] == '.'))) pc32 = 1; } q++; } }
+    if (e.is_reloc) {
+        if (!g_sizing) as_emit_reloc(a, sec_idx, pos, pc32 ? 2 : (width == 8 ? 1 : width == 4 ? 10 : width == 2 ? 11 : 12), e.sym, pc32 ? e.imm + a->dot_off : e.imm);
+    } else if (e.sec >= 0) {
+        if (pc32) {
+            if (!g_sizing && e.label_sym >= 0 && a->syms[e.label_sym].defined && a->syms[e.label_sym].bind > 0)
+                as_emit_reloc(a, sec_idx, pos, 2, e.label_sym, e.imm + a->dot_off);
+            else if (!g_sizing) as_emit_reloc_sec(a, sec_idx, pos, 2, e.sec, e.offset + e.imm + a->dot_off);
+        } else if (e.label_sym >= 0 && a->syms[e.label_sym].bind > 0) {
+            if (!g_sizing) as_emit_reloc(a, sec_idx, pos, width == 8 ? 1 : width == 4 ? 10 : width == 2 ? 11 : 12, e.label_sym, e.imm);
+        } else {
+            /* local label: section reloc, even within the same section */
+            if (!g_sizing) as_emit_reloc_sec(a, sec_idx, pos, width == 8 ? 1 : width == 4 ? 10 : width == 2 ? 11 : 12, e.sec, e.offset + e.imm);
+        }
+    } else {
+        long v = (e.sec >= 0 ? e.offset : 0) + e.imm;
+        if (width == 1) tmp[0] = (unsigned char)v;
+        else if (width == 2) as_put16(tmp, v);
+        else if (width == 4) as_put32(tmp, v);
+        else as_put64(tmp, (long long)v);
+    }
+    data_done:
+    AsSection *sec = &a->secs[sec_idx];
+    if (!sec->data) sec_ensure_data(sec);
+    sec_append(sec, tmp, width);
+}
+
+static void handle_directive(AsAsm *a, AsItem *it, long *pos, int sec_idx) {
+    AsSection *sec = &a->secs[sec_idx];
+    if (!strcmp(it->text, ".align") || !strcmp(it->text, ".balign") ||
+        !strcmp(it->text, ".p2align")) {
+        AsExpr e; if (as_eval_expr(a, it->label, &e) < 0 || e.imm < 1) return;
+        int al = 1 << (it->text[1] == 'p' ? e.imm : 0);
+        if (it->text[1] == 'p') al = 1 << e.imm;
+        else al = (int)e.imm;
+        if (al > 1) {
+            long pad = (al - (*pos % al)) % al;
+            if (pad) emit_nop(a, sec, (int)pad, pos);
+        }
+        if (al > sec->align) sec->align = al;
+        return;
+    }
+    if (!strcmp(it->text, ".byte") || !strcmp(it->text, ".word") ||
+        !strcmp(it->text, ".short") || !strcmp(it->text, ".long") ||
+        !strcmp(it->text, ".quad")) {
+        int width = !strcmp(it->text, ".byte") ? 1 : !strcmp(it->text, ".word") ? 2 :
+                    !strcmp(it->text, ".short") ? 2 : !strcmp(it->text, ".long") ? 4 : 8;
+        char bufcopy[8192]; strncpy(bufcopy, it->label, sizeof bufcopy - 1); bufcopy[sizeof bufcopy - 1] = 0;
+        char ops[1024][160]; int n = split_commas(bufcopy, ops, 1024);
+        for (int i = 0; i < n; i++) { const char *v = ops[i]; while (*v == ' ' || *v == '\t') v++; if (!*v) v = "0"; emit_data_value(a, sec_idx, *pos, v, width); *pos += width; }
+        return;
+    }
+    if (!strcmp(it->text, ".zero") || !strcmp(it->text, ".skip")) {
+        AsExpr e; if (as_eval_expr(a, it->label, &e) < 0) return;
+
+        long n = e.imm;
+        if (!strcmp(it->text, ".zero") && n == 0) n = 1; /* FIX-G1 */
+        if (sec->flags & ASF_NOBITS) { *pos += n; return; }
+        unsigned char fill = 0;
+        { char lb[2048]; strncpy(lb, it->label, sizeof lb - 1); lb[sizeof lb - 1] = 0; char ops[2][160]; if (split_commas(lb, ops, 2) >= 2) { AsExpr fe; if (as_eval_expr(a, ops[1], &fe) == 0) fill = (unsigned char)fe.imm; } }
+        unsigned char z[64]; memset(z, fill, sizeof z);
+        long left = n; while (left > 0) { size_t c = left > 64 ? 64 : (size_t)left; sec_append(sec, z, c); left -= c; }
+        *pos += n;
+        return;
+    }
+    if (!strcmp(it->text, ".size")) {
+        char ops[2][160]; if (split_commas(it->label, ops, 2) >= 2) {
+            int si = as_lookup_sym(a, ops[0]);
+            if (si >= 0) {
+                AsExpr e; a->dot_off = *pos; a->dot_sec = sec_idx;
+                if (as_eval_expr(a, ops[1], &e) == 0 && !e.is_reloc)
+                    a->syms[si].size = (e.sec >= 0 ? e.offset : 0) + e.imm;
+            }
+        }
+        return;
+    }
+    if (!strcmp(it->text, ".set")) {
+        char lb[2048]; strncpy(lb, it->label, sizeof lb - 1); lb[sizeof lb - 1] = 0;
+        char ops[2][160]; if (split_commas(lb, ops, 2) >= 2) {
+            int si = as_lookup_sym(a, ops[0]);
+            int li = as_find_label(a, ops[1], 0);
+
+            if (si >= 0 && li >= 0) {
+                AsLabel *tl = &a->labels[li];
+                a->syms[si].defined = 1; a->syms[si].ndx = tl->sec_idx; a->syms[si].value = tl->offset;
+                if (tl->sym >= 0) a->syms[si].type = a->syms[tl->sym].type;
+            }
+        }
+        return;
+    }
+}
+
+static int find_label_by_item(AsAsm *a, int item_no) {
+    for (int i = 0; i < a->nlabels; i++) if (a->labels[i].item_no == item_no) return i;
+    return -1;
+}
+int as_encode_all(AsAsm *a) {
+    /* Phase A: size non-branches; branches seed short (calls always 5). */
+    for (int i = 0; i < a->nsecs; i++) { a->secs[i].len = 0; a->secs[i].data = NULL; a->secs[i].cap = 0; a->secs[i].rela_off = -1; }
+    {
+        long pos[AS_MAX_SECTIONS]; memset(pos, 0, sizeof pos);
+        g_prefix = 0;
+        for (int ii = 0; ii < a->nitems; ii++) {
+            AsItem *it = &a->items[ii];
+            int sec_idx = it->cur_sec;
+            AsSection *sec = &a->secs[sec_idx];
+            a->dot_off = pos[sec_idx]; a->dot_sec = sec_idx; a->cur_item = ii;
+
+            if (it->kind == IT_LABEL) {
+
+                int li = find_label_by_item(a, ii); if (li < 0) li = as_find_label(a, it->label, it->label[0] && (int)strspn(it->label, "0123456789") == (int)strlen(it->label));
+                if (li >= 0) {
+                    a->labels[li].offset = pos[sec_idx];
+                    a->labels[li].sec_idx = sec_idx;
+                    if (a->labels[li].sym >= 0) {
+                        AsSym *sy = &a->syms[a->labels[li].sym];
+                        sy->defined = 1; sy->ndx = sec_idx; sy->value = pos[sec_idx];
+                    }
+                }
+                continue;
+            }
+            if (it->kind == IT_DIRECTIVE) { handle_directive(a, it, &pos[sec_idx], sec_idx); continue; }
+            if (it->kind != IT_INSN) continue;
+            AsInsn *in = &a->insns[it->insn_no];
+            int is_branch = !strcmp(in->mnem, "jmp") || !strcmp(in->mnem, "call") ||
+                            (in->mnem[0] == 'j' && in->mnem[1] && strcmp(in->mnem, "jmp"));
+            int sz;
+            if (as_size_insn(a, in, sec_idx, pos[sec_idx], &sz) < 0) {
+                snprintf(a->err, sizeof a->err, "asm: cannot encode %s", in->mnem);
+                return -1;
+            }
+            if (is_branch && strcmp(in->mnem, "call")) sz = 2;
+            it->size = sz;
+            pos[sec_idx] += sz;
+        }
+    }
+    /* Phase B: iterate branch sizes from a complete offset layout. */
+    long *insn_off = as_xrealloc(NULL, sizeof(long) * a->nitems);
+    long prev_pos[AS_MAX_SECTIONS]; memset(prev_pos, -1, sizeof prev_pos);
+    for (int pass = 0; pass < 32; pass++) {
+        g_pass = pass;
+        /* offset pass with current sizes */
+        long pos[AS_MAX_SECTIONS]; memset(pos, 0, sizeof pos);
+        g_prefix = 0;
+        for (int ii = 0; ii < a->nitems; ii++) {
+            AsItem *it = &a->items[ii];
+            int sec_idx = it->cur_sec;
+            AsSection *sec = &a->secs[sec_idx];
+            a->dot_off = pos[sec_idx]; a->dot_sec = sec_idx; a->cur_item = ii;
+
+            if (it->kind == IT_LABEL) {
+
+                int li = find_label_by_item(a, ii); if (li < 0) li = as_find_label(a, it->label, it->label[0] && (int)strspn(it->label, "0123456789") == (int)strlen(it->label));
+                if (li >= 0) {
+                    a->labels[li].offset = pos[sec_idx];
+                    a->labels[li].sec_idx = sec_idx;
+                    if (a->labels[li].sym >= 0) {
+                        AsSym *sy = &a->syms[a->labels[li].sym];
+                        sy->defined = 1; sy->ndx = sec_idx; sy->value = pos[sec_idx];
+                    }
+                }
+                continue;
+            }
+            if (it->kind == IT_DIRECTIVE) { handle_directive(a, it, &pos[sec_idx], sec_idx); continue; }
+            if (it->kind != IT_INSN) continue;
+            insn_off[ii] = pos[sec_idx];
+            pos[sec_idx] += it->size;
+        }
+        /* re-size branches against the layout just computed */
+        int changed = 0;
+
+        for (int ii = 0; ii < a->nitems; ii++) {
+            AsItem *it = &a->items[ii];
+            if (it->kind != IT_INSN) continue;
+            AsInsn *in = &a->insns[it->insn_no];
+            int is_branch = !strcmp(in->mnem, "jmp") || !strcmp(in->mnem, "call") ||
+                            (in->mnem[0] == 'j' && in->mnem[1] && strcmp(in->mnem, "jmp"));
+            if (is_branch) {
+                int nsz;
+                a->dot_off = insn_off[ii]; a->dot_sec = it->cur_sec; a->cur_item = ii;
+                if (as_size_insn(a, in, it->cur_sec, insn_off[ii], &nsz) < 0) {
+                    snprintf(a->err, sizeof a->err, "asm: cannot encode %s", in->mnem);
+                    return -1;
+                }
+                if (nsz != it->size) { it->size = nsz; changed = 1; }
+            }
+        }
+        /* also re-run when the section-end layout moved (directives such
+         * as .skip depend on label offsets from the previous pass) */
+        int moved = 0;
+        for (int i = 0; i < a->nsecs; i++) if (prev_pos[i] != pos[i]) { moved = 1; prev_pos[i] = pos[i]; }
+        if (!changed && !moved) break;
+    }
+    free(insn_off);
+    /* emit pass: encode every insn once with settled sizes/offsets */
+    {
+        a->nrelocs = 0;
+        for (int i = 0; i < a->nsecs; i++) { a->secs[i].len = 0; a->secs[i].data = NULL; a->secs[i].cap = 0; a->secs[i].rela_off = -1; }
+        long pos[AS_MAX_SECTIONS]; memset(pos, 0, sizeof pos);
+        g_prefix = 0;
+        for (int ii = 0; ii < a->nitems; ii++) {
+            AsItem *it = &a->items[ii];
+            int sec_idx = it->cur_sec;
+            AsSection *sec = &a->secs[sec_idx];
+            a->dot_off = pos[sec_idx]; a->dot_sec = sec_idx; a->cur_item = ii;
+
+            if (it->kind == IT_LABEL) {
+
+                int li = find_label_by_item(a, ii); if (li < 0) li = as_find_label(a, it->label, it->label[0] && (int)strspn(it->label, "0123456789") == (int)strlen(it->label));
+                if (li >= 0) {
+                    a->labels[li].offset = pos[sec_idx];
+                    a->labels[li].sec_idx = sec_idx;
+                    if (a->labels[li].sym >= 0) {
+                        AsSym *sy = &a->syms[a->labels[li].sym];
+                        sy->defined = 1; sy->ndx = sec_idx; sy->value = pos[sec_idx];
+                    }
+                }
+                continue;
+            }
+            if (it->kind == IT_DIRECTIVE) { handle_directive(a, it, &pos[sec_idx], sec_idx); continue; }
+            if (it->kind != IT_INSN) continue;
+            AsInsn *in = &a->insns[it->insn_no];
+            unsigned char buf[128]; int used = 0;
+            g_sizing = 0; g_enc_sec = sec_idx;
+            if (as_emit_insn(a, in, sec_idx, pos[sec_idx], buf, &used) < 0) {
+                snprintf(a->err, sizeof a->err, "asm: cannot encode %s", in->mnem);
+                return -1;
+            }
+            if (strcmp(in->mnem, "rep") && strcmp(in->mnem, "repe") &&
+                strcmp(in->mnem, "repne") && strcmp(in->mnem, "lock"))
+                g_prefix = 0;
+            if (!(sec->flags & ASF_NOBITS)) sec_append(sec, buf, used);
+            pos[sec_idx] += used;
+        }
+        for (int i = 0; i < a->nsecs; i++) a->secs[i].len = pos[i];
+    }
+    /* .set aliases whose target appeared after the .set line: resolve now */
+    for (int ii = 0; ii < a->nitems; ii++) {
+        AsItem *it = &a->items[ii];
+        if (it->kind == IT_DIRECTIVE && !strcmp(it->text, ".set")) {
+            char ops[2][160];
+            if (split_commas(it->label, ops, 2) >= 2) {
+                int si = as_lookup_sym(a, ops[0]);
+                int li = as_find_label(a, ops[1], 0);
+
+                if (si >= 0 && li >= 0) {
+                    a->syms[si].defined = 1; a->syms[si].ndx = a->labels[li].sec_idx;
+                    a->syms[si].value = a->labels[li].offset;
+                    if (a->labels[li].sym >= 0) a->syms[si].type = a->syms[a->labels[li].sym].type;
+                }
+            }
+        }
+    }
+    return 0;
+}

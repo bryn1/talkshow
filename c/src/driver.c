@@ -16,6 +16,8 @@
 #include "blcc/codegen.h"
 #include "blcc/depfile.h"
 #include "blcc/driver.h"
+#include "blcc/linker.h"
+#include "blcc/linker.h"
 #include "blcc/parser.h"
 #include "blcc/preprocessor.h"
 #include "blcc/runtime.h"
@@ -130,7 +132,7 @@ int blcc_assemble_to_object(BlccCtx *c, const char *asm_text,
 			    const char *out_path)
 {
 	char *scratch = scratch_path(out_path, ".s");
-	char *cmd[5];
+	char *cmd[6];
 
 	(void)c;
 	mkdir(".tmp", 0777);
@@ -141,6 +143,7 @@ int blcc_assemble_to_object(BlccCtx *c, const char *asm_text,
 	cmd[2] = "-o";
 	cmd[3] = (char *)out_path;
 	cmd[4] = scratch;
+	cmd[5] = 0;
 	{
 		int rc = run_tool(cmd, 0);
 		unlink(scratch);
@@ -178,33 +181,26 @@ int blcc_link_one(BlccCtx *c, const char *asm_text, const char *out_path)
 int blcc_link_static(BlccCtx *c, const char **ins, int n_ins,
 		     const char *out_path)
 {
-	char *scratch_s, *scratch_o;
-	char *ascmd[6];
-	char **ldcmd;
-	int i, rc;
+	char *scratch_o;
+	BlccObj **objs;
+	int i, rc = 0;
 
-	/* Blob assembled ONCE and prepended (DESIGN §4.5). */
+	/* Blob assembled ONCE and prepended, then ins[] in argv order
+	 * (DESIGN §4.5); the internal linker does the merge (§4.7). */
 	mkdir(".tmp", 0777);
-	scratch_s = scratch_path(out_path, ".blob.s");
 	scratch_o = scratch_path(out_path, ".blob.o");
-	if (write_file(scratch_s, BLCC_RUNTIME_ASM) != 0)
-		return 2;
-	ascmd[0] = "as"; ascmd[1] = "--64"; ascmd[2] = "-o";
-	ascmd[3] = scratch_o; ascmd[4] = scratch_s; ascmd[5] = 0;
-	rc = run_tool(ascmd, 0);
-	unlink(scratch_s);
-	if (rc != 0)
-		return rc;
-	ldcmd = malloc(sizeof(char *) * (size_t)(n_ins + 5));
-	ldcmd[0] = "ld"; ldcmd[1] = "-static"; ldcmd[2] = "-o";
-	ldcmd[3] = (char *)out_path;
-	ldcmd[4] = scratch_o;
-	for (i = 0; i < n_ins; i++)
-		ldcmd[5 + i] = (char *)ins[i];
-	ldcmd[5 + n_ins] = 0;
-	rc = run_tool(ldcmd, 0);
+	if (blcc_assemble_to_object(c, BLCC_RUNTIME_ASM, scratch_o) != 0)
+		return 3;
+	objs = malloc(sizeof(char *) * (size_t)(n_ins + 1));
+	objs[0] = blcc_obj_read(c, scratch_o);
+	if (!objs[0]) { unlink(scratch_o); return 3; }
+	for (i = 0; i < n_ins; i++) {
+		objs[i + 1] = blcc_obj_read(c, ins[i]);
+		if (!objs[i + 1]) { rc = 3; break; }
+	}
+	if (rc == 0)
+		rc = blcc_link(c, objs, n_ins + 1, objs[0], out_path);
 	unlink(scratch_o);
-	free(ldcmd);
 	return rc;
 }
 

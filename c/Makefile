@@ -137,7 +137,21 @@ HARNESS_OBJS := $(BUILD)/test_foundation.o $(BUILD)/test_lexer.o \
                 $(BUILD)/test_decl.o $(BUILD)/test_stmt.o \
                 $(BUILD)/test_fold.o $(BUILD)/test_codegen.o
 
-all: $(BUILD)/blcc $(BUILD)/test_main $(BUILD)/blcc-cc
+# T9 wiring: internal assembler (DESIGN §3 ASSEMBLER row).
+ASM_OBJS := $(BUILD)/asm/as_text.o $(BUILD)/asm/as_expr.o $(BUILD)/asm/as_encode.o \
+            $(BUILD)/asm/as_encode_helpers.o $(BUILD)/asm/as_encode_families.o \
+            $(BUILD)/asm/as_encode_pass.o $(BUILD)/asm/as_encode_rare.o $(BUILD)/asm/as_obj.o
+
+all: $(BUILD)/blcc $(BUILD)/test_main $(BUILD)/blcc-cc $(BUILD)/blcc-as
+
+$(BUILD)/asm:
+	mkdir -p $(BUILD)/asm
+
+$(BUILD)/asm/%.o: src/asm/%.c | $(BUILD)/asm
+	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
+
+$(BUILD)/blcc-as: $(BUILD)/asm_main.o $(ASM_OBJS)
+	$(CC) $(CFLAGS) $^ -o $@
 
 $(BUILD):
 	mkdir -p $(BUILD)
@@ -148,10 +162,19 @@ $(BUILD)/%.o: src/%.c | $(BUILD)
 # T8 wiring (card 13868): the DRIVER binary — driver/depfile plus every
 # stage object and the dev-host sh_* shim (sh_dev.c). main.o's skeleton
 # face is retired; the version literal stays in main.c.
+LINKER_OBJS := $(BUILD)/linker/link_input.o $(BUILD)/linker/link_layout.o \
+               $(BUILD)/linker/link_reloc.o $(BUILD)/linker/link_write.o
+
+$(BUILD)/linker:
+	mkdir -p $(BUILD)/linker
+
+$(BUILD)/linker/%.o: src/linker/%.c | $(BUILD)/linker
+	$(CC) $(CFLAGS) $(INCLUDES) -c $< -o $@
+
 DRIVER_OBJS := $(BUILD)/main.o $(BUILD)/driver.o $(BUILD)/depfile.o \
                $(BUILD)/sh_dev.o $(FOUND_OBJS) $(LEX_OBJS) $(PP_OBJS) \
                $(TY_OBJS) $(EXPR_OBJS) $(DECL_OBJS) $(CG_OBJS) \
-               $(RUNTIME_OBJS)
+               $(RUNTIME_OBJS) $(LINKER_OBJS)
 
 $(BUILD)/blcc: $(DRIVER_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@
@@ -168,7 +191,7 @@ $(BUILD)/main_test.o: src/main.c | $(BUILD)
 
 $(BUILD)/test_main: $(BUILD)/main_test.o $(BUILD)/driver.o $(BUILD)/depfile.o $(BUILD)/test_main.o $(FOUND_OBJS) \
                 $(LEX_OBJS) $(PP_OBJS) $(TY_OBJS) $(EXPR_OBJS) $(DECL_OBJS) \
-                $(CG_OBJS) $(RUNTIME_OBJS) $(HARNESS_OBJS)
+                $(CG_OBJS) $(RUNTIME_OBJS) $(LINKER_OBJS) $(HARNESS_OBJS)
 	$(CC) $(CFLAGS) $^ -o $@
 
 # Named seam (the T5c differential harness invokes `make -C c test_main`).
