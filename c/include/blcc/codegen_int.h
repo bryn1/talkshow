@@ -94,6 +94,8 @@ void cg_truth(BlccCodegen *g, BlccNode *cond);
 void cg_call(BlccCodegen *g, BlccNode *call);
 /* T11-pre2: the inline-splice pass (codegen_inl.c): 1 = spliced. */
 int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd);
+int cg_inl_splicable(BlccCodegen *g, BlccNode *fd);
+int active_in_splice(BlccCodegen *g, BlccNode *fd);
 /* the W20c D-A2 discard door (codegen_w20c.c; era codegen_core 2307-
  * 2368): 1 = this statement-tail call touches nothing — emit NOTHING. */
 int cg_w20c_discard(BlccCodegen *g, BlccNode *call);

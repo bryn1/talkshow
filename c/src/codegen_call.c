@@ -60,10 +60,15 @@ void cg_call(BlccCodegen *g, BlccNode *call)
 	if (ik == 2 && cg_inl_splice(g, call, fd)) {
 		return;
 	}
-	if (ik != 0) {
+	if (ik == 2 && cg_inl_splicable(g, fd) && !active_in_splice(g, fd)) {
 		cg_ice(g, "inline splice (T7)");
 		return;
 	}
+	/* ik == 2 but non-splicable: the TU emits a standalone copy
+	 * (codegen_tu ik==2 leg) — the call takes the normal path. */
+	/* ik 1 (inline) / 3 (extern-inline, gnu89): the TU emits the
+	 * definition (ik 1) or compiles-and-drops it (ik 3, era
+	 * _emit_func) — the call takes the normal path below. */
 	variadic = (int)((fd->imm >> 1) & 1);
 	np = (fd->imm & (1L << 4)) ? fd->n_kids - 2 : fd->n_kids - 1;
 	nargs = call->n_kids - 1;

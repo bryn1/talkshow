@@ -408,6 +408,16 @@ const char *cg_label_ref(BlccCodegen *g, BlccNode *at, const char *name)
 {
 	int i;
 
+	/* W-R per-site mint: a spliced asm-goto label resolves to its
+	 * fresh .L name here — one hook for the Label definition, the
+	 * asm-goto label list and every %l[] escape (clone law: never
+	 * rename one face alone). Flat depth 0, identity-registered. */
+	for (i = 0; i < g->inl_lab_n; i++) {
+		if (strcmp(g->inl_lab_from[i], name) == 0) {
+			return g->inl_lab_to[i];
+		}
+	}
+
 	for (i = 0; i < g->n_lm; i++) {
 		if (strcmp(g->lm_name[i], name) == 0) {
 			if (lm_depth_of(g, name) > 0) {

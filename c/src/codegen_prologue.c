@@ -106,9 +106,14 @@ void cg_emit_prologue(BlccCodegen *g)
 		    sizeof(char *) * 32);
 		g->inl_active = blcc_arena_alloc(&c->arena,
 		    sizeof(char *) * 32);
+		g->inl_lab_from = blcc_arena_alloc(&c->arena,
+		    sizeof(char *) * 32);
+		g->inl_lab_to = blcc_arena_alloc(&c->arena,
+		    sizeof(char *) * 32);
 	}
 	g->inl_n = 0;
 	g->inl_active_n = 0;
+	g->inl_lab_n = 0;
 	cg_fn_refs(g);
 	cg_collect_labels(g);
 	if (g->fail) {

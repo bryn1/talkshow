@@ -177,6 +177,12 @@ typedef struct BlccCodegen {
 	int inl_n, inl_base;
 	const char **inl_active;
 	int inl_active_n;
+	/* W-R per-site asm-goto label mint (T11-pre3): orig label ->
+	 * minted .L name, active only during a spliced body; consulted
+	 * first by cg_label_ref (def, asm-goto list and %l[] together). */
+	const char **inl_lab_from;
+	const char **inl_lab_to;
+	int inl_lab_n;
 	/* the pending fold error (era DiagError the _const doors CATCH) */
 	int d_err;
 	BlccNode *d_at;

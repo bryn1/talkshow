@@ -41,8 +41,10 @@ static int ty_bad(BlccCodegen *g, const BlccTy *t)
 	return 0;
 }
 
-/* Recursive body scan: goto / labels / computed goto / asm-goto /
- * static locals refuse the splice (era _inl_universe). */
+/* Recursive body scan: goto / computed goto / label addr / __label__
+ * / static locals / asm-goto-with-outputs / label-section-without-goto
+ * refuse the splice (era _inl_universe). Plain Labels and asm-gotos
+ * enter under the W-R flat-label law validated in inl_goto_ok. */
 static int body_bad(BlccNode *n)
 {
 	long i;
@@ -52,7 +54,6 @@ static int body_bad(BlccNode *n)
 	}
 	switch (n->kind) {
 	case BLCC_AST_GOTO:
-	case BLCC_AST_LABEL:
 	case BLCC_AST_LABEL_ADDR:
 	case BLCC_AST_LABEL_DECL:
 	case BLCC_AST_COMPUTED_GOTO:
@@ -63,8 +64,11 @@ static int body_bad(BlccNode *n)
 		}
 		break;
 	case BLCC_AST_ASM_STMT:
-		if ((n->imm & 2) != 0) {
-			return 1; /* asm goto */
+		if ((n->imm & 2) == 0 && n->len > 0) {
+			return 1; /* label section without goto */
+		}
+		if ((n->imm & 2) != 0 && (n->imm >> 8 & 0xff) > 0) {
+			return 1; /* asm goto with outputs (w05) */
 		}
 		break;
 	default:
@@ -78,6 +82,107 @@ static int body_bad(BlccNode *n)
 	return 0;
 }
 
+/* W-R flat-label law (era _inl_universe tail): every Label def sits
+ * directly under the body compound and the def set == the asm-goto
+ * target set exactly. Collects the target names into out[] (deduped,
+ * body order); 1 = law holds, 0 = refuse (CALL law). */
+static int inl_collect_gnames(BlccNode *n, const char **out, int *nout)
+{
+	long i;
+	int k;
+
+	if (n == 0) {
+		return 1;
+	}
+	if (n->kind == BLCC_AST_ASM_STMT && (n->imm & 2) != 0) {
+		long nops = (n->imm >> 8 & 0xff) + (n->imm >> 16 & 0xff);
+		long nclo = n->imm >> 24 & 0xff;
+
+		for (i = 0; i < (long)n->len; i++) {
+			const char *nm = n->kids[nops + nclo + i]->text;
+
+			for (k = 0; k < *nout; k++) {
+				if (strcmp(out[k], nm) == 0) {
+					break;
+				}
+			}
+			if (k == *nout) {
+				if (*nout >= 32) {
+					return 0;
+				}
+				out[*nout] = nm;
+				(*nout)++;
+			}
+		}
+	}
+	for (i = 0; i < n->n_kids; i++) {
+		if (!inl_collect_gnames(n->kids[i], out, nout)) {
+			return 0;
+		}
+	}
+	return 1;
+}
+
+static int inl_has_label(BlccNode *n)
+{
+	long i;
+
+	if (n == 0) {
+		return 0;
+	}
+	if (n->kind == BLCC_AST_LABEL) {
+		return 1;
+	}
+	for (i = 0; i < n->n_kids; i++) {
+		if (inl_has_label(n->kids[i])) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
+/* W-R flat-label law (era _inl_universe tail): every Label def sits
+ * directly under the body compound and the def set == the asm-goto
+ * target set exactly. 1 = law holds, 0 = refuse (CALL law). */
+static int inl_goto_ok(BlccNode *body)
+{
+	const char *gn[32];
+	int ng = 0, i, j, seen[32] = { 0 };
+
+	if (!inl_collect_gnames(body, gn, &ng)) {
+		return 0;
+	}
+	if (ng == 0) {
+		return !inl_has_label(body);
+	}
+	for (i = 0; i < body->n_kids; i++) {
+		BlccNode *kid = body->kids[i];
+
+		if (kid->kind == BLCC_AST_LABEL) {
+			for (j = 0; j < ng; j++) {
+				if (strcmp(gn[j], kid->text) == 0) {
+					seen[j] = 1;
+					break;
+				}
+			}
+			if (j == ng) {
+				return 0; /* plain label w/o asm-goto */
+			}
+			if (kid->n_kids > 0 && inl_has_label(kid->kids[0])) {
+				return 0; /* nested label */
+			}
+		} else if (inl_has_label(kid)) {
+			return 0; /* nested label */
+		}
+	}
+	for (j = 0; j < ng; j++) {
+		if (!seen[j]) {
+			return 0; /* target never defined */
+		}
+	}
+	return 1;
+}
+
 static int active_has(BlccCodegen *g, const char *name)
 {
 	int i;
@@ -89,21 +194,23 @@ static int active_has(BlccCodegen *g, const char *name)
 	}
 	return 0;
 }
-
-/* 1 = spliced (or already failed); 0 = not eligible, caller falls
- * through to the normal call path. */
-int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
+int active_in_splice(BlccCodegen *g, BlccNode *fd)
 {
-	long np, nargs, i;
+	return active_has(g, fd->text);
+}
+
+
+
+/* Splicability over the fd alone (no call site): the cg_inl_splice
+ * eligibility universe minus arity / recursion. cg_call consults it
+ * to keep a failed splice of a splicable body LOUD (era _inl_map
+ * miss falls through to a normal call only when the body cannot
+ * splice at all, or a recursion guard fired). */
+int cg_inl_splicable(BlccCodegen *g, BlccNode *fd)
+{
+	long np, i;
 	BlccNode *body;
 	const BlccTy *ret;
-	const char *save_ep;
-	const BlccTy *save_ret, *save_sret;
-	BlccLoc *save_loc;
-	int save_nloc, save_loops, save_rn;
-	long frame_save;
-	char *renames[32];
-	const char *fresh;
 
 	if (!(fd->imm & (1L << 4))) {
 		return 0;
@@ -111,15 +218,8 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 	if (((fd->imm >> 1) & 1) != 0) {
 		return 0;
 	}
-	if (active_has(g, fd->text)) {
-		return 0; /* call cycles stay the CALL law */
-	}
-	np = (fd->imm & (1L << 4)) ? fd->n_kids - 2 : fd->n_kids - 1;
-	nargs = call->n_kids - 1;
-	if (nargs != np) {
-		return 0;
-	}
-	if (np > 32) {
+	np = fd->n_kids - 2;
+	if (np < 0 || np > 32) {
 		return 0;
 	}
 	ret = cg_conv_ty(g, fd->kids[0]);
@@ -134,16 +234,54 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 		}
 	}
 	body = fd->kids[fd->n_kids - 1];
-	if (body == 0 || body->kind != BLCC_AST_COMPOUND
-	    || body_bad(body)) {
+	return body != 0 && body->kind == BLCC_AST_COMPOUND
+	    && !body_bad(body) && inl_goto_ok(body);
+}
+
+/* 1 = spliced (or already failed); 0 = not eligible, caller falls
+ * through to the normal call path. */
+int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
+{
+	long np, nargs, i;
+	BlccNode *body;
+	const BlccTy *ret;
+	const char *save_ep;
+	const BlccTy *save_ret, *save_sret;
+	BlccLoc *save_loc;
+	int save_nloc, save_loops, save_rn, save_lab_n;
+	long frame_save;
+	char *renames[32];
+	const char *fresh;
+
+	if (!(fd->imm & (1L << 4))) { return 0;
+	}
+	if (((fd->imm >> 1) & 1) != 0) { return 0;
+	}
+	if (active_has(g, fd->text)) { return 0; }
+	np = (fd->imm & (1L << 4)) ? fd->n_kids - 2 : fd->n_kids - 1;
+	nargs = call->n_kids - 1;
+	if (nargs != np) { return 0; }
+	if (np > 32) {
 		return 0;
 	}
+	ret = cg_conv_ty(g, fd->kids[0]);
+	if (ret != 0 && ty_bad(g, ret)) { return 0; }
+	for (i = 0; i < np; i++) {
+		const BlccTy *pt = cg_conv_ty(g, fd->kids[1 + i]->kids[0]);
+
+		if (ty_bad(g, pt)) { return 0; }
+	}
+	body = fd->kids[fd->n_kids - 1];
+	if (body == 0 || body->kind != BLCC_AST_COMPOUND) { return 0; }
+	if (body_bad(body)) { return 0; }
+	if (!inl_goto_ok(body)) { return 0; }
 	save_ep = g->epilogue;
 	save_ret = g->ret_ty;
 	save_sret = g->sret;
 	save_nloc = g->n_loc;
 	save_loops = g->n_loops;
 	save_rn = g->inl_n;
+	save_lab_n = g->inl_lab_n;
 	frame_save = g->frame;
 	save_loc = blcc_arena_alloc(&g->c->arena,
 	    sizeof(BlccLoc) * (size_t)(save_nloc > 0 ? save_nloc : 1));
@@ -156,6 +294,35 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 	g->sret = 0;
 	g->n_loops = 0;
 	g->inl_base = g->n_loc;
+	/* W-R per-site label mint (era _inl_site_body): sorted goto
+	 * names, fresh cg_label("inl_"+nm) each, registered flat
+	 * (depth 0) via the inl_lab table for the body emission. */
+	{
+		const char *gn[32];
+		int ng = 0, a, b;
+
+		if (!inl_collect_gnames(body, gn, &ng)) {
+			return 0;
+		}
+		for (a = 1; a < ng; a++) {
+			const char *tmp = gn[a];
+
+			for (b = a - 1; b >= 0 && strcmp(gn[b], tmp) > 0;
+			     b--) {
+				gn[b + 1] = gn[b];
+			}
+			gn[b + 1] = tmp;
+		}
+		for (a = 0; a < ng; a++) {
+			if (g->inl_lab_n >= 32) {
+				return 0;
+			}
+			g->inl_lab_from[g->inl_lab_n] = gn[a];
+			g->inl_lab_to[g->inl_lab_n] =
+			    cg_label(g, cg_fmt(g->c, "inl_%s", gn[a]));
+			g->inl_lab_n++;
+		}
+	}
 	for (i = 0; i < np; i++) {
 		BlccNode *wrap = fd->kids[1 + i];
 		BlccNode *arg = call->kids[1 + i];
@@ -206,6 +373,7 @@ done:
 	}
 	g->n_loops = save_loops;
 	g->inl_n = save_rn;
+	g->inl_lab_n = save_lab_n;
 	(void)frame_save; /* frame grows monotonically, era law */
 	return 1;
 }
