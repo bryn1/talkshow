@@ -13,6 +13,7 @@
 #include "blcc/types.h"
 #include "blcc/codegen.h"
 #include "blcc/codegen_int.h"
+#include "blcc/asm_int.h"
 
 extern int strcmp(const char *a, const char *b);
 
@@ -248,7 +249,7 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 	const char *save_ep;
 	const BlccTy *save_ret, *save_sret;
 	BlccLoc *save_loc;
-	int save_nloc, save_loops, save_rn, save_lab_n;
+	int save_nloc, save_loops, save_rn, save_lab_n, save_imm_n;
 	long frame_save;
 	char *renames[32];
 	const char *fresh;
@@ -282,6 +283,7 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 	save_loops = g->n_loops;
 	save_rn = g->inl_n;
 	save_lab_n = g->inl_lab_n;
+	save_imm_n = g->inl_imm_n;
 	frame_save = g->frame;
 	save_loc = blcc_arena_alloc(&g->c->arena,
 	    sizeof(BlccLoc) * (size_t)(save_nloc > 0 ? save_nloc : 1));
@@ -334,6 +336,21 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 		if (wrap->text == 0) {
 			return 0;
 		}
+		/* T11-pre24: fold the caller arg into the asm imm-map
+		 * (era _inl_imm) before binding the runtime slot. */
+		{
+			int is_sym;
+			long fv;
+			const char *fsn;
+			long fso;
+
+			if (asm_fold(g, arg, &is_sym, &fv, &fsn, &fso)
+			    && !is_sym && g->inl_imm_n < 32) {
+				g->inl_imm_name[g->inl_imm_n] = wrap->text;
+				g->inl_imm_val[g->inl_imm_n] = fv;
+				g->inl_imm_n++;
+			}
+		}
 		cg_expr(g, arg);
 		if (g->fail) {
 			goto done;
@@ -374,6 +391,7 @@ done:
 	g->n_loops = save_loops;
 	g->inl_n = save_rn;
 	g->inl_lab_n = save_lab_n;
+	g->inl_imm_n = save_imm_n;
 	(void)frame_save; /* frame grows monotonically, era law */
 	return 1;
 }

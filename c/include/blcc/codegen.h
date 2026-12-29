@@ -204,6 +204,11 @@ typedef struct BlccCodegen {
 	int inl_n, inl_base;
 	const char **inl_active;
 	int inl_active_n;
+	/* T11-pre24 asm imm-map (era _inl_imm): param -> folded caller
+	 * arg value, for 'i'-class asm operands inside a splice. */
+	const char **inl_imm_name;
+	long *inl_imm_val;
+	int inl_imm_n;
 	/* W-R per-site asm-goto label mint (T11-pre3): orig label ->
 	 * minted .L name, active only during a spliced body; consulted
 	 * first by cg_label_ref (def, asm-goto list and %l[] together). */

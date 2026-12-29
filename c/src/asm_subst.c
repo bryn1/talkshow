@@ -69,6 +69,26 @@ int asm_fold(BlccCodegen *g, BlccNode *e, int *is_sym, long *val,
 		*val = sz;
 		return 1;
 	}
+	case BLCC_AST_IDENT: {
+		/* T11-pre24: era _asm_fold order — _inl_imm first, then
+		 * the function-address symbol (era _asm_sym Ident arm). */
+		int i;
+
+		for (i = 0; i < g->inl_imm_n; i++) {
+			if (strcmp(g->inl_imm_name[i], e->text) == 0) {
+				*is_sym = 0;
+				*val = g->inl_imm_val[i];
+				return 1;
+			}
+		}
+		if (cg_sig_get(g, e->text) != 0) {
+			*is_sym = 1;
+			*sym_name = e->text;
+			*sym_off = 0;
+			return 1;
+		}
+		return 0;
+	}
 	case BLCC_AST_UNARY:
 		if (strcmp(e->text, "-") == 0 && e->n_kids > 0
 		    && asm_fold(g, e->kids[0], is_sym, val, sym_name, sym_off)) {
@@ -78,6 +98,26 @@ int asm_fold(BlccCodegen *g, BlccNode *e, int *is_sym, long *val,
 				*val = -*val;
 			}
 			return 1;
+		}
+		if (strcmp(e->text, "+") == 0 && e->n_kids > 0
+		    && asm_fold(g, e->kids[0], is_sym, val, sym_name, sym_off)) {
+			return !*is_sym;
+		}
+		if (strcmp(e->text, "~") == 0 && e->n_kids > 0
+		    && asm_fold(g, e->kids[0], is_sym, val, sym_name, sym_off)) {
+			if (!*is_sym) {
+				*val = ~*val;
+				return 1;
+			}
+			return 0;
+		}
+		if (strcmp(e->text, "!") == 0 && e->n_kids > 0
+		    && asm_fold(g, e->kids[0], is_sym, val, sym_name, sym_off)) {
+			if (!*is_sym) {
+				*val = !*val;
+				return 1;
+			}
+			return 0;
 		}
 		if (strcmp(e->text, "&") == 0 && e->n_kids > 0) {
 			BlccNode *in = strip_cast(e->kids[0]);
@@ -118,6 +158,59 @@ int asm_fold(BlccCodegen *g, BlccNode *e, int *is_sym, long *val,
 					    ? lv + rv : lv - rv;
 					return 1;
 				}
+			}
+		}
+		/* T11-pre24: pure-int trees fold through _fold_const in
+		 * the oracle (shifts, &, |, ^, *, /, %, comparisons). */
+		if (e->n_kids == 2 && strcmp(e->text, "+") != 0
+		    && strcmp(e->text, "-") != 0) {
+			int ls, rs;
+			long lv, rv;
+			const char *ln, *rn;
+			long lo, ro;
+
+			if (asm_fold(g, e->kids[0], &ls, &lv, &ln, &lo)
+			    && asm_fold(g, e->kids[1], &rs, &rv, &rn, &ro)
+			    && !ls && !rs) {
+				if (!strcmp(e->text, "*")) {
+					*val = lv * rv;
+				} else if (!strcmp(e->text, "/")) {
+					if (rv == 0) {
+						return 0;
+					}
+					*val = lv / rv;
+				} else if (!strcmp(e->text, "%")) {
+					if (rv == 0) {
+						return 0;
+					}
+					*val = lv % rv;
+				} else if (!strcmp(e->text, "<<")) {
+					*val = lv << rv;
+				} else if (!strcmp(e->text, ">>")) {
+					*val = lv >> rv;
+				} else if (!strcmp(e->text, "&")) {
+					*val = lv & rv;
+				} else if (!strcmp(e->text, "|")) {
+					*val = lv | rv;
+				} else if (!strcmp(e->text, "^")) {
+					*val = lv ^ rv;
+				} else if (!strcmp(e->text, "==")) {
+					*val = lv == rv;
+				} else if (!strcmp(e->text, "!=")) {
+					*val = lv != rv;
+				} else if (!strcmp(e->text, "<")) {
+					*val = lv < rv;
+				} else if (!strcmp(e->text, ">")) {
+					*val = lv > rv;
+				} else if (!strcmp(e->text, "<=")) {
+					*val = lv <= rv;
+				} else if (!strcmp(e->text, ">=")) {
+					*val = lv >= rv;
+				} else {
+					return 0;
+				}
+				*is_sym = 0;
+				return 1;
 			}
 		}
 		return 0;
