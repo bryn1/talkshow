@@ -651,10 +651,16 @@ void cg_return(BlccCodegen *g, BlccNode *n)
 			cg_e(g, "movq 8(%rax), %rdx");
 			cg_e(g, "movq %rcx, %rax");
 		} else {
-			/* the >16 block-copy door needs the memfold
-			 * _copy_block law: T7 census row */
-			cg_ice(g, "return value (T7)");
-			return;
+			/* >16: block-copy the value onto the hidden
+			 * pointer (%rdi at entry), then %rax = that
+			 * pointer — the oracle's _copy_block door. */
+			cg_e(g, "movq %rax, %rsi");
+			cg_e(g, cg_fmt(g->c, "movq %ld(%%rbp), %%rdi", g->hidden));
+			cg_copy_block(g, g->sret_sz);
+			if (g->fail) {
+				return;
+			}
+			cg_e(g, cg_fmt(g->c, "movq %ld(%%rbp), %%rax", g->hidden));
 		}
 	} else {
 		int known;
