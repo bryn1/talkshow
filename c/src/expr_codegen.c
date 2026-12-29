@@ -359,10 +359,10 @@ void cg_expr_store(BlccCodegen *g, const BlccTy *ty, const char *mem,
 		cg_ice(g, "store i128 (T7a deferred)");
 		return;
 	}
-	if (d->kind == BLCC_TY_STRUCT) {
-		cg_ice(g, "store struct (T7a deferred)");
-		return;
-	}
+	/* era _store (codegen_core.py): a struct/union <=8 bytes rides the
+	 * same size dispatch as scalars (the value law loads <=8 bytes);
+	 * sz==0 writes nothing and sz>8 is the §5 loud — both fall through
+	 * to the size guard below, matching the oracle. */
 	sz = cg_size(g, d, at);
 	if (sz < 0 || (sz != 1 && sz != 2 && sz != 4 && sz != 8)) {
 		return; /* cg_size already failed, or a 0-byte object */
