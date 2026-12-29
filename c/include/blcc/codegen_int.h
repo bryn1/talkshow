@@ -183,5 +183,11 @@ void df_err_set(BlccCodegen *g, BlccNode *at, const char *msg,
                 const char *found);
 void df_err_clear(BlccCodegen *g);
 int df_err_flush(BlccCodegen *g);
+/* bitfield initializer (data_bf.c; era data.py _bf_*) */
+typedef struct { long uoff; int bit; int width; long ub; long long v; } DfBfSup;
+int df_bf_collect(BlccCodegen *g, BlccNode *init, const BlccTyBit *bd,
+                  DfBfSup *s);
+void df_bf_merge(BlccCodegen *g, long total, BlccBVec *out,
+                 const DfBfSup *sup, int n_sup, BlccNode *init);
 
 #endif /* BLCC_CODEGEN_INT_H */

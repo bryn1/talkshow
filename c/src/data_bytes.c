@@ -88,8 +88,20 @@ void df_bytes(BlccCodegen *g, const BlccTy *ty0, BlccNode *init,
 			if (lay.slots[i].is_bit) {
 				if (i < n_items
 				    && items[i]->kind != BLCC_AST_ZERO_FILL) {
-					cg_ice(g, "bitfield initializer (T6c DEFERRED)");
-					return;
+					/* era union twin: the value lands at bit 0
+					 * of the zeroed extent, masked to w bits. */
+					DfBfSup s;
+					int p;
+
+					if (!df_bf_collect(g, items[i],
+					    &lay.slots[i].bit, &s)) {
+						return;
+					}
+					for (p = 0; p < (s.width + 7) / 8; p++) {
+						buf[p] = (unsigned char)(
+						    (s.v & (((long long)1 << s.width)
+						             - 1)) >> (8 * p));
+					}
 				}
 				continue;
 			}
@@ -365,6 +377,8 @@ void df_bytes(BlccCodegen *g, const BlccTy *ty0, BlccNode *init,
 		int n_items = 0;
 		long ran, rbase;
 		int i;
+		DfBfSup *bsup;
+		int n_bsup = 0;
 		BlccBVec fam;
 
 		rbase = df_bytelen(out);
@@ -393,6 +407,11 @@ void df_bytes(BlccCodegen *g, const BlccTy *ty0, BlccNode *init,
 			return;
 		}
 		fam.e = 0; fam.n = fam.cap = 0;
+		bsup = blcc_arena_alloc(&c->arena,
+		    sizeof(DfBfSup) * (size_t)(lay.n_slots > 0 ? lay.n_slots : 1));
+		if (bsup == 0) {
+			return;
+		}
 		for (i = 0; i < lay.n_slots; i++) {
 			long gap = lay.slots[i].off - (df_bytelen(out) - rbase);
 
@@ -402,9 +421,31 @@ void df_bytes(BlccCodegen *g, const BlccTy *ty0, BlccNode *init,
 			if (i < n_items
 			    && items[i]->kind != BLCC_AST_ZERO_FILL) {
 				if (lay.slots[i].is_bit) {
-					cg_ice(g, "bitfield initializer "
-					       "(T6c DEFERRED)");
-					return;
+					/* era _bytes_of struct twin: constant
+					 * truncated mod 2^w at its bit position
+					 * inside its (unpacked) unit. */
+					DfBfSup s;
+					int bid = blcc_ty_builtin_id(
+					    lay.slots[i].bit.unit_name);
+					const BlccTy *ut;
+
+					if (bid < 0) {
+						cg_ice(g, "bitfield unit type "
+						       "has no extraction model");
+						return;
+					}
+					ut = blcc_ty_builtin(g->c, bid,
+					    g->path, at->line, at->col);
+					if (!df_bf_collect(g, items[i],
+					    &lay.slots[i].bit, &s)) {
+						return;
+					}
+					s.ub = cg_size(g, ut, at);
+					if (g->fail) {
+						return;
+					}
+					bsup[n_bsup++] = s;
+					continue;
 				}
 				if (lay.slots[i].is_fam) {
 					if (i != lay.n_slots - 1) {
@@ -461,6 +502,34 @@ void df_bytes(BlccCodegen *g, const BlccTy *ty0, BlccNode *init,
 		if (lay.total - (df_bytelen(out) - rbase) > 0) {
 			df_bvec_push(g, out, 2,
 			    lay.total - (df_bytelen(out) - rbase), 0);
+		}
+		if (n_bsup > 0) {
+			/* `out` is shared with the enclosing object: merge only
+			 * this struct's byte slice [rbase, rbase+total). */
+			BlccBVec sub;
+			long acc = 0;
+			int start = 0, tail;
+
+			while (start < out->n && acc < rbase) {
+				acc += out->e[start].kind == 0 ? 1
+				    : out->e[start].kind == 2
+				        ? out->e[start].v : 8;
+				start++;
+			}
+			sub.e = 0; sub.n = sub.cap = 0;
+			for (tail = start; tail < out->n; tail++) {
+				df_bvec_push(g, &sub, out->e[tail].kind,
+				    out->e[tail].v, out->e[tail].lab);
+			}
+			df_bf_merge(g, lay.total, &sub, bsup, n_bsup, init);
+			if (g->d_err) {
+				return;
+			}
+			out->n = start;
+			for (tail = 0; tail < sub.n; tail++) {
+				df_bvec_push(g, out, sub.e[tail].kind,
+				    sub.e[tail].v, sub.e[tail].lab);
+			}
 		}
 		for (i = 0; i < fam.n; i++) {
 			df_bvec_push(g, out, fam.e[i].kind, fam.e[i].v,
