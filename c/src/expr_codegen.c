@@ -87,9 +87,9 @@ static const BlccTy *uac(BlccCodegen *g, const BlccTy *lt, const BlccTy *rt,
 		return ra >= rb ? a : b;
 	}
 	if (ua) {
-		return rb >= ra ? a : b; /* unsigned rank >= signed: unsigned */
+		return ra >= rb ? a : b; /* unsigned rank >= signed: unsigned */
 	}
-	return ra >= rb ? b : a;
+	return rb >= ra ? b : a;
 }
 
 /* era _common_ty: 0 for pointer ops (no scalar wrap). */
