@@ -6,6 +6,9 @@
  * the asm const-fold imm-map (C operands take the runtime slot
  * value instead). One concern: decide eligibility, bind args, emit
  * the callee body, restore caller state.
+ * reason: ONE splice concern (eligibility, binding, emission,
+ * caller-state restore) — >400 lines is that single pass, not a
+ * god file; the loop-stack save/restore rides it with the restore.
  */
 #include "blcc/blcc.h"
 #include "blcc/ast.h"
@@ -250,6 +253,7 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 	const BlccTy *save_ret, *save_sret;
 	BlccLoc *save_loc;
 	int save_nloc, save_loops, save_rn, save_lab_n, save_imm_n;
+	BlccLoop save_loops_arr[16];
 	long frame_save;
 	char *renames[32];
 	const char *fresh;
@@ -281,6 +285,7 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 	save_sret = g->sret;
 	save_nloc = g->n_loc;
 	save_loops = g->n_loops;
+	memcpy(save_loops_arr, g->loops, sizeof(BlccLoop) * (size_t)save_loops);
 	save_rn = g->inl_n;
 	save_lab_n = g->inl_lab_n;
 	save_imm_n = g->inl_imm_n;
@@ -294,7 +299,6 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 	g->epilogue = cg_label(g, "inlend");
 	g->ret_ty = ret;
 	g->sret = 0;
-	g->n_loops = 0;
 	g->inl_base = g->n_loc;
 	/* W-R per-site label mint (era _inl_site_body): sorted goto
 	 * names, fresh cg_label("inl_"+nm) each, registered flat
@@ -373,6 +377,12 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 		}
 		(void)renames;
 	}
+	/* Reset the loop stack only for the spliced body itself: the
+	 * goto-collection refusals above fall through to the normal
+	 * call path, and the caller's loop context must survive them
+	 * (a refused splice that zeroed n_loops made every later
+	 * break/continue in the caller read as outside a loop). */
+	g->n_loops = 0;
 	cg_stmt(g, body);
 	if (g->fail) {
 		goto done;
@@ -388,6 +398,13 @@ done:
 	for (i = 0; i < save_nloc; i++) {
 		g->loc[i] = save_loc[i];
 	}
+	/* Restore the caller's loop entries, not just the count: the
+	 * body emission above reset n_loops and may have pushed (and
+	 * popped) its own entries over the caller's slots, so a
+	 * count-only restore left a spliced switch's step-less entry
+	 * in the caller's slot and every later break/continue read
+	 * as outside a loop. */
+	memcpy(g->loops, save_loops_arr, sizeof(BlccLoop) * (size_t)save_loops);
 	g->n_loops = save_loops;
 	g->inl_n = save_rn;
 	g->inl_lab_n = save_lab_n;
