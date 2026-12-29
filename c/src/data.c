@@ -484,7 +484,9 @@ void df_blocks_emit(BlccCodegen *g)
 		g->n_db++;
 		db->keep = 0;
 		db->text = 0;
+		g->df_self = vd->text;   /* era _fold_static anchor */
 		emit_global(g, vd, db);
+		g->df_self = 0;
 		if (df_err_flush(g) || g->fail) {
 			return;
 		}

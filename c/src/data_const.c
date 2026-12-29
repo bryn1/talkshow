@@ -17,6 +17,7 @@
 #include "blcc/codegen_int.h"
 
 extern int strcmp(const char *a, const char *b);
+extern int strncmp(const char *a, const char *b, size_t n);
 extern size_t strlen(const char *s);
 
 /* ---- the pending-error carrier (era DiagError the doors CATCH) ------ */
@@ -48,7 +49,7 @@ int df_err_flush(BlccCodegen *g)
 
 /* ---- the fold door (era _fold_ice: the kernel with an EMPTY
  * const-prop map and the enum scope seeded at _collect) ---------------- */
-static int df_fold_ice(BlccCodegen *g, BlccNode *n, long *out)
+int df_fold_ice(BlccCodegen *g, BlccNode *n, long *out)
 {
 	return blcc_fold_truthy(g->fp, n, out);
 }
@@ -60,207 +61,6 @@ const BlccTy *df_untype(const BlccTy *ty)
 		ty = ty->inner;
 	}
 	return ty;
-}
-
-/* ---- the address-member chain (era _fold_addr_member) ---------------- */
-
-/* era _member_off_ty: the offset of a (possibly PROMOTED) member name
- * and its declared type. Returns 0 for a bitfield/unknown (era None). */
-static int df_member_off(BlccCodegen *g, const BlccTy *sty,
-                         const char *name, long *off,
-                         const BlccTy **ty)
-{
-	BlccTyLayout lay;
-	BlccSD *sd;
-	int i;
-
-	sty = df_untype(sty);
-	if (sty == 0 || sty->kind != BLCC_TY_STRUCT) {
-		return 0;
-	}
-	if (blcc_ty_layout(&g->tm, sty, sty, &lay) != 0) {
-		return 0;
-	}
-	for (i = 0; i < lay.n_offs; i++) {
-		if (strcmp(lay.offs[i].name, name) == 0) {
-			*off = lay.offs[i].off;
-			break;
-		}
-	}
-	if (i == lay.n_offs) {
-		return 0;
-	}
-	for (i = 0; i < lay.n_bits; i++) {
-		if (strcmp(lay.bits[i].name, name) == 0) {
-			return 0;       /* a bitfield carries no addressable type */
-		}
-	}
-	sd = cg_sd_find(g, sty->tag);
-	if (sd == 0 || sd->n < 0) {
-		return 0;
-	}
-	/* era _promoted_member_type: declaration order, bitfields skipped,
-	 * anonymous aggregates descended. */
-	for (i = 0; i < sd->n; i++) {
-		const BlccTy *mt = df_untype(sd->ms[i].ty);
-		if (sd->ms[i].width >= 0) {
-			continue;
-		}
-		if (sd->ms[i].name != 0 && strcmp(sd->ms[i].name, name) == 0) {
-			*ty = sd->ms[i].ty;
-			return 1;
-		}
-		if (sd->ms[i].name == 0 && mt != 0
-		    && mt->kind == BLCC_TY_STRUCT) {
-			BlccSD *nsd = cg_sd_find(g, mt->tag);
-			int k;
-
-			if (nsd == 0) {
-				continue;
-			}
-			for (k = 0; k < nsd->n; k++) {
-				if (nsd->ms[k].width < 0 && nsd->ms[k].name != 0
-				    && strcmp(nsd->ms[k].name, name) == 0) {
-					*ty = nsd->ms[k].ty;
-					return 1;
-				}
-			}
-		}
-	}
-	return 0;
-}
-
-/* era _fold_addr_member: Select/Index chains over a global root, the
- * offset accumulated through the ONE layout rail. Returns 0 = soft
- * (the caller keeps its arms/LOUD); on success fills lab/off. */
-static int df_fold_addr(BlccCodegen *g, BlccNode *n, const char **lab,
-                        long *off, const BlccTy **ty)
-{
-	BlccNode *chain[16];
-	BlccNode *cur;
-	const BlccTy *bty;
-	long o = 0;
-	int nch = 0, i;
-
-	for (cur = n; nch < 16; ) {
-		if (cur->kind == BLCC_AST_SELECT || cur->kind == BLCC_AST_INDEX) {
-			chain[nch++] = cur;
-			cur = cur->kids[0];
-			continue;
-		}
-		break;
-	}
-	if (nch == 0) {
-		return 0;
-	}
-	if (cur->kind != BLCC_AST_IDENT) {
-		return 0;
-	}
-	i = df_gl_find(g, cur->text);
-	if (i < 0) {
-		return 0;
-	}
-	bty = cg_conv_ty(g, g->gl_node[i]->kids[0]);
-	if (g->fail) {
-		return 0;
-	}
-	for (i = nch - 1; i >= 0; i--) {
-		BlccNode *c = chain[i];
-
-		if (c->kind == BLCC_AST_SELECT) {
-			long mo;
-			const BlccTy *mt;
-
-			if (c->imm != 0) {
-				return 0;   /* arrow: era soft (pointer base) — DEFERRED */
-			}
-			if (!df_member_off(g, bty, c->text, &mo, &mt)) {
-				return 0;
-			}
-			o += mo;
-			bty = mt;
-			continue;
-		}
-		{
-			long idx;
-			const BlccTy *inner;
-			long esz;
-
-			if (df_fold_ice(g, c->kids[1], &idx) == 0) {
-				return 0;
-			}
-			bty = df_untype(bty);
-			if (bty == 0 || bty->kind != BLCC_TY_ARRAY) {
-				return 0;
-			}
-			inner = df_untype(bty->inner);
-			esz = cg_size(g, inner, 0);
-			if (g->fail) {
-				return 0;
-			}
-			o += idx * esz;
-			bty = inner;
-		}
-	}
-	*lab = cur->text;
-	*off = o;
-	*ty = bty;
-	return 1;
-}
-
-/* era _scaled: the ADDRESS-ARITHMETIC law — a lab +/- int scales by
- * the pointee/element size, functions by 1, an unproven type LOUDs. */
-static int df_scale(BlccCodegen *g, const BlccTy *ty, long *out)
-{
-	ty = df_untype(ty);
-	if (ty == 0) {
-		return -1;
-	}
-	if (ty->kind == BLCC_TY_ARRAY || ty->kind == BLCC_TY_PTR) {
-		long sz = cg_size(g, df_untype(ty->inner), 0);
-
-		if (g->fail) {
-			g->fail = 0;
-			return -1;
-		}
-		*out = sz;
-		return 0;
-	}
-	if (ty->kind == BLCC_TY_FUNC || ty->kind == BLCC_TY_BUILTIN) {
-		*out = 1;
-		return 0;
-	}
-	return -1;
-}
-
-/* the lab symbol of "name+OFF": the identifier before the first '+'. */
-static int lab_sym_eq(const char *a, const char *b)
-{
-	int i = 0;
-
-	while (a[i] != '\0' && a[i] != '+' && a[i] == b[i]) {
-		i++;
-	}
-	return (a[i] == '\0' || a[i] == '+') && (b[i] == '\0' || b[i] == '+');
-}
-
-static long lab_off_of(const char *s)
-{
-	const char *p = s;
-	long v = 0;
-
-	while (*p != '\0' && *p != '+') {
-		p++;
-	}
-	if (*p != '+') {
-		return 0;
-	}
-	p++;
-	while (*p != '\0') {
-		v = v * 10 + (*p - '0');
-		p++;
-	}
-	return v;
 }
 
 /* ---- the engine (era _const, ctx "global") ---------------------------- */
@@ -290,15 +90,16 @@ int df_const(BlccCodegen *g, BlccNode *n, DfVal *out)
 			return 1;
 		}
 		{
-			int gi = df_gl_find(g, n->text);
+			const char *sym;
+			BlccNode *root;
 
-			if (gi >= 0) {
-				const BlccTy *ty = cg_conv_ty(g, g->gl_node[gi]->kids[0]);
+			if (df_root(g, n->text, &sym, &root)) {
+				const BlccTy *ty = cg_conv_ty(g, root->kids[0]);
 
 				if (df_untype(ty) != 0
 				    && df_untype(ty)->kind == BLCC_TY_ARRAY) {
 					out->is_lab = 1;   /* the T+10b decay door */
-					out->lab = n->text;
+					out->lab = sym;
 					out->ty = ty;
 					return 1;
 				}
@@ -348,17 +149,17 @@ int df_const(BlccCodegen *g, BlccNode *n, DfVal *out)
 			df_err_clear(g);
 		}
 		if (op->kind == BLCC_AST_IDENT) {
-			int gi = df_gl_find(g, op->text);
+			const char *sym;
+			BlccNode *root;
 
-			if (gi >= 0) {
-				const BlccTy *ot = cg_conv_ty(g,
-				    g->gl_node[gi]->kids[0]);
+			if (df_root(g, op->text, &sym, &root)) {
+				const BlccTy *ot = cg_conv_ty(g, root->kids[0]);
 
 				if (g->fail) {
 					return 0;
 				}
 				out->is_lab = 1;
-				out->lab = op->text;
+				out->lab = sym;
 				out->ty = ot;
 				return 1;
 			}
@@ -432,6 +233,38 @@ int df_const(BlccCodegen *g, BlccNode *n, DfVal *out)
 		return 1;
 	}
 	df_err_clear(g);
+	if (n->kind == BLCC_AST_BINARY && n->text != 0
+	    && (n->text[0] == '&' || n->text[0] == '|')
+	    && n->text[1] == '\0') {
+		/* zero-identity: `x & 0` IS 0, `x | 0` IS x, for any x
+		 * (era _fold_ice's mask law; the shared fold refused). */
+		DfVal a, b;
+		int oka = df_const(g, n->kids[0], &a);
+		int okb = df_const(g, n->kids[1], &b);
+
+		if (!oka) {
+			df_err_clear(g);
+		}
+		if (!okb) {
+			df_err_clear(g);
+		}
+		if (oka && okb && !a.is_lab && !b.is_lab) {
+			out->is_lab = 0;
+			out->v = n->text[0] == '&' ? (a.v & b.v) : (a.v | b.v);
+			return 1;
+		}
+		if (n->text[0] == '&' && ((oka && !a.is_lab && a.v == 0)
+		    || (okb && !b.is_lab && b.v == 0))) {
+			out->is_lab = 0;
+			out->v = 0;
+			return 1;
+		}
+		if (n->text[0] == '|'
+		    && ((oka && !a.is_lab && a.v == 0) || (okb && !b.is_lab && b.v == 0))) {
+			*out = oka && !a.is_lab && a.v == 0 ? b : a;
+			return 1;
+		}
+	}
 	if (n->kind == BLCC_AST_BINARY && n->text != 0) {
 		DfVal lv, rv;
 		int lok = df_const(g, n->kids[0], &lv);
@@ -453,7 +286,8 @@ int df_const(BlccCodegen *g, BlccNode *n, DfVal *out)
 					out->v = lab_off_of(lv.lab) - lab_off_of(rv.lab);
 					return 1;
 				}
-				if (n->text[0] == '+' && n->text[1] == '\0') {
+				if ((n->text[0] == '+' || n->text[0] == '-')
+				    && n->text[1] == '\0') {
 					if (lv.is_lab && !rv.is_lab) {
 						long sc;
 
@@ -461,10 +295,12 @@ int df_const(BlccCodegen *g, BlccNode *n, DfVal *out)
 							out->is_lab = 1;
 							out->ty = lv.ty;
 							out->lab = cg_fmt(c, "%s+%ld", lv.lab,
-							     rv.v * sc + lab_off_of(lv.lab));
+							     (n->text[0] == '+' ? rv.v : -rv.v)
+							     * sc + lab_off_of(lv.lab));
 							return 1;
 						}
-					} else if (rv.is_lab && !lv.is_lab) {
+					} else if (n->text[0] == '+'
+						    && rv.is_lab && !lv.is_lab) {
 						long sc;
 
 						if (df_scale(g, rv.ty, &sc) == 0) {
@@ -478,6 +314,23 @@ int df_const(BlccCodegen *g, BlccNode *n, DfVal *out)
 				}
 			}
 		}
+	}
+	/* decay half (era W-AK): a SELECT/INDEX chain into an ARRAY-typed
+	 * member of a root object is an address constant. */
+	if (n->kind == BLCC_AST_SELECT || n->kind == BLCC_AST_INDEX) {
+		const char *lab;
+		long off;
+		const BlccTy *ty;
+
+		if (df_fold_addr(g, n, &lab, &off, &ty)
+		    && df_untype(ty) != 0
+		    && df_untype(ty)->kind == BLCC_TY_ARRAY) {
+			out->is_lab = 1;
+			out->ty = ty;
+			out->lab = off == 0 ? lab : cg_fmt(c, "%s+%ld", lab, off);
+			return 1;
+		}
+		df_err_clear(g);
 	}
 	if (n->kind == BLCC_AST_COND) {
 		/* the POINTER-CONSTANT truth door (m6j-NAMED residual): only a

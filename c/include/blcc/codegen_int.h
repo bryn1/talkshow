@@ -172,6 +172,13 @@ char *df_anon_text(BlccCodegen *g);
 const char *df_anon(BlccCodegen *g, BlccNode *lit);
 const BlccTy *df_untype(const BlccTy *ty);
 int df_const(BlccCodegen *g, BlccNode *n, DfVal *out);
+int df_fold_ice(BlccCodegen *g, BlccNode *n, long *out);
+int df_root(BlccCodegen *g, const char *name, const char **sym, BlccNode **node);
+int df_member_off(BlccCodegen *g, const BlccTy *sty, const char *name, long *off, const BlccTy **ty);
+int df_fold_addr(BlccCodegen *g, BlccNode *n, const char **lab, long *off, const BlccTy **ty);
+int df_scale(BlccCodegen *g, const BlccTy *ty, long *out);
+int lab_sym_eq(const char *a, const char *b);
+long lab_off_of(const char *s);
 void df_bytes(BlccCodegen *g, const BlccTy *ty, BlccNode *init,
               BlccNode *at, BlccBVec *out);
 int whole_elem(const BlccTy *inner, BlccNode *it);

@@ -84,6 +84,7 @@ static int cg_compile_block(BlccCodegen *g, BlccNode *fd,
 	int j, k;
 
 	g->fd = fd;
+	g->df_grp++;
 	cg_emit_prologue(g);
 	if (g->fail) {
 		return 0;

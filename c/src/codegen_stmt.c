@@ -265,18 +265,25 @@ static void cg_stmt_vardecl(BlccCodegen *g, BlccNode *vd)
 			int nc = g->cap_sto ? g->cap_sto * 2 : 16;
 			BlccNode **nv = blcc_arena_alloc(&g->c->arena,
 			    sizeof(BlccNode *) * (size_t)nc);
+			long *gv = blcc_arena_alloc(&g->c->arena,
+			    sizeof(long) * (size_t)nc);
 			int i;
 
-			if (nv == 0) {
+			if (nv == 0 || gv == 0) {
 				return;
 			}
 			for (i = 0; i < g->n_sto; i++) {
 				nv[i] = g->st_obj[i];
+				gv[i] = g->sto_grp ? g->sto_grp[i] : 0;
 			}
 			g->st_obj = nv;
+			g->sto_grp = gv;
 			g->cap_sto = nc;
+			g->cap_sto_grp = nc;
 		}
-		g->st_obj[g->n_sto++] = syn;
+		g->st_obj[g->n_sto] = syn;
+		g->sto_grp[g->n_sto] = g->df_grp;
+		g->n_sto++;
 		cg_static_bind(g, vd->text, sym, ty, tn);
 		return;
 	}

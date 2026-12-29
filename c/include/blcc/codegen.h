@@ -195,6 +195,10 @@ typedef struct BlccCodegen {
 	BlccDataBlock *db;         /* datablocks (globals insertion order) */
 	BlccNode **st_obj;         /* era static_objs (synthetic VarDecls) */
 	int n_sto, cap_sto;
+	const char *df_self;       /* era _fold_static: st_obj symbol being emitted */
+	long df_grp;               /* era _fold_siblings group: current function */
+	long *sto_grp;             /* per-st_obj group id (parallel to st_obj) */
+	int cap_sto_grp;
 	int n_db, cap_db;
 	BlccNode **an_lit;         /* anon statics: era _clit_anons */
 	char **an_lab;
