@@ -347,6 +347,7 @@ static void lbl_define(BlccCodegen *g, BlccNode *s, BlccNode *scope,
 	g->ldef_sc[g->n_ld] = scope;
 	g->ldef_nm[g->n_ld] = s->text;
 	g->ldef_k[g->n_ld] = k;
+	g->ldef_asm[g->n_ld] = asm_;
 	g->n_ld++;
 	depth_add(g, s->text, depth);
 	if (scope == 0) {
@@ -402,11 +403,32 @@ void cg_collect_labels(BlccCodegen *g)
 	}
 }
 
-/* era _label_ref (620-656): root map lookup (group scoping rides the
- * T7 statement-expression emission), the §2.4d jump-INTO reject. */
+/* era _se_run overlay: push/pop the active statement-expression
+ * group so cg_label_ref resolves group-local definitions first. */
+void cg_se_enter(BlccCodegen *g, BlccNode *n)
+{
+	if (g->n_se < 16) {
+		g->se_stack[g->n_se++] = n;
+	} else {
+		g->se_skip++;
+	}
+}
+
+void cg_se_leave(BlccCodegen *g)
+{
+	if (g->se_skip > 0) {
+		g->se_skip--;
+	} else if (g->n_se > 0) {
+		g->n_se--;
+	}
+}
+
+/* era _label_ref (620-656): innermost active group first (its own
+ * definition, via the ldef vector), then the root map; the §2.4d
+ * jump-INTO reject keys on min definition depth vs current depth. */
 const char *cg_label_ref(BlccCodegen *g, BlccNode *at, const char *name)
 {
-	int i;
+	int i, s;
 
 	/* W-R per-site mint: a spliced asm-goto label resolves to its
 	 * fresh .L name here — one hook for the Label definition, the
@@ -418,9 +440,24 @@ const char *cg_label_ref(BlccCodegen *g, BlccNode *at, const char *name)
 		}
 	}
 
+	for (s = g->n_se - 1; s >= 0; s--) {
+		for (i = 0; i < g->n_ld; i++) {
+			if (g->ldef_sc[i] == g->se_stack[s] &&
+			    strcmp(g->ldef_nm[i], name) == 0) {
+				if (lm_depth_of(g, name) > g->n_se) {
+					cg_err(g, at, "sema", name,
+					    "jump INTO a statement-expression is "
+					    "rejected (\xc2\xa7" "2.4d \xe2\x80\x94 "
+					    "mirror of the gcc error)");
+				}
+				return g->ldef_asm[i];
+			}
+		}
+	}
+
 	for (i = 0; i < g->n_lm; i++) {
 		if (strcmp(g->lm_name[i], name) == 0) {
-			if (lm_depth_of(g, name) > 0) {
+			if (lm_depth_of(g, name) > g->n_se) {
 				cg_err(g, at, "sema", name,
 				    "jump INTO a statement-expression is "
 				    "rejected (\xc2\xa7" "2.4d \xe2\x80\x94 "

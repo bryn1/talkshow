@@ -80,6 +80,8 @@ void cg_emit_prologue(BlccCodegen *g)
 	g->n_fr = 0;
 	g->n_lm = 0;
 	g->n_ld = 0;
+	g->n_se = 0;
+	g->se_skip = 0;
 	g->n_ldp = 0;
 	g->n_cl = 0;
 	g->fold_refused = 0;
@@ -89,6 +91,8 @@ void cg_emit_prologue(BlccCodegen *g)
 		g->ldef_nm = blcc_arena_alloc(&c->arena,
 		    sizeof(char *) * 256);
 		g->ldef_k = blcc_arena_alloc(&c->arena, sizeof(long) * 256);
+		g->ldef_asm = blcc_arena_alloc(&c->arena,
+		    sizeof(char *) * 256);
 		g->ldp_name = blcc_arena_alloc(&c->arena,
 		    sizeof(char *) * 256);
 		g->ldp_depth = blcc_arena_alloc(&c->arena,

@@ -213,7 +213,10 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 	g->ldef_sc = 0;
 	g->ldef_nm = 0;
 	g->ldef_k = 0;
+	g->ldef_asm = 0;
 	g->n_ld = 0;
+	g->n_se = 0;
+	g->se_skip = 0;
 	g->ldp_name = 0;
 	g->ldp_depth = 0;
 	g->n_ldp = 0;

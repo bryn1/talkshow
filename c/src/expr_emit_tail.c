@@ -225,10 +225,12 @@ void cg_ex_addr(BlccCodegen *g, BlccNode *n)
 			cg_ice(g, "address shape (T7a deferred)");
 			return;
 		}
+		cg_se_enter(g, n);
 		for (i = 0; i < n->n_kids - 1; i++) {
 			cg_stmt(g, n->kids[i]);
 		}
 		cg_ex_addr(g, n->kids[n->n_kids - 1]);
+		cg_se_leave(g);
 		g->n_loc = save;
 		return;
 	}

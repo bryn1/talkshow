@@ -642,12 +642,14 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 		int i;
 		int last = (n->imm & 1) ? n->n_kids - 1 : n->n_kids;
 
+		cg_se_enter(g, n);
 		for (i = 0; i < last; i++) {
 			cg_stmt(g, n->kids[i]);
 		}
 		if (n->imm & 1) {
 			cg_expr(g, n->kids[n->n_kids - 1]);
 		}
+		cg_se_leave(g);
 		return;
 	}
 	case BLCC_AST_OVERFLOW:

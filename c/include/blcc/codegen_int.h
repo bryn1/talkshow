@@ -57,6 +57,8 @@ BlccNode *cg_sig_get(BlccCodegen *g, const char *name);
 void cg_fn_refs(BlccCodegen *g);
 void cg_collect_labels(BlccCodegen *g);
 const char *cg_label_ref(BlccCodegen *g, BlccNode *at, const char *name);
+void cg_se_enter(BlccCodegen *g, BlccNode *n);
+void cg_se_leave(BlccCodegen *g);
 /* the M6o fold law (types/_fold_unsafe.py + codegen/fold_ok.py). */
 int cg_asm_const(BlccNode *n, long *k);
 int cg_fold_bare(BlccNode *n);

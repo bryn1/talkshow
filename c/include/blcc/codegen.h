@@ -157,7 +157,11 @@ typedef struct BlccCodegen {
 	BlccNode **ldef_sc;        /* era dups dict keys */
 	const char **ldef_nm;
 	long *ldef_k;
+	const char **ldef_asm;     /* minted .L name per ldef row (group defs) */
 	int n_ld;
+	BlccNode *se_stack[16];    /* era _se_chain: active statement-expr groups */
+	int n_se;
+	int se_skip;               /* groups beyond the stack cap (balanced) */
 	const char **ldp_name;     /* era _lbl_depth (min per name) */
 	long *ldp_depth;
 	int n_ldp;
