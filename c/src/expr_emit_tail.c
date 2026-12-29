@@ -15,25 +15,20 @@
 #include "blcc/types.h"
 #include "blcc/codegen.h"
 #include "blcc/codegen_int.h"
-
 extern int strcmp(const char *a, const char *b);
-
 static int is_uns(const BlccTy *ty)
 {
 	return ty != 0 && blcc_ty_is_unsigned(ty);
 }
-
 static int is_i128t(const BlccTy *ty)
 {
 	return ty != 0 && blcc_ty_is_i128(ty);
 }
-
 /* era _member_off: layout slot offset, bitfields LOUD. */
 static long member_off(BlccCodegen *g, BlccNode *n)
 {
 	const BlccTy *bt = cg_decay(g, cg_expr_ty(g, n->kids[0]));
 	BlccTyLayout out;
-
 	if (bt == 0) {
 		return -1;
 	}
@@ -52,7 +47,6 @@ static long member_off(BlccCodegen *g, BlccNode *n)
 	}
 	{
 		int i;
-
 		for (i = 0; i < out.n_slots; i++) {
 			if (out.slots[i].name != 0
 			    && strcmp(out.slots[i].name, n->text) == 0) {
@@ -66,7 +60,6 @@ static long member_off(BlccCodegen *g, BlccNode *n)
 	}
 	return -1;
 }
-
 /* era _emit_addr on the local / deref / index / select shapes. */
 void cg_ex_addr(BlccCodegen *g, BlccNode *n)
 {
@@ -78,7 +71,6 @@ void cg_ex_addr(BlccCodegen *g, BlccNode *n)
 	case BLCC_AST_IDENT: {
 		const BlccLoc *l = cg_loc_find(g, n->text);
 		int gi;
-
 		if (l != 0) {
 			cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rax",
 			    l->off));
@@ -88,7 +80,6 @@ void cg_ex_addr(BlccCodegen *g, BlccNode *n)
 		 * through its TU symbol (locals-first, above). */
 		{
 			const BlccStatic *st = cg_static_find(g, n->text);
-
 			if (st != 0) {
 				cg_e(g, cg_fmt(g->c,
 				    "leaq %s(%%rip), %%rax", st->sym));
@@ -102,7 +93,62 @@ void cg_ex_addr(BlccCodegen *g, BlccNode *n)
 			    n->text));
 			return;
 		}
+		if (cg_sig_get(g, n->text) != 0) {
+			cg_e(g, cg_fmt(g->c, "movq $%s, %%rax", n->text));
+			return;
+		}
 		cg_ice(g, "address global (T7a deferred)");
+		return;
+	}
+	case BLCC_AST_COMPOUND_LIT: {
+		const BlccTy *ty;
+		long off;
+		BlccNode *init;
+		if (n->n_kids < 2) {
+			cg_ice(g, "compound literal (T11-pre10)");
+			return;
+		}
+		ty = cg_conv_ty(g, n->kids[0]);
+		while (ty != 0 && ty->kind == BLCC_TY_QUAL) {
+			ty = ty->inner;
+		}
+		init = n->kids[1];
+		if (ty != 0 && ty->kind == BLCC_TY_ARRAY
+		    && ty->arrkind == BLCC_ARR_INCOMPLETE) {
+			long cnt = 0;
+			if (init->kind == BLCC_AST_STR_LIT) {
+				cnt = (long)init->len + 1;
+			} else if (init->kind == BLCC_AST_INIT_LIST) {
+				cnt = init->n_kids;
+			} else {
+				cg_ice(g, "compound literal (T11-pre10)");
+				return;
+			}
+			ty = blcc_ty_array(g->c, ty->inner, cnt, BLCC_ARR_OK,
+			    g->path, n->line, n->col);
+		}
+		if (ty == 0) {
+			cg_ice(g, "compound literal (T11-pre10)");
+			return;
+		}
+		if (ty->kind != BLCC_TY_ARRAY && ty->kind != BLCC_TY_STRUCT) {
+			if (init->kind == BLCC_AST_INIT_LIST) {
+				if (init->n_kids != 1) {
+					cg_ice(g, "compound literal (T11-pre10)");
+					return;
+				}
+				init = init->kids[0];
+			}
+			off = cg_slot(g, ty, n);
+			cg_expr(g, init);
+			cg_conv(g, ty, n);
+			cg_expr_store(g, ty, cg_fmt(g->c, "%ld(%%rbp)", off),
+			    "%rax", n);
+			cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rax", off)); return; }
+		off = cg_slot(g, ty, n);
+		cg_zero_local(g, off, cg_size(g, ty, n));
+		cg_init_local_at(g, ty, off, n->kids[1], n);
+		cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rax", off));
 		return;
 	}
 	case BLCC_AST_UNARY:
@@ -123,9 +169,7 @@ void cg_ex_addr(BlccCodegen *g, BlccNode *n)
 		cg_e(g, cg_fmt(g->c, "movq %%rax, %s", t));
 		cg_expr(g, n->kids[1]);
 		{
-			long esz = cg_size(g, cg_decay(g,
-			    cg_expr_ty(g, n)), n);
-
+			long esz = cg_size(g, cg_decay(g, cg_expr_ty(g, n)), n);
 			if (esz > 1) {
 				cg_e(g, cg_fmt(g->c, "imulq $%ld, %%rax", esz));
 			}
@@ -151,14 +195,35 @@ void cg_ex_addr(BlccCodegen *g, BlccNode *n)
 		} else {
 			cg_ex_addr(g, n->kids[0]);
 		}
-		if (off != 0) {
-			cg_e(g, cg_fmt(g->c, "addq $%ld, %%rax", off));
-		}
+		if (off != 0) { cg_e(g, cg_fmt(g->c, "addq $%ld, %%rax", off)); }
 		return;
 	}
 	case BLCC_AST_ASSIGN:
 		cg_expr(g, n); /* value-as-address: target already in %rax */
 		return;
+	case BLCC_AST_CALL:
+	case BLCC_AST_COND:
+		if (cg_decay(g, cg_expr_ty(g, n)) == 0
+		    || cg_decay(g, cg_expr_ty(g, n))->kind != BLCC_TY_STRUCT) {
+			cg_ice(g, "address shape (T7a deferred)");
+			return;
+		}
+		cg_expr(g, n); /* struct temp/result address in %rax */
+		return;
+	case BLCC_AST_STMT_EXPR: {
+		int i;
+		int save = g->n_loc;
+		if (!(n->imm & 1) || n->n_kids == 0) {
+			cg_ice(g, "address shape (T7a deferred)");
+			return;
+		}
+		for (i = 0; i < n->n_kids - 1; i++) {
+			cg_stmt(g, n->kids[i]);
+		}
+		cg_ex_addr(g, n->kids[n->n_kids - 1]);
+		g->n_loc = save;
+		return;
+	}
 	default:
 		break;
 	}
@@ -188,7 +253,7 @@ static int is_ident(BlccNode *n)
 
 /* era _copy_block (memfold _chunks): %rdi dst / %rsi src, chunked
  * GPR moves <=16, rep movsb beyond. */
-static void copy_block(BlccCodegen *g, long sz)
+void cg_copy_block(BlccCodegen *g, long sz)
 {
 	long off = 0;
 	int wi;
@@ -266,7 +331,7 @@ static void assign_copy(BlccCodegen *g, BlccNode *n)
 		cg_e(g, cg_fmt(g->c, "movq %%rax, %s", t2));
 		cg_e(g, "movq %rax, %rdi");
 		cg_e(g, cg_fmt(g->c, "movq %s, %%rsi", t1));
-		copy_block(g, sz);
+		cg_copy_block(g, sz);
 		cg_e(g, cg_fmt(g->c, "movq %s, %%rax", t2));
 		cg_unt(g, 2);
 	}

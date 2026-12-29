@@ -107,7 +107,7 @@ const BlccTy *common_ty(BlccCodegen *g, BlccNode *n)
 	return uac(g, lt, rt, n);
 }
 
-static const BlccTy *sd_member(BlccCodegen *g, BlccSD *sd, const char *name);
+const BlccTy *cg_sd_member(BlccCodegen *g, BlccSD *sd, const char *name);
 
 static const BlccTy *member_ty(BlccCodegen *g, BlccNode *n)
 {
@@ -131,14 +131,18 @@ static const BlccTy *member_ty(BlccCodegen *g, BlccNode *n)
 		return 0;
 	}
 	(void)out; /* type lookup needs only the registry, not layout */
-	return sd_member(g, cg_sd_find(g, bt->tag), n->text);
+	return cg_sd_member(g, cg_sd_find(g, bt->tag), n->text);
 }
 
 /* era _ty Select: an unnamed (anonymous union/struct) member is
  * transparent — search inside it, recursively. */
-static const BlccTy *sd_member(BlccCodegen *g, BlccSD *sd, const char *name)
+const BlccTy *cg_sd_member(BlccCodegen *g, BlccSD *sd, const char *name)
 {
 	int i;
+
+	if (name == 0) {
+		return 0;
+	}
 
 	if (sd == 0) {
 		return 0;
@@ -149,7 +153,7 @@ static const BlccTy *sd_member(BlccCodegen *g, BlccSD *sd, const char *name)
 		}
 		if (sd->ms[i].name == 0 && sd->ms[i].ty != 0
 		    && sd->ms[i].ty->kind == BLCC_TY_STRUCT) {
-			const BlccTy *r = sd_member(g,
+			const BlccTy *r = cg_sd_member(g,
 			    cg_sd_find(g, sd->ms[i].ty->tag), name);
 
 			if (r != 0) {

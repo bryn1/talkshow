@@ -198,6 +198,42 @@ void ex_binary(BlccCodegen *g, BlccNode *n)
 void ex_cond(BlccCodegen *g, BlccNode *n)
 {
 	const char *l_else, *l_end;
+	const BlccTy *dty = cg_decay(g, cg_expr_ty(g, n));
+
+	if (dty != 0 && dty->kind == BLCC_TY_STRUCT) {
+		/* era _ex_cond struct arm (W-AB): one temp, selected arm
+		 * copied by address, value = temp address. */
+		long toff, sz;
+
+		if (n->imm & 1) {
+			cg_ice(g, "cond struct gnu");
+			return;
+		}
+		sz = cg_size(g, dty, n);
+		toff = cg_slot(g, dty, n);
+		cg_expr(g, n->kids[0]);
+		cg_truth(g, n->kids[0]);
+		l_else = cg_label(g, "tern");
+		cg_e(g, cg_fmt(g->c, "je %s", l_else));
+		cg_ex_addr(g, n->kids[1]);
+		cg_e(g, "movq %rax, %rsi");
+		cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rdi", toff));
+		if (sz) {
+			cg_copy_block(g, sz);
+		}
+		l_end = cg_label(g, "ternend");
+		cg_e(g, cg_fmt(g->c, "jmp %s", l_end));
+		cg_line(g, cg_fmt(g->c, "%s:", l_else));
+		cg_ex_addr(g, n->kids[2]);
+		cg_e(g, "movq %rax, %rsi");
+		cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rdi", toff));
+		if (sz) {
+			cg_copy_block(g, sz);
+		}
+		cg_line(g, cg_fmt(g->c, "%s:", l_end));
+		cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rax", toff));
+		return;
+	}
 
 	if (n->imm & 1) { /* GNU a ?: b: true value is the test itself */
 		if (n->n_kids < 2) {

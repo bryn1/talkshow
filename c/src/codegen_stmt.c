@@ -16,6 +16,7 @@
  * AND deferred) is censused in .tmp/T6a-evidence.md +
  * .tmp/T6b-evidence.md.
  */
+#include <stdio.h>
 #include "blcc/blcc.h"
 #include "blcc/ast.h"
 #include "blcc/parser.h"
@@ -263,9 +264,151 @@ static void cg_stmt_vardecl(BlccCodegen *g, BlccNode *vd)
  * scalar expr -> emit + store; string -> byte stores; InitList ->
  * flat element stores (nested lists recurse). Struct/compound
  * element copies stay ICE (the _copy_block door). */
-static void cg_init_local_at(BlccCodegen *g, const BlccTy *ty, long off,
-                                 BlccNode *init, BlccNode *vd)
+/* era _zero_local: rep stosb zero of a frame span. */
+void cg_zero_local(BlccCodegen *g, long off, long nbytes)
 {
+	if (nbytes <= 0) {
+		return;
+	}
+	cg_e(g, cg_fmt(g->c, "movq $%ld, %%rcx", nbytes));
+	cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rdi", off));
+	cg_e(g, "xorl %eax, %eax");
+	cg_e(g, "cld");
+	cg_e(g, "rep stosb");
+}
+
+void cg_init_local_at(BlccCodegen *g, const BlccTy *ty, long off,
+                          BlccNode *init, BlccNode *vd)
+{
+	if (init->kind == BLCC_AST_INIT_LIST && ty->kind == BLCC_TY_STRUCT) {
+		/* era _init_local struct walk: positional slots (the
+		 * parser resolves designators); gaps / unsupplied
+		 * members zero, bitfields LOUD. */
+		BlccTyLayout out;
+		long placed = 0;
+		int i;
+
+		if (blcc_ty_layout(&g->tm, ty, 0, &out) != 0) {
+			return;
+		}
+		if (ty->is_union) {
+			cg_zero_local(g, off, cg_size(g, ty, vd));
+			for (i = 0; i < out.n_slots; i++) {
+				if (i < (int)init->n_kids
+				    && init->kids[i]->kind != BLCC_AST_ZERO_FILL) {
+					const BlccTy *mt = cg_sd_member(g,
+					    cg_sd_find(g, ty->tag),
+					    out.slots[i].name);
+					if (mt == 0 && out.slots[i].name == 0) {
+						BlccSD *sd = cg_sd_find(g, ty->tag);
+						int j;
+						for (j = 0; sd != 0 && j < sd->n; j++) {
+							if (sd->ms[j].name == 0) {
+								mt = sd->ms[j].ty;
+								break;
+							}
+						}
+					}
+					if (out.slots[i].is_bit || mt == 0) {
+						cg_ice(g, "union member init");
+						return;
+					}
+					cg_init_local_at(g, mt, off,
+					    init->kids[i], vd);
+				}
+			}
+			return;
+		}
+		for (i = 0; i < out.n_slots; i++) {
+			if (out.slots[i].off > placed) {
+				cg_zero_local(g, off + placed,
+				    out.slots[i].off - placed);
+			}
+			if (i < (int)init->n_kids
+			    && init->kids[i]->kind != BLCC_AST_ZERO_FILL) {
+				if (out.slots[i].is_bit) {
+					const BlccTyBit *bd = &out.slots[i].bit;
+					const BlccTy *ut;
+					int bid = blcc_ty_builtin_id(bd->unit_name);
+					if (bid < 0 || bd->width <= 0
+					    || bd->width > 64) {
+						cg_ice(g, "bitfield member init");
+						return;
+					}
+					ut = blcc_ty_builtin(g->c, bid,
+					    g->path, vd->line, vd->col);
+					cg_expr(g, init->kids[i]);
+					if (64 - bd->width) {
+						cg_e(g, cg_fmt(g->c, "shlq $%d, %%rax",
+						    64 - bd->width));
+						cg_e(g, cg_fmt(g->c, "shrq $%d, %%rax",
+						    64 - bd->width));
+					}
+					if (bd->bit) {
+						cg_e(g, cg_fmt(g->c, "shlq $%d, %%rax",
+						    bd->bit));
+					}
+					{
+						char *t = (char *)cg_t(g);
+						cg_e(g, cg_fmt(g->c, "movq %%rax, %s", t));
+						cg_load(g, ut,
+						    cg_fmt(g->c, "%ld(%%rbp)",
+						        off + bd->unit_byte), vd);
+						{
+							long long mask =
+							    ((1LL << bd->width) - 1)
+							    << bd->bit;
+							cg_e(g, cg_fmt(g->c,
+							    "andq $%lld, %%rax",
+							    -mask));
+						}
+						cg_e(g, cg_fmt(g->c, "movq %s, %%rcx", t));
+						cg_e(g, "orq %rcx, %rax");
+						cg_expr_store(g, ut,
+						    cg_fmt(g->c, "%ld(%%rbp)",
+						        off + bd->unit_byte),
+						    "%rax", vd);
+						cg_unt(g, 1);
+					}
+					placed = out.slots[i].off;
+					continue;
+				}
+				{
+					const BlccTy *mt = cg_sd_member(g,
+					    cg_sd_find(g, ty->tag),
+					    out.slots[i].name);
+					if (mt == 0 && out.slots[i].name == 0) {
+						/* anonymous nested member: the
+						 * first unnamed sd member. */
+						BlccSD *sd = cg_sd_find(g, ty->tag);
+						int j;
+						for (j = 0; sd != 0 && j < sd->n; j++) {
+							if (sd->ms[j].name == 0) {
+								mt = sd->ms[j].ty;
+								break;
+							}
+						}
+					}
+					if (mt == 0) {
+						cg_ice(g, "bitfield member init");
+						return;
+					}
+					cg_init_local_at(g, mt,
+					    off + out.slots[i].off,
+					    init->kids[i], vd);
+				}
+			} else {
+				cg_zero_local(g, off + out.slots[i].off,
+				    out.slots[i].bytes);
+			}
+			placed = out.slots[i].off + out.slots[i].bytes;
+		}
+		if (placed < cg_size(g, ty, vd)) {
+			cg_zero_local(g, off + placed,
+			    cg_size(g, ty, vd) - placed);
+		}
+		return;
+	}
 	if (init->kind == BLCC_AST_INIT_LIST) {
 		const BlccTy *el;
 		long esz, i;
@@ -293,6 +436,15 @@ static void cg_init_local_at(BlccCodegen *g, const BlccTy *ty, long off,
 		}
 		cg_e(g, cg_fmt(g->c, "movq $0, %%rax"));
 		cg_e(g, cg_fmt(g->c, "movb %%al, %ld(%%rbp)", off + n));
+		return;
+	}
+	if (ty->kind == BLCC_TY_STRUCT && cg_size(g, ty, vd) > 8
+	    && init->kind != BLCC_AST_INIT_LIST) {
+		/* era _init_item W12: aggregate source by address. */
+		cg_ex_addr(g, init);
+		cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rdi", off));
+		cg_e(g, "movq %rax, %rsi");
+		cg_copy_block(g, cg_size(g, ty, vd));
 		return;
 	}
 	cg_expr(g, init);
