@@ -183,7 +183,12 @@ BlccTy *blcc_ty_predef_typedef(BlccCtx *c, const char *name,
 
 const BlccTy *blcc_ty_decay(BlccCtx *c, const BlccTy *ty)
 {
-	if (ty->kind == BLCC_TY_ARRAY || ty->kind == BLCC_TY_FUNC) {
+	if (ty->kind == BLCC_TY_ARRAY) {
+		/* era _decay: ArrayType -> Ptr(inner) (element), NOT
+		 * ptr(array) — the element law every decayed read rides. */
+		return blcc_ty_ptr(c, ty->inner, ty->file, ty->line, ty->col);
+	}
+	if (ty->kind == BLCC_TY_FUNC) {
 		return blcc_ty_ptr(c, ty, ty->file, ty->line, ty->col);
 	}
 	return ty; /* the era `return ty` — the node itself, identity kept */

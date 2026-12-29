@@ -262,21 +262,61 @@ const BlccTy *cg_expr_ty(BlccCodegen *g, BlccNode *n)
 				return mkb(g, "long", n);
 			}
 		}
-		return lt; /* pointer +/- : the pointer side */
+		return cg_decay(g, lt); /* era _binary_ty decays both sides
+		 * first: pointer +/- answers ptr(element), not ptr(array) */
 	}
 	case BLCC_AST_COMMA:
 		return n->n_kids > 1 ? cg_expr_ty(g, n->kids[1]) : 0;
-	case BLCC_AST_COND:
-		if (n->imm & 1) { /* GNU a ?: b: usual conversions of test+tail */
-			return n->n_kids >= 2
-			    ? uac(g, cg_expr_ty(g, n->kids[0]),
-			          cg_expr_ty(g, n->kids[1]), n) : 0;
+	case BLCC_AST_COND: {
+		/* era _cond_ty: decayed arms first; void arms answer void,
+		 * struct arms answer when both tags match, pointer arms
+		 * answer the first (void* wins), one pointer arm answers
+		 * it; numeric arms ride uac. */
+		const BlccTy *lt, *rt;
+
+		if (n->imm & 1) { /* GNU a ?: b: test + tail */
+			if (n->n_kids < 2) {
+				return 0;
+			}
+			lt = cg_expr_ty(g, n->kids[0]);
+			rt = cg_expr_ty(g, n->kids[1]);
+		} else {
+			if (n->n_kids < 3) {
+				return 0;
+			}
+			lt = cg_expr_ty(g, n->kids[1]);
+			rt = cg_expr_ty(g, n->kids[2]);
 		}
-		if (n->n_kids < 3) {
+		lt = cg_decay(g, lt);
+		rt = cg_decay(g, rt);
+		if (lt == 0 || rt == 0) {
 			return 0;
 		}
-		return uac(g, cg_expr_ty(g, n->kids[1]),
-		    cg_expr_ty(g, n->kids[2]), n);
+		if ((lt->kind == BLCC_TY_BUILTIN && lt->bid == BLCC_B_VOID)
+		    || (rt->kind == BLCC_TY_BUILTIN && rt->bid == BLCC_B_VOID)) {
+			return mkb(g, "void", n);
+		}
+		if (lt->kind == BLCC_TY_STRUCT || rt->kind == BLCC_TY_STRUCT) {
+			return (lt->kind == BLCC_TY_STRUCT
+			    && rt->kind == BLCC_TY_STRUCT
+			    && lt->tag != 0 && rt->tag != 0
+			    && strcmp(lt->tag, rt->tag) == 0) ? lt : 0;
+		}
+		if (lt->kind == BLCC_TY_PTR || rt->kind == BLCC_TY_PTR) {
+			if (lt->kind == BLCC_TY_PTR
+			    && lt->inner != 0 && lt->inner->kind == BLCC_TY_BUILTIN
+			    && lt->inner->bid == BLCC_B_VOID) {
+				return lt;
+			}
+			if (rt->kind == BLCC_TY_PTR
+			    && rt->inner != 0 && rt->inner->kind == BLCC_TY_BUILTIN
+			    && rt->inner->bid == BLCC_B_VOID) {
+				return rt;
+			}
+			return lt->kind == BLCC_TY_PTR ? lt : rt;
+		}
+		return uac(g, lt, rt, n);
+	}
 	case BLCC_AST_ASSIGN:
 	case BLCC_AST_ASSIGN_OP:
 		return n->n_kids > 0 ? cg_expr_ty(g, n->kids[0]) : 0;
