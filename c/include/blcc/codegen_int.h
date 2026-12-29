@@ -86,6 +86,11 @@ void cg_val(BlccCodegen *g, BlccNode *n);
 const BlccTy *cg_expr_ty(BlccCodegen *g, BlccNode *n);
 void cg_expr(BlccCodegen *g, BlccNode *n);
 void cg_expr_tail(BlccCodegen *g, BlccNode *n);
+int cg_bf_read(BlccCodegen *g, BlccNode *n);
+int cg_bf_probe(BlccCodegen *g, BlccNode *n);
+void cg_bf_assign(BlccCodegen *g, BlccNode *n);
+void cg_bf_assignop(BlccCodegen *g, BlccNode *n);
+void cg_bf_incdec(BlccCodegen *g, BlccNode *n);
 void cg_ex_addr(BlccCodegen *g, BlccNode *n);
 void cg_expr_store(BlccCodegen *g, const BlccTy *ty, const char *mem,
     const char *src, BlccNode *at);

@@ -110,7 +110,7 @@ CG_OBJS := $(BUILD)/codegen.o $(BUILD)/codegen_stmt.o \
     $(BUILD)/codegen_case.o $(BUILD)/codegen_w20c.o \
     $(BUILD)/codegen_value.o $(BUILD)/expr_codegen.o $(BUILD)/expr_binary.o \
     $(BUILD)/expr_i128.o $(BUILD)/expr_stmtexpr_ty.o \
-    $(BUILD)/expr_emit_tail.o $(BUILD)/codegen_fold.o \
+    $(BUILD)/expr_emit_tail.o $(BUILD)/expr_tail_access.o $(BUILD)/expr_bitfield.o $(BUILD)/codegen_fold.o \
     $(BUILD)/data.o $(BUILD)/data_const.o $(BUILD)/data_bytes.o \
     $(BUILD)/data_fill.o $(BUILD)/asm_subst.o $(BUILD)/asm_gen.o $(BUILD)/asm_tables.o $(BUILD)/asm_subst_scan.o $(BUILD)/asm_alloc.o
 

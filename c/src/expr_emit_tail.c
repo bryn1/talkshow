@@ -230,22 +230,6 @@ void cg_ex_addr(BlccCodegen *g, BlccNode *n)
 	cg_ice(g, "address shape (T7a deferred)");
 }
 
-/* era _ex_index / _ex_select: address, then content load unless
- * the result is an array (decays to the address itself). */
-static void ex_access(BlccCodegen *g, BlccNode *n)
-{
-	const BlccTy *ty = cg_expr_ty(g, n);
-
-	cg_ex_addr(g, n);
-	if (g->fail) {
-		return;
-	}
-	if (ty == 0 || ty->kind == BLCC_TY_ARRAY) {
-		return;
-	}
-	cg_load(g, ty, "(%rax)", n);
-}
-
 static int is_ident(BlccNode *n)
 {
 	return n->kind == BLCC_AST_IDENT;
@@ -347,6 +331,10 @@ static void ex_assign(BlccCodegen *g, BlccNode *n)
 		cg_ice(g, "assign untyped (T7a deferred)");
 		return;
 	}
+	if (n->kids[0]->kind == BLCC_AST_SELECT && cg_bf_probe(g, n->kids[0])) {
+		cg_bf_assign(g, n);
+		return;
+	}
 	/* era _ex_assign: aggregate gate BEFORE the i128 arm. */
 	if ((rty != 0 && rty->kind == BLCC_TY_STRUCT)
 	    || (lraw0 != 0 && lraw0->kind == BLCC_TY_ARRAY)
@@ -418,6 +406,10 @@ static void ex_assignop(BlccCodegen *g, BlccNode *n)
 
 	if (ty == 0 || vt == 0 || is_i128t(ty) || ty->kind == BLCC_TY_STRUCT) {
 		cg_ice(g, "assignop i128/struct (T7a deferred)");
+		return;
+	}
+	if (n->kids[0]->kind == BLCC_AST_SELECT && cg_bf_probe(g, n->kids[0])) {
+		cg_bf_assignop(g, n);
 		return;
 	}
 	lp = ty->kind == BLCC_TY_PTR;
@@ -495,6 +487,10 @@ static void ex_incdec(BlccCodegen *g, BlccNode *n)
 
 	if (ty == 0 || ty->kind == BLCC_TY_STRUCT) {
 		cg_ice(g, "incdec struct (T7a deferred)");
+		return;
+	}
+	if (n->kids[0]->kind == BLCC_AST_SELECT && cg_bf_probe(g, n->kids[0])) {
+		cg_bf_incdec(g, n);
 		return;
 	}
 	delta = ty->kind == BLCC_TY_PTR
@@ -590,7 +586,7 @@ void cg_expr_tail(BlccCodegen *g, BlccNode *n)
 		return;
 	case BLCC_AST_INDEX:
 	case BLCC_AST_SELECT:
-		ex_access(g, n);
+		cg_ex_access(g, n);
 		return;
 	default:
 		cg_ice(g, "tail kind");
