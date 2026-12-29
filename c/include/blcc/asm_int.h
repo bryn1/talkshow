@@ -200,7 +200,9 @@ typedef struct AsmCI {
 typedef struct AsmOp {
 	BlccNode *node;      /* ASM_OPERAND node */
 	AsmCI ci;
-	int form;            /* 0 reg, 1 mem, 2 imm, 3 match */
+	int form;            /* 0 reg, 1 mem, 2 imm, 3 match, 4 bind */
+	long shadow;         /* bind shadow rbp offset (-1: global/none) */
+	int bind_stable;     /* bind: value lives in the register */
 	const char *reg;
 	const char *mem;
 	int is_sym;

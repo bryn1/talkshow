@@ -218,6 +218,10 @@ const char *asm_reg_name(BlccCodegen *g, const char *reg, long w,
 	int i;
 	long idx;
 
+	if (reg == 0) {
+		asm_bad(g, at, "(null reg)", "operand has no register");
+		return 0;
+	}
 	if (mod != 0 && strcmp(mod, "h") == 0) {
 		static const struct { const char *r; const char *n; } H[] = {
 			{ "rax", "%ah" }, { "rcx", "%ch" },

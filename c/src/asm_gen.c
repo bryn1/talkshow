@@ -1,4 +1,7 @@
 /*
+ * reason: ONE inline-asm emission pipeline (era _stmt_asm stages 1-8:
+ * build -> alloc -> placement -> template -> write-back) — the
+ * §3.10 bind form rides the same stages, not a second home.
  * c/src/asm_gen.c — inline-asm generation (M8 T7b, MC 13792 phase 2 /
  * card 13866; era blcc/asmgen.py ported for the driven subset).
  *
@@ -75,6 +78,44 @@ static void build_op(BlccCodegen *g, AsmOp *o, BlccNode *stmt, int is_out)
 			o->mem = asm_static(g, e);
 		}
 		return;
+	}
+	/* T11-pre16 §3.10: a bind operand (local loc reg or file-scope
+	 * bind) rides its register directly — never the pool. */
+	if (e != 0 && e->kind == BLCC_AST_IDENT) {
+		const BlccLoc *l = cg_loc_find(g, e->text);
+		int stable = 0;
+		const char *reg = 0;
+
+		if (l != 0 && l->reg != 0) {
+			reg = l->reg;
+			o->shadow = l->off;
+			stable = strcmp(reg, "rbx") == 0
+			    || strcmp(reg, "r12") == 0
+			    || strcmp(reg, "r13") == 0
+			    || strcmp(reg, "r14") == 0
+			    || strcmp(reg, "r15") == 0
+			    || strcmp(reg, "rsp") == 0
+			    || strcmp(reg, "rbp") == 0;
+		} else {
+			reg = cg_global_bind(g, e->text, &stable);
+			o->shadow = -1;
+		}
+		if (reg != 0) {
+			if (o->ci.cls == 'm' || o->ci.cls == 'p'
+			    || o->ci.cls == 'i' || o->ci.cls == 'I'
+			    || o->ci.cls == 'N' || o->ci.cls == 'n'
+			    || o->ci.cls == 'g') {
+				asm_err(g, opn, opn->kids[1]->text,
+				    "register-bound variable with constraint "
+				    "— a §3.10 bind is a REGISTER operand "
+				    "(S17)");
+				return;
+			}
+			o->form = 4;
+			o->reg = reg;
+			o->bind_stable = stable;
+			return;
+		}
 	}
 	if (o->ci.cls == 'i' || o->ci.cls == 'I' || o->ci.cls == 'N'
 	    || o->ci.cls == 'n') {
@@ -284,6 +325,20 @@ void cg_stmt_asm(BlccCodegen *g, BlccNode *stmt)
 			}
 		}
 	}
+	/* (4b) T11-pre16 §3.10 bind-last: SCRATCH binds materialize
+	 * from their shadow slot LAST (bind-last order); STABLE
+	 * binds need no move. */
+	for (i = 0; i < nops; i++) {
+		if (ops[i].form == 4 && !ops[i].bind_stable
+		    && ops[i].shadow >= 0
+		    && (i >= n_out || ops[i].ci.readwrite)) {
+			long w = op_width(g, &ops[i], stmt);
+
+			cg_e(g, asm_fmt(g, "%s %ld(%%rbp), %s", movop(w),
+			    ops[i].shadow,
+			    asm_reg_name(g, ops[i].reg, w, 0, stmt)));
+		}
+	}
 	/* (5) template */
 	sub = asm_subst(g, stmt->text, ops, nops, stmt);
 	if (sub == 0) {
@@ -325,6 +380,21 @@ void cg_stmt_asm(BlccCodegen *g, BlccNode *stmt)
 		int n_pend = 0;
 
 		for (i = 0; i < n_out; i++) {
+			if (ops[i].form == 4) {
+				/* T11-pre16 §3.10(d): STABLE + global
+				 * binds skip write-back; scratch local
+				 * binds store C-width into the shadow. */
+				if (!ops[i].bind_stable && ops[i].shadow >= 0) {
+					long w = op_width(g, &ops[i], stmt);
+
+					cg_e(g, asm_fmt(g, "%s %s, %ld(%%rbp)",
+					    movop(w),
+					    asm_reg_name(g, ops[i].reg, w,
+						0, stmt),
+					    ops[i].shadow));
+				}
+				continue;
+			}
 			if (ops[i].form != 0) {
 				continue;
 			}

@@ -341,8 +341,10 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 			BlccNode *tn = d->kids[0];
 
 			if (cg_attr_has(d, "asm_bind")) {
-				continue; /* era _asm_file_bind: a REG fact,
-				           * never an object */
+				/* T11-pre16: record the REG fact
+				 * (never an object). */
+				cg_global_bind_reg(g, d);
+				continue;
 			}
 
 			while (tn != 0 && tn->kind == BLCC_AST_QUALIFIED) {

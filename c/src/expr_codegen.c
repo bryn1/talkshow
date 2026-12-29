@@ -394,6 +394,19 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 		int gi;
 
 		if (l != 0) {
+			/* T11-pre16 §3.10(b): STABLE bind reads the
+			 * register itself; scratch binds load shadow. */
+			if (l->reg != 0 && (strcmp(l->reg, "rbx") == 0
+			    || strcmp(l->reg, "r12") == 0
+			    || strcmp(l->reg, "r13") == 0
+			    || strcmp(l->reg, "r14") == 0
+			    || strcmp(l->reg, "r15") == 0
+			    || strcmp(l->reg, "rsp") == 0
+			    || strcmp(l->reg, "rbp") == 0)) {
+				cg_e(g, cg_fmt(g->c, "movq %%%s, %%rax",
+				    l->reg));
+				return;
+			}
 			if (l->ty->kind == BLCC_TY_ARRAY
 			    && l->ty->arrkind == BLCC_ARR_OK) {
 				cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rax",

@@ -37,6 +37,38 @@ int asm_fold(BlccCodegen *g, BlccNode *e, int *is_sym, long *val,
 		*is_sym = 0;
 		*val = (long)e->imm;
 		return 1;
+	case BLCC_AST_SIZEOF: {
+		/* T11-pre16: oracle _asm_fold falls back to _fold_const
+		 * (sizeof); the C fold had no sizeof arm, so every
+		 * `sizeof(...)` in an 'i' operand was a false loud. */
+		const BlccTy *ty = 0;
+		long sz;
+
+		if (e->n_kids > 0) {
+			BlccNode *kid = e->kids[0];
+
+			if (kid->kind == BLCC_AST_BUILTIN_TYPE
+			    || kid->kind == BLCC_AST_PTR_TYPE
+			    || kid->kind == BLCC_AST_ARRAY_TYPE
+			    || kid->kind == BLCC_AST_STRUCT_TYPE
+			    || kid->kind == BLCC_AST_FUNC_TYPE
+			    || kid->kind == BLCC_AST_QUALIFIED) {
+				ty = cg_conv_ty(g, kid);
+			} else {
+				ty = cg_expr_ty(g, kid);
+			}
+		}
+		if (ty == 0) {
+			return 0;
+		}
+		sz = cg_size(g, ty, e);
+		if (sz < 0) {
+			return 0;
+		}
+		*is_sym = 0;
+		*val = sz;
+		return 1;
+	}
 	case BLCC_AST_UNARY:
 		if (strcmp(e->text, "-") == 0 && e->n_kids > 0
 		    && asm_fold(g, e->kids[0], is_sym, val, sym_name, sym_off)) {

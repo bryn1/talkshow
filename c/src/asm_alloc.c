@@ -57,7 +57,8 @@ void alloc_ops(BlccCodegen *g, AsmOp *ops, int nops, int n_out,
 		excl[n_excl++] = idef[i];
 	}
 	for (i = 0; i < nops; i++) {
-		if (ops[i].form == 0 && ops[i].reg != 0) {
+		if ((ops[i].form == 0 || ops[i].form == 4)
+		    && ops[i].reg != 0) {
 			excl[n_excl++] = ops[i].reg;
 		}
 	}

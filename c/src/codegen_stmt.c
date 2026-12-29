@@ -24,6 +24,8 @@
 #include "blcc/codegen.h"
 #include "blcc/codegen_int.h"
 #include "blcc/asm_int.h"
+#include <string.h>
+#include "blcc/asm_int.h"
 
 extern int strcmp(const char *a, const char *b);
 extern size_t strlen(const char *s);
@@ -177,8 +179,50 @@ static void cg_stmt_vardecl(BlccCodegen *g, BlccNode *vd)
 	const BlccTy *ty;
 	long al, off;
 
-	if (cg_attr_has(vd, "asm_bind") || cg_attr_has(vd, "asm")) {
+	/* T11-pre16 (§3.10): a register-asm local gets a shadow slot
+	 * plus a reg fact on its loc binding; reads/writes ride the
+	 * shadow for scratch binds and the register for stable binds.
+	 * A bare asm() suffix without asm_bind stays loud. */
+	const char *bind_reg = 0;
+	int bind_stable = 0;
+
+	if (cg_attr_has(vd, "asm")) {
 		cg_ice(g, "asm-bound local (T7b)");
+	}
+	if (cg_attr_has(vd, "asm_bind")) {
+		const char *raw = cg_attr_str(vd, "asm_bind");
+		char phys[16];
+
+		if (raw != 0 && raw[0] == '"') { /* STR token text is quoted */
+			raw++;
+			/* trim the closing quote for the error path */
+			char *end = strchr(raw, '"');
+			if (end != 0) {
+				*end = 0;
+			}
+		}
+		if (raw == 0 || !asm_norm_clobber(g, vd, raw, phys,
+		    sizeof phys)) {
+			return;
+		}
+		if (strcmp(phys, "memory") == 0 || strcmp(phys, "cc") == 0) {
+			cg_err(g, vd, "asm", raw,
+			    "register-bind asm(\"\") must name exactly "
+			    "one register (§3.10)");
+			return;
+		}
+		bind_stable = strcmp(phys, "rbx") == 0
+		    || strcmp(phys, "r12") == 0 || strcmp(phys, "r13") == 0
+		    || strcmp(phys, "r14") == 0 || strcmp(phys, "r15") == 0
+		    || strcmp(phys, "rsp") == 0 || strcmp(phys, "rbp") == 0;
+		if (vd->n_kids > 1 && (strcmp(phys, "rsp") == 0
+		    || strcmp(phys, "rbp") == 0)) {
+			cg_err(g, vd, "asm", raw,
+			    "initializing a variable bound to the frame "
+			    "register (N2 loud)");
+			return;
+		}
+		bind_reg = cg_fmt(g->c, "%s", phys);
 	}
 	ty = cg_conv_ty(g, tn);
 	if (ty->kind == BLCC_TY_ARRAY && ty->arrkind == BLCC_ARR_INCOMPLETE
@@ -255,8 +299,14 @@ static void cg_stmt_vardecl(BlccCodegen *g, BlccNode *vd)
 		return;
 	}
 	cg_loc_bind(g, vd->text, off, ty, vd->kids[0]);
+	if (bind_reg != 0) {
+		g->loc[g->n_loc - 1].reg = bind_reg;
+	}
 	if (vd->n_kids > 1) {
 		cg_init_local(g, ty, off, vd->kids[1], vd);
+		if (bind_stable && !g->fail) {
+			cg_e(g, cg_fmt(g->c, "movq %%rax, %%%s", bind_reg));
+		}
 	}
 }
 

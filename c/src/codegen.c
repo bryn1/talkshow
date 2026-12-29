@@ -1,4 +1,7 @@
 /*
+ * reason: ONE TU driver + prologue + bind-registry seam (era
+ * compile()/_emit_func head) — the §3.10 bind helpers ride beside
+ * cg_loc_bind, the one bind home; not a second codegen face.
  * c/src/codegen.c — the CODEGEN-TEXT TU driver + function PROLOGUE
  * emitter (DESIGN-v2 §3 CODEGEN-TEXT row, §4.4 blcc_compile_tu;
  * MC 13792 phase 2 / card 13844, T6a). Ports era codegen_core.py
@@ -18,6 +21,8 @@
 #include "blcc/parser.h"
 #include "blcc/types.h"
 #include "blcc/codegen.h"
+#include "blcc/asm_int.h"
+extern int strcmp(const char *a, const char *b);
 
 extern int strcmp(const char *a, const char *b);
 extern int strncmp(const char *a, const char *b, size_t n);
@@ -325,7 +330,86 @@ void cg_loc_bind(BlccCodegen *g, const char *name, long off,
 	g->loc[g->n_loc].off = off;
 	g->loc[g->n_loc].ty = ty;
 	g->loc[g->n_loc].aty = aty;
+	g->loc[g->n_loc].reg = 0;
 	g->n_loc++;
+}
+
+static int cg_bind_stable(const char *reg)
+{
+	return strcmp(reg, "rbx") == 0 || strcmp(reg, "r12") == 0
+	    || strcmp(reg, "r13") == 0 || strcmp(reg, "r14") == 0
+	    || strcmp(reg, "r15") == 0 || strcmp(reg, "rsp") == 0
+	    || strcmp(reg, "rbp") == 0;
+}
+
+const char *cg_global_bind(BlccCodegen *g, const char *name, int *stable)
+{
+	int i;
+
+	*stable = 0;
+	if (name == 0) {
+		return 0;
+	}
+	for (i = g->n_gb - 1; i >= 0; i--) {
+		if (g->gb_name[i] != 0 && strcmp(g->gb_name[i], name) == 0) {
+			*stable = cg_bind_stable(g->gb_reg[i]);
+			return g->gb_reg[i];
+		}
+	}
+	return 0;
+}
+
+void cg_global_bind_reg(BlccCodegen *g, BlccNode *d)
+{
+	const char *raw = cg_attr_str(d, "asm_bind");
+	char phys[16];
+
+	if (raw == 0) {
+		return;
+	}
+	if (raw[0] == '"') { /* STR token text is quoted */
+		raw++;
+		{
+			char *end = strchr(raw, '"');
+
+			if (end != 0) {
+				*end = 0;
+			}
+		}
+	}
+	if (!asm_norm_clobber(g, d, raw, phys, sizeof phys)) {
+		return;
+	}
+	if (!cg_bind_stable(phys)) {
+		cg_err(g, d, "asm", raw,
+		    "file-scope register-asm variable bound to a "
+		    "SCRATCH-class register: a PERSISTENT C value "
+		    "cannot live in a call-clobbered register "
+		    "(§3.10 file-scope law)");
+		return;
+	}
+	if (g->n_gb == g->cap_gb) {
+		int nc = g->cap_gb ? g->cap_gb * 2 : 8;
+		const char **nn = blcc_arena_alloc(&g->c->arena,
+		    sizeof(char *) * (size_t)nc);
+		const char **nr = blcc_arena_alloc(&g->c->arena,
+		    sizeof(char *) * (size_t)nc);
+		int i;
+
+		if (nn == 0 || nr == 0) {
+			return;
+		}
+		for (i = 0; i < g->n_gb; i++) {
+			nn[i] = g->gb_name[i];
+			nr[i] = g->gb_reg[i];
+		}
+		g->gb_name = nn;
+		g->gb_reg = nr;
+		g->cap_gb = nc;
+	}
+	g->gb_name[g->n_gb] = d->text;
+	g->gb_reg[g->n_gb] = cg_fmt(g->c, "%s", phys);
+	g->n_gb++;
 }
 
 /* ---- the T-slot stack + the immediate emitter (era _t/_unt/_imm,

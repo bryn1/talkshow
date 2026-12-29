@@ -71,6 +71,14 @@ void cg_ex_addr(BlccCodegen *g, BlccNode *n)
 	case BLCC_AST_IDENT: {
 		const BlccLoc *l = cg_loc_find(g, n->text);
 		int gi;
+		if (l != 0 && l->reg != 0) {
+			/* T11-pre16 §3.10/S17: a bind has no storage
+			 * object; &bind is 0-site, loud. */
+			cg_err(g, n, "asm", l->reg,
+			    "address of a §3.10 register-asm variable: "
+			    "the value has no storage object");
+			return;
+		}
 		if (l != 0) {
 			cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rax",
 			    l->off));
@@ -362,6 +370,37 @@ static void ex_assign(BlccCodegen *g, BlccNode *n)
 	    && cg_loc_find(g, n->kids[0]->text) != 0) {
 		const BlccLoc *l = cg_loc_find(g, n->kids[0]->text);
 
+		if (l->reg != 0) {
+			/* T11-pre16 §3.10(c): %rax -> shadow; STABLE
+			 * additionally movq into the register;
+			 * rsp/rbp binds LOUD (N2). */
+			if (strcmp(l->reg, "rsp") == 0
+			    || strcmp(l->reg, "rbp") == 0) {
+				cg_err(g, n, "asm", l->reg,
+				    "C write to a variable bound to the "
+				    "frame register (N2 loud)");
+				return;
+			}
+			if (is_i128t(ty)) {
+				cg_err(g, n, "asm", "=",
+				    "an asm-bound 128-bit store is not "
+				    "in the subset");
+				return;
+			}
+			cg_expr(g, n->kids[1]);
+			cg_expr_store(g, ty,
+			    cg_fmt(g->c, "%ld(%%rbp)", l->off), "a", n);
+			if (strcmp(l->reg, "rbx") == 0
+			    || strcmp(l->reg, "r12") == 0
+			    || strcmp(l->reg, "r13") == 0
+			    || strcmp(l->reg, "r14") == 0
+			    || strcmp(l->reg, "r15") == 0) {
+				cg_e(g, cg_fmt(g->c, "movq %%rax, %%%s",
+				    l->reg));
+			}
+			cg_conv(g, ty, n);
+			return;
+		}
 		cg_expr(g, n->kids[1]);
 		cg_expr_store(g, ty, cg_fmt(g->c, "%ld(%%rbp)", l->off),
 		    "a", n);
@@ -411,6 +450,17 @@ static void ex_assignop(BlccCodegen *g, BlccNode *n)
 	if (n->kids[0]->kind == BLCC_AST_SELECT && cg_bf_probe(g, n->kids[0])) {
 		cg_bf_assignop(g, n);
 		return;
+	}
+	/* T11-pre16 §3.10: compound RMW on a bind is 0-site, loud. */
+	if (n->kids[0]->kind == BLCC_AST_IDENT) {
+		const BlccLoc *l = cg_loc_find(g, n->kids[0]->text);
+
+		if (l != 0 && l->reg != 0) {
+			cg_err(g, n, "asm", l->reg,
+			    "compound assignment on a §3.10 register-bound "
+			    "variable is a 0-site construct");
+			return;
+		}
 	}
 	lp = ty->kind == BLCC_TY_PTR;
 	rp = vt->kind == BLCC_TY_PTR;

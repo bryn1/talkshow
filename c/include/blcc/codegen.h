@@ -30,6 +30,12 @@ typedef struct BlccLoc {
 	                              * converted QUAL drops the qualifier
 	                              * keyword; the effect-free walk reads
 	                              * volatile off the AST) */
+	const char *reg;             /* T11-pre16 (§3.10 register-asm
+	                              * bind): phys reg name ("rbx") or 0.
+	                              * Stable binds (rbx/r12-r15/rsp/rbp)
+	                              * keep the value in the register;
+	                              * scratch binds live in the shadow
+	                              * slot only. */
 } BlccLoc;
 
 /* One function-scope `static` local (era fn.statics: name -> (sym, ty,
@@ -125,6 +131,11 @@ typedef struct BlccCodegen {
 	long frame;
 	BlccLoc *loc;
 	int n_loc, cap_loc;
+	/* T11-pre16 (§3.10 file-scope binds): name -> phys reg.
+	 * A REG fact only — never a storage object. */
+	const char **gb_name;
+	const char **gb_reg;
+	int n_gb, cap_gb;
 	BlccStatic *st;            /* era fn.statics (flat, per function) */
 	int n_st, cap_st;
 	long static_n;             /* era _static_n (per-TU sym suffix) */
@@ -243,6 +254,10 @@ void cg_reg_struct(BlccCodegen *g, BlccNode *sd, int at_file);
  * truncate; the frame NEVER rolls back). */
 void cg_loc_bind(BlccCodegen *g, const char *name, long off,
                  const BlccTy *ty, const BlccNode *aty);
+/* T11-pre16 §3.10: file-scope register-asm binds. Returns reg
+ * (phys name) or 0; caller sets *stable. */
+const char *cg_global_bind(BlccCodegen *g, const char *name, int *stable);
+void cg_global_bind_reg(BlccCodegen *g, BlccNode *d);
 /* the T-slot stack + the immediate (era _t/_unt/_imm: temp slots are
  * 8*temp_top(%rsp), the stack grows UP the negative offsets). */
 const char *cg_t(BlccCodegen *g);

@@ -21,6 +21,10 @@ const BlccLoc *cg_loc_find(BlccCodegen *g, const char *name)
 {
 	int i, j;
 
+	if (name == 0) {
+		return 0;
+	}
+
 	for (i = g->n_loc - 1; i >= 0; i--) {
 		if (g->loc[i].name != 0 && strcmp(g->loc[i].name, name) == 0) {
 			/* T11-pre2: a binding made after the splice
