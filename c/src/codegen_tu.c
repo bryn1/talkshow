@@ -179,6 +179,41 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 	g->tm.c = c;
 	g->tm.defs = 0;
 	g->tm.guard = 0;
+	{
+		/* §2.7: the va tag is PREDEFINED (era codegen.structs seeds
+		 * predef.VA_MEMBERS; the kernel .i streams carry only
+		 * `typedef __builtin_va_list va_list;`). The parser seed
+		 * (parser.c) reaches only the parser tag table, never this
+		 * layout map, so any va_list use LOUDed "undefined struct"
+		 * here. Seed the map directly; a TU defining the tag itself
+		 * still registers through cg_reg_struct (sd node absent). */
+		BlccTyMember va_ms[4];
+		const char *va_nm[4] = { "gp_offset", "fp_offset",
+		    "overflow_arg_area", "reg_save_area" };
+		int va_i;
+
+		for (va_i = 0; va_i < 4; va_i++) {
+			BlccTy *vt = 0;
+
+			if (va_i < 2) {
+				vt = blcc_ty_builtin(c,
+				    blcc_ty_builtin_id("unsigned int"),
+				    path, 0, 0);
+			} else {
+				BlccTy *vd = blcc_ty_builtin(c,
+				    blcc_ty_builtin_id("void"), path, 0, 0);
+
+				vt = vd != 0 ? blcc_ty_ptr(c, vd, path, 0, 0) : 0;
+			}
+			va_ms[va_i].name = va_nm[va_i];
+			va_ms[va_i].ty = vt;
+			va_ms[va_i].width = -1;
+		}
+		if (va_ms[0].ty != 0 && va_ms[1].ty != 0
+		    && va_ms[2].ty != 0 && va_ms[3].ty != 0) {
+			blcc_tm_def(&g->tm, "__va_list_tag", 0, va_ms, 4);
+		}
+	}
 	g->fail = 0;
 	g->label_n = 0;
 	g->static_n = 0;           /* era _static_n: per-TU counter */
