@@ -275,7 +275,7 @@ void cg_stmt_asm(BlccCodegen *g, BlccNode *stmt)
 			cg_e(g, asm_fmt(g, "%s %s, %s", movop(w), ops[i].vslot,
 			    asm_reg_name(g, ops[i].reg, w, 0, stmt)));
 		}
-		if (ops[i].aslot >= 0 && ops[i].form == 1) {
+		if (ops[i].aslot != -1 && ops[i].form == 1) {
 			cg_e(g, asm_fmt(g, "movq %ld(%%rbp), %%%s",
 			    ops[i].aslot, ops[i].reg));
 			if (ops[i].vslot != 0 && strcmp(ops[i].reg, "rax") != 0) {
@@ -349,7 +349,7 @@ void cg_stmt_asm(BlccCodegen *g, BlccNode *stmt)
 			}
 			if (o->mem != 0) {
 				cg_expr_store(g, ty, o->mem, "%rax", o->node);
-			} else if (o->aslot >= 0) {
+			} else if (o->aslot != -1) {
 				const char *sc = 0;
 
 				for (k = 0; k < N_POOL && sc == 0; k++) {

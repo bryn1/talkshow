@@ -413,6 +413,9 @@ w20_ef(BlccCodegen *g, const BlccNode *n, const W20Frame *fr,
 	case BLCC_AST_LABEL_ADDR:
 	case BLCC_AST_COMPUTED_GOTO:
 		return 0;
+	case BLCC_AST_ASM_STMT:
+		return 0; /* any asm is an effect (header law) — never
+			    * discard a call whose body carries one */
 	case BLCC_AST_RETURN:
 	case BLCC_AST_GOTO:
 		/* a return/goto INSIDE a statement expression jumps out of
