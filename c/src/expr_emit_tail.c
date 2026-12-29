@@ -186,12 +186,123 @@ static int is_ident(BlccNode *n)
 	return n->kind == BLCC_AST_IDENT;
 }
 
+/* era _copy_block (memfold _chunks): %rdi dst / %rsi src, chunked
+ * GPR moves <=16, rep movsb beyond. */
+static void copy_block(BlccCodegen *g, long sz)
+{
+	long off = 0;
+	int wi;
+	static const long W[4] = { 8, 4, 2, 1 };
+
+	if (sz > 16) {
+		cg_e(g, cg_fmt(g->c, "movl $%ld, %%ecx", sz));
+		cg_e(g, "rep movsb");
+		return;
+	}
+	for (wi = 0; wi < 4; wi++) {
+		while (sz - off >= W[wi]) {
+			switch (W[wi]) {
+			case 8:
+				cg_e(g, cg_fmt(g->c,
+				    "movq %ld(%%rsi), %%rax", off));
+				cg_e(g, cg_fmt(g->c,
+				    "movq %%rax, %ld(%%rdi)", off));
+				break;
+			case 4:
+				cg_e(g, cg_fmt(g->c,
+				    "movl %ld(%%rsi), %%edx", off));
+				cg_e(g, cg_fmt(g->c,
+				    "movl %%edx, %ld(%%rdi)", off));
+				break;
+			case 2:
+				cg_e(g, cg_fmt(g->c,
+				    "movzwl %ld(%%rsi), %%edx", off));
+				cg_e(g, cg_fmt(g->c,
+				    "movw %%dx, %ld(%%rdi)", off));
+				break;
+			default:
+				cg_e(g, cg_fmt(g->c,
+				    "movzbl %ld(%%rsi), %%edx", off));
+				cg_e(g, cg_fmt(g->c,
+				    "movb %%dl, %ld(%%rdi)", off));
+				break;
+			}
+			off += W[wi];
+		}
+	}
+}
+
+/* era _assign_copy: same-type struct/union block copy; value = target
+ * address. Array LHS and type mismatches LOUD (gcc sentences). */
+static void assign_copy(BlccCodegen *g, BlccNode *n)
+{
+	const BlccTy *lraw = df_untype(cg_expr_ty(g, n->kids[0]));
+	const BlccTy *rty = df_untype(cg_expr_ty(g, n->kids[1]));
+	const BlccTy *lty = cg_decay(g, lraw);
+	const char *t1, *t2;
+
+	if (lraw != 0 && lraw->kind == BLCC_TY_ARRAY) {
+		cg_err(g, n, "sema", "assignment",
+		    "assignment to expression with array type");
+		return;
+	}
+	if (lty == 0 || lty->kind != BLCC_TY_STRUCT
+	    || rty == 0 || rty->kind != BLCC_TY_STRUCT
+	    || ((lty->tag == 0 || rty->tag == 0 || strcmp(lty->tag, rty->tag) != 0)
+		&& lty != rty)
+	    || lty->is_union != rty->is_union) {
+		cg_err(g, n, "sema", "assignment",
+		    "incompatible types when assigning to type");
+		return;
+	}
+	{
+		long sz = cg_size(g, lty, n);
+
+		cg_ex_addr(g, n->kids[1]);
+		t1 = cg_t(g);
+		cg_e(g, cg_fmt(g->c, "movq %%rax, %s", t1));
+		cg_ex_addr(g, n->kids[0]);
+		t2 = cg_t(g);
+		cg_e(g, cg_fmt(g->c, "movq %%rax, %s", t2));
+		cg_e(g, "movq %rax, %rdi");
+		cg_e(g, cg_fmt(g->c, "movq %s, %%rsi", t1));
+		copy_block(g, sz);
+		cg_e(g, cg_fmt(g->c, "movq %s, %%rax", t2));
+		cg_unt(g, 2);
+	}
+}
+
 static void ex_assign(BlccCodegen *g, BlccNode *n)
 {
 	const BlccTy *ty = cg_decay(g, cg_expr_ty(g, n->kids[0]));
+	const BlccTy *rty = df_untype(cg_expr_ty(g, n->kids[1]));
+	const BlccTy *lraw0 = df_untype(cg_expr_ty(g, n->kids[0]));
 
-	if (ty == 0 || is_i128t(ty) || ty->kind == BLCC_TY_STRUCT) {
-		cg_ice(g, "assign i128/struct (T7a deferred)");
+	if (ty == 0) {
+		cg_ice(g, "assign untyped (T7a deferred)");
+		return;
+	}
+	/* era _ex_assign: aggregate gate BEFORE the i128 arm. */
+	if ((rty != 0 && rty->kind == BLCC_TY_STRUCT)
+	    || (lraw0 != 0 && lraw0->kind == BLCC_TY_ARRAY)
+	    || ty->kind == BLCC_TY_STRUCT) {
+		assign_copy(g, n);
+		return;
+	}
+	if (is_i128t(ty)) {
+		/* era pair copy: RHS 128-address (scalar widened by
+		 * cg_i128_value); assignment value = target address. */
+		long k = cg_i128_value(g, n->kids[1]);
+		const char *t = cg_t(g);
+
+		cg_e(g, cg_fmt(g->c, "movq %%rax, %s", t));
+		cg_ex_addr(g, n->kids[0]);
+		cg_e(g, cg_fmt(g->c, "movq %s, %%rcx", t));
+		cg_e(g, "movq (%rcx), %rdx");
+		cg_e(g, "movq %rdx, (%rax)");
+		cg_e(g, "movq 8(%rcx), %rdx");
+		cg_e(g, "movq %rdx, 8(%rax)");
+		cg_unt(g, k + 1);
 		return;
 	}
 	if (is_ident(n->kids[0])

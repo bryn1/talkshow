@@ -93,6 +93,7 @@ const BlccTy *common_ty(BlccCodegen *g, BlccNode *n);
 void cg_i128_binary(BlccCodegen *g, BlccNode *n, int signed_);
 int cg_i128_signed(BlccCodegen *g, const BlccTy *lt, const BlccTy *rt);
 int cg_i128_cast(BlccCodegen *g, BlccNode *n, const BlccTy *ty);
+long cg_i128_value(BlccCodegen *g, BlccNode *e);
 void ex_binary(BlccCodegen *g, BlccNode *n);
 void ex_cond(BlccCodegen *g, BlccNode *n);
 void cg_expr_ptr_add(BlccCodegen *g, BlccNode *n, const char *op,

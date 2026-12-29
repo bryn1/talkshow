@@ -73,7 +73,7 @@ static long i128_widen(BlccCodegen *g, int signed_, BlccNode *at)
 
 /* era _i128_value: %rax ends carrying the ADDRESS of a 128-bit
  * object. Returns slots consumed (0 for already-128, 2 for widened). */
-static long i128_value(BlccCodegen *g, BlccNode *e)
+long cg_i128_value(BlccCodegen *g, BlccNode *e)
 {
 	const BlccTy *et = cg_decay(g, cg_expr_ty(g, e));
 
@@ -116,11 +116,11 @@ typedef struct { const char *ta, *tb; long k; } I128Stage;
 static I128Stage i128_stage2(BlccCodegen *g, BlccNode *n)
 {
 	I128Stage s;
-	long k = i128_value(g, n->kids[0]);
+	long k = cg_i128_value(g, n->kids[0]);
 
 	s.ta = cg_t(g);
 	cg_e(g, cg_fmt(g->c, "movq %%rax, %s", s.ta));
-	k += i128_value(g, n->kids[1]);
+	k += cg_i128_value(g, n->kids[1]);
 	s.tb = cg_t(g);
 	cg_e(g, cg_fmt(g->c, "movq %%rax, %s", s.tb));
 	s.k = k + 2;
@@ -308,7 +308,7 @@ static void i128_shift_imm(BlccCodegen *g, const char *op, long k, int signed_)
 static void i128_shift(BlccCodegen *g, BlccNode *n, int signed_)
 {
 	BlccNode *r = n->kids[1];
-	long k = i128_value(g, n->kids[0]);
+	long k = cg_i128_value(g, n->kids[0]);
 
 	cg_e(g, "movq 8(%rax), %rdx");
 	cg_e(g, "movq (%rax), %rax");
@@ -383,6 +383,6 @@ int cg_i128_cast(BlccCodegen *g, BlccNode *n, const BlccTy *ty)
 		}
 		return 1;
 	}
-	(void)i128_value(g, n->kids[1]);
+	(void)cg_i128_value(g, n->kids[1]);
 	return 1;
 }
