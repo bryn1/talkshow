@@ -22,6 +22,7 @@ extern int snprintf(char *s, size_t n, const char *fmt, ...);
 extern int strcmp(const char *a, const char *b);
 extern int strncmp(const char *a, const char *b, size_t n);
 extern size_t strlen(const char *s);
+extern void *memcpy(void *d, const void *s, size_t n);
 extern void sh_write(long fd, const void *buf, long n);
 extern void sh_exit(long code);
 extern BlccSym *blcc_define(BlccParser *p, const char *name, int kind,
@@ -552,7 +553,19 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 				buf[bi++] = *p++;
 			}
 			buf[bi] = '\0';
-			cg_vec_add(c, &g->out, &g->n_out, &g->cap_out, buf);
+			/* cg_vec_add stores the pointer as-is: a stack
+			 * buf would dangle past this iteration. */
+			{
+				char *keep = blcc_arena_alloc(&c->arena,
+				    (size_t)bi + 1);
+
+				if (keep == 0) {
+					return 0;
+				}
+				memcpy(keep, buf, (size_t)bi + 1);
+				cg_vec_add(c, &g->out, &g->n_out,
+				    &g->cap_out, keep);
+			}
 			if (*e != '\n') {
 				break;
 			}
@@ -589,9 +602,17 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 	 * 2-deep chains revive too. */
 	{
 		char *tailtext = join_lines(g, g->out, g->n_out, 0);
-		char *texts[512];
+		/* One entry per block/data block plus the tail: a fixed
+		 * [512] overflowed on wide TUs (pci_quirks), smashing
+		 * the stack canary. */
+		char **texts = blcc_arena_alloc(&c->arena,
+		    sizeof(char *) * (size_t)(g->n_blk + g->n_db + 1));
 		int n_texts = 0;
 		int r;
+
+		if (texts == 0) {
+			return 0;
+		}
 
 		/* era: tailtext = the fixpoint-time text + the anon-literal
 		 * text (the .quad _blcc_clit_N proof the scan must see). */

@@ -363,8 +363,8 @@ BlccNode *pd_norm_init_c(BlccParser *p, BlccNode *ty_in,
 	/* the struct/union arm */
 	{
 		BlccNode **slots;
+		BlccNode **outc;
 		int n_slots = -1;
-		BlccNode *outc[64];
 		long cur = 0;
 		int open_slot = -1;
 		BlccNode **open_names = 0;   /* slot wrappers of the run */
@@ -373,6 +373,13 @@ BlccNode *pd_norm_init_c(BlccParser *p, BlccNode *ty_in,
 		slots = pd_init_slots(p, ty, lit, &n_slots);
 		if (slots == 0 || n_slots < 0) {
 			return init;     /* non-aggregate: as written */
+		}
+		/* n_slots is unbounded (wide perf-event structs exceed
+		 * 64 members); a fixed outc[64] smashed the stack. */
+		outc = blcc_arena_alloc(&p->c->arena,
+		    sizeof(BlccNode *) * (size_t)(n_slots + 1));
+		if (outc == 0) {
+			return 0;
 		}
 		for (i = 0; i < n_slots; i++) {
 			outc[i] = 0;

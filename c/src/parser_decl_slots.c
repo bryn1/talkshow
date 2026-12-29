@@ -77,8 +77,7 @@ BlccNode **pd_init_slots(BlccParser *p, BlccNode *ty, int lit, int *n)
 {
 	BlccNode *u = blcc_unqual(ty);
 	int n_m = 0, i, k;
-	BlccNode **m, **slots;
-	BlccNode *keep[64];
+	BlccNode **m, **slots, **keep;
 
 	*n = -1;
 	if (u == 0 || u->kind != BLCC_AST_STRUCT_TYPE) {
@@ -86,6 +85,15 @@ BlccNode **pd_init_slots(BlccParser *p, BlccNode *ty, int lit, int *n)
 	}
 	m = blcc_tag_members(p, u->text, &n_m);
 	if (m == 0 || n_m == -1) {
+		return 0;
+	}
+	/* Slots are a subset of members, so n_m bounds keep exactly
+	 * (the +1 keeps a zero-member tag allocatable, as before);
+	 * a fixed [64] here overflowed on wide structs (perf-event
+	 * tables), smashing the stack canary. */
+	keep = blcc_arena_alloc(&p->c->arena,
+	    sizeof(BlccNode *) * (size_t)(n_m + 1));
+	if (keep == 0) {
 		return 0;
 	}
 	k = 0;
