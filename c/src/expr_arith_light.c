@@ -91,7 +91,17 @@ BlccNode *blcc_light_type_view(BlccParser *p, BlccNode *ty)
 	}
 	if (ty->kind == BLCC_AST_TYPE_OF && ty->n_kids > 0) {
 		/* T11-pre gap 1: materialize through the light mirror. */
-		return blcc_expr_type_light(p, ty->kids[0]);
+		BlccNode *m = blcc_expr_type_light(p, ty->kids[0]);
+
+		if ((ty->imm & 1) != 0 && m != 0) {
+			/* T11-pre29: __auto_type value conversion. */
+			m = blcc_unqual(m);
+			if (m->kind == BLCC_AST_ARRAY_TYPE) {
+				return ep_mint_ptr(p, ty,
+				    blcc_unqual(m->kids[0]));
+			}
+		}
+		return m;
 	}
 	if (ty->kind == BLCC_AST_QUALIFIED) {
 		return blcc_light_type_view(p, ty->kids[0]);

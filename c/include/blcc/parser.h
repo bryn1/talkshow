@@ -236,6 +236,10 @@ typedef struct BlccParser {
 	long *case_w;
 	int *case_s;
 	int n_case_w, cap_case_w, cap_case_s;
+	/* T11-pre29: set only while __auto_type infers its initializer —
+	 * the light mirror answers sizeof/alignof (the LP64 size type)
+	 * then, and only then; fold callers keep the §2.12 None. */
+	int light_sizeof;
 } BlccParser;
 
 /* Init seeds the era __init__ face (§2.7 predefined typedefs, the

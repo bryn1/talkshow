@@ -63,7 +63,23 @@ BlccNode *blcc_expr_type_light(BlccParser *p, const BlccNode *node)
 	if (node->kind == BLCC_AST_TYPE_OF && node->n_kids > 0) {
 		/* T11-pre gap 1: nested typeof(expr) — the operand's
 		 * type, typed never evaluated. */
-		return blcc_expr_type_light(p, node->kids[0]);
+		ty = blcc_expr_type_light(p, node->kids[0]);
+		if ((node->imm & 1) != 0 && ty != 0) {
+			/* __auto_type (T11-pre29): value conversion —
+			 * top quals drop, arrays decay to pointers. */
+			ty = blcc_unqual(ty);
+			if (ty->kind == BLCC_AST_ARRAY_TYPE) {
+				ty = ep_mint_ptr(p, node, blcc_unqual(ty->kids[0]));
+			}
+		}
+		return ty;
+	}
+	if ((node->kind == BLCC_AST_SIZEOF || node->kind == BLCC_AST_ALIGNOF)
+	    && p->light_sizeof) {
+		/* T11-pre29: sizeof/alignof answer the LP64 size type
+		 * (expr_codegen.c SIZEOF face); the operand is typed
+		 * never evaluated. Gated: fold callers keep None. */
+		return ep_mint_bty(p, node, "unsigned long");
 	}
 	if (node->kind == BLCC_AST_INT_LIT) {
 		/* M4 W-Z: the mirror TYPES literals — the itype the
@@ -111,6 +127,49 @@ BlccNode *blcc_expr_type_light(BlccParser *p, const BlccNode *node)
 		BlccNode *chosen, *other;
 
 		if (blcc_fold_truthy128(p, node->kids[0], &bits, &sgn) == 0) {
+			/* T11-pre29: un-foldable test (the min/max
+			 * choose-chain) — type both arms and answer
+			 * their common type; both arms must type. */
+			BlccNode *ta, *tb;
+
+			if (node->n_kids == 2) {
+				/* GNU a ?: b — the value arm is kid 0. */
+				return blcc_expr_type_light(p, node->kids[0]);
+			}
+			ta = blcc_expr_type_light(p, node->kids[1]);
+			tb = blcc_expr_type_light(p, node->kids[2]);
+			if (ta == 0 || tb == 0) {
+				return 0;
+			}
+			ta = blcc_unqual(ta);
+			tb = blcc_unqual(tb);
+			if (ta->kind == BLCC_AST_BUILTIN_TYPE
+			    && tb->kind == BLCC_AST_BUILTIN_TYPE) {
+				const char *nm;
+				BlccNode *la = blcc_promote_light(p, ta);
+				BlccNode *lb = blcc_promote_light(p, tb);
+
+				if (la->text != 0 && lb->text != 0
+				    && blcc_uac_name_light(la->text,
+				        lb->text, &nm)) {
+					return ep_mint_bty(p, node, nm);
+				}
+				return 0;
+			}
+			if (ta->kind == BLCC_AST_PTR_TYPE
+			    && tb->kind == BLCC_AST_PTR_TYPE) {
+				const char *ka = ep_light_ptr_key(p, ta);
+				const char *kb = ep_light_ptr_key(p, tb);
+
+				if (ka != 0 && strcmp(ka, kb) == 0) {
+					return ta;
+				}
+				return ep_mint_ptr(p, node,
+				    ep_mint_bty(p, node, "void"));
+			}
+			if (ta->kind == tb->kind) {
+				return ta;
+			}
 			return 0;
 		}
 		zero = bits == 0;
@@ -177,6 +236,22 @@ BlccNode *blcc_expr_type_light(BlccParser *p, const BlccNode *node)
 	if (node->kind == BLCC_AST_IDENT) {
 		sym = blcc_lookup(p, node->text);
 		if (sym != 0 && sym->kind == BLCC_SYM_VAR) {
+			if (sym->ty != 0 && sym->ty->kind == BLCC_AST_TYPE_OF
+			    && (sym->ty->imm & 1) != 0 && sym->ty->n_kids > 0) {
+				/* T11-pre29: lazy __auto_type — materialize
+				 * through this mirror with value
+				 * conversion (parser_core.py Ident arm). */
+				ty = blcc_expr_type_light(p, sym->ty->kids[0]);
+				if (ty == 0) {
+					return 0;
+				}
+				ty = blcc_unqual(ty);
+				if (ty->kind == BLCC_AST_ARRAY_TYPE) {
+					return ep_mint_ptr(p, node,
+					    blcc_unqual(ty->kids[0]));
+				}
+				return ty;
+			}
 			return blcc_unqual(sym->ty);
 		}
 		return 0;   /* fn/enum carry no expression TYPE here */

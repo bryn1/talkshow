@@ -73,6 +73,14 @@ const BlccTy *cg_conv_ty(BlccCodegen *g, BlccNode *node)
 		if (ot == 0) {
 			cg_panic("typeof operand untypeable");
 		}
+		if ((node->imm & 1) != 0) {
+			/* T11-pre29: __auto_type value conversion —
+			 * decay, then drop top qualifiers. */
+			ot = cg_decay(g, ot);
+			if (ot->kind == BLCC_TY_QUAL) {
+				ot = ot->inner;
+			}
+		}
 		return ot;
 	}
 	default:

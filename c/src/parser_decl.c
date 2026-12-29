@@ -216,7 +216,31 @@ int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
 		if (init == 0) {
 			return 2;
 		}
-		ty = blcc_expr_type_light(p, init);
+		{
+			int save_ls = p->light_sizeof;
+
+			p->light_sizeof = 1;
+			ty = blcc_expr_type_light(p, init);
+			p->light_sizeof = save_ls;
+		}
+		if (ty == 0 && init->kind == BLCC_AST_STMT_EXPR) {
+			/* T11-pre29: a statement-expression initializer
+			 * whose value reads group locals — the light
+			 * mirror cannot see popped group scope (the
+			 * oracle's Ident arm has the same limit, but
+			 * its decl is lazy). Defer: mint a TYPE_OF(auto)
+			 * carrying the initializer; cg_conv_ty resolves
+			 * it via cg_expr_ty, which pre-binds group
+			 * locals (cg_stmtexpr_ty). */
+			ty = blcc_ast_new(p->c, BLCC_AST_TYPE_OF, 0,
+			    at->line, at->col);
+			if (ty == 0) {
+				return 2;
+			}
+			ty->imm = 1;               /* auto marker */
+			blcc_ast_add(p->c, ty, init);
+			goto define_auto;
+		}
 		if (ty == 0) {
 			blcc_sema_tok(p, nt, "'__auto_type' initializer "
 			    "has no inferable type");
@@ -240,6 +264,7 @@ int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
 			blcc_ast_add(p->c, dec, ty);
 			ty = dec;
 		}
+define_auto:
 		if (AT_P(",")) {
 			blcc_perr(p, PEEK(), "'__auto_type' may only be "
 			    "used with a single declarator");
