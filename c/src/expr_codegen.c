@@ -330,10 +330,10 @@ const BlccTy *cg_expr_ty(BlccCodegen *g, BlccNode *n)
 		if (bt == 0 || bt->kind != BLCC_TY_PTR) {
 			return 0;
 		}
+		/* era _ty Index: the pointee IS the element type
+		 * (an array pointee stays an array — multi-dim
+		 * indexing decays at the next index, not here). */
 		in = bt->inner;
-		if (in->kind == BLCC_TY_ARRAY) {
-			in = in->inner;
-		}
 		/* lvalue conversion: top-level qualifiers drop
 		 * (era _ty Index through the emitter's untype). */
 		while (in->kind == BLCC_TY_QUAL) {
