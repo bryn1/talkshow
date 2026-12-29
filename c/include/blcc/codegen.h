@@ -145,6 +145,7 @@ typedef struct BlccCodegen {
 	int fold_refused;          /* the M6o drop-walk verdict scratch */
 	const BlccTy *ret_ty;      /* the conv return type (return door) */
 	int variadic;
+	long fn_named;     /* named params of the current function (§2.7 va_start) */
 	long var_save;             /* §2.7 save-area base */
 	int var_save_on;           /* era `fn.var_save is not None` */
 	const BlccTy *sret;        /* struct-by-value return, or 0 */

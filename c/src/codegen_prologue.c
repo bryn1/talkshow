@@ -121,6 +121,7 @@ void cg_emit_prologue(BlccCodegen *g)
 	}
 	g->epilogue = cg_label(g, cg_fmt(c, "ep_%s", fd->text));
 	g->variadic = (int)((fd->imm >> 1) & 1);
+	g->fn_named = np;
 	g->var_save_on = 0;
 	if (dret->kind == BLCC_TY_STRUCT) {
 		g->sret = ret;

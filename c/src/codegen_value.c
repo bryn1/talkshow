@@ -97,6 +97,24 @@ const BlccTy *cg_scalar_ty(BlccCodegen *g, BlccNode *n, int *known)
 		if (fd != 0) {
 			return cg_conv_ty(g, fd->kids[0]);
 		}
+		/* indirect: ret = Ptr(Func(ret)) of the callee type */
+		if (n->n_kids > 0) {
+			const BlccTy *t = cg_decay(g, cg_expr_ty(g, n->kids[0]));
+
+			while (t != 0 && t->kind == BLCC_TY_QUAL) {
+				t = t->inner;
+			}
+			if (t != 0 && t->kind == BLCC_TY_PTR) {
+				const BlccTy *f = t->inner;
+
+				while (f != 0 && f->kind == BLCC_TY_QUAL) {
+					f = f->inner;
+				}
+				if (f != 0 && f->kind == BLCC_TY_FUNC) {
+					return f->inner;
+				}
+			}
+		}
 		*known = 0;
 		return 0;
 	}
