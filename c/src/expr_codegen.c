@@ -198,6 +198,15 @@ const BlccTy *cg_expr_ty(BlccCodegen *g, BlccNode *n)
 		if (l != 0) {
 			return l->ty;
 		}
+		/* §1c: a function-scope static types through its bind
+		 * (locals-first, the splice law). */
+		{
+			const BlccStatic *st = cg_static_find(g, n->text);
+
+			if (st != 0) {
+				return st->ty;
+			}
+		}
 		/* T11-pre: a file-scope object types through the
 		 * data-layer registry. */
 		gi = df_gl_find(g, n->text);
@@ -420,6 +429,24 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 			cg_load(g, l->ty, cg_fmt(g->c, "%ld(%%rbp)",
 			    l->off), n);
 			return;
+		}
+		/* §1c: a function-scope static loads %rip-relative
+		 * through its TU symbol (locals-first, above). */
+		{
+			const BlccStatic *st = cg_static_find(g, n->text);
+
+			if (st != 0) {
+				if (st->ty->kind == BLCC_TY_ARRAY
+				    && st->ty->arrkind == BLCC_ARR_OK) {
+					cg_e(g, cg_fmt(g->c,
+					    "leaq %s(%%rip), %%rax",
+					    st->sym));
+					return;
+				}
+				cg_load(g, st->ty,
+				    cg_fmt(g->c, "%s(%%rip)", st->sym), n);
+				return;
+			}
 		}
 		/* T11-pre: a file-scope object loads rip-relative. */
 		gi = df_gl_find(g, n->text);

@@ -37,6 +37,7 @@ void cg_emit_prologue(BlccCodegen *g)
 
 	g->n_body = 0;
 	g->n_loc = 0;
+	g->n_st = 0;               /* era fn.statics is per-function */
 	g->frame = 0;
 	g->temp_high = 0;
 	g->n_loops = 0;

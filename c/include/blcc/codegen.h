@@ -32,6 +32,16 @@ typedef struct BlccLoc {
 	                              * volatile off the AST) */
 } BlccLoc;
 
+/* One function-scope `static` local (era fn.statics: name -> (sym, ty,
+ * init, raw type)). The name resolves %rip-relative through sym; a
+ * live fn.locals entry of the same name wins (the splice law). */
+typedef struct BlccStatic {
+	const char *name;
+	const char *sym;            /* era "{name}.{static_n}" */
+	const BlccTy *ty;           /* the sized (array-completed) type */
+	const BlccNode *aty;        /* the RAW AST type node */
+} BlccStatic;
+
 /* A struct registration (era self.structs entry: tag identity -> the
  * StructDecl node (0 = the forward-decl None) + the converted members
  * for the layout registry). */
@@ -115,6 +125,9 @@ typedef struct BlccCodegen {
 	long frame;
 	BlccLoc *loc;
 	int n_loc, cap_loc;
+	BlccStatic *st;            /* era fn.statics (flat, per function) */
+	int n_st, cap_st;
+	long static_n;             /* era _static_n (per-TU sym suffix) */
 	BlccLoop loops[16];
 	int n_loops;
 	long temp_top;             /* era fn.temp_top (the T-slot stack) */
@@ -165,6 +178,8 @@ typedef struct BlccCodegen {
 	int n_gl, cap_gl;
 	struct BlccParser *fp;     /* fold shell: enum scope + the kernel */
 	BlccDataBlock *db;         /* datablocks (globals insertion order) */
+	BlccNode **st_obj;         /* era static_objs (synthetic VarDecls) */
+	int n_sto, cap_sto;
 	int n_db, cap_db;
 	BlccNode **an_lit;         /* anon statics: era _clit_anons */
 	char **an_lab;

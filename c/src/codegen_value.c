@@ -47,6 +47,45 @@ const BlccLoc *cg_loc_find(BlccCodegen *g, const char *name)
 	return 0;
 }
 
+/* ---- function-scope statics (era fn.statics: last binding wins) ----- */
+
+const BlccStatic *cg_static_find(BlccCodegen *g, const char *name)
+{
+	int i;
+
+	for (i = g->n_st - 1; i >= 0; i--) {
+		if (g->st[i].name != 0 && strcmp(g->st[i].name, name) == 0) {
+			return &g->st[i];
+		}
+	}
+	return 0;
+}
+
+void cg_static_bind(BlccCodegen *g, const char *name, const char *sym,
+                    const BlccTy *ty, const BlccNode *aty)
+{
+	if (g->n_st == g->cap_st) {
+		int nc = g->cap_st ? g->cap_st * 2 : 8;
+		BlccStatic *nv = blcc_arena_alloc(&g->c->arena,
+		    sizeof(BlccStatic) * (size_t)nc);
+		int i;
+
+		if (nv == 0) {
+			return;
+		}
+		for (i = 0; i < g->n_st; i++) {
+			nv[i] = g->st[i];
+		}
+		g->st = nv;
+		g->cap_st = nc;
+	}
+	g->st[g->n_st].name = name;
+	g->st[g->n_st].sym = sym;
+	g->st[g->n_st].ty = ty;
+	g->st[g->n_st].aty = aty;
+	g->n_st++;
+}
+
 static int ty_unsigned(const BlccTy *ty)
 {
 	return ty->kind == BLCC_TY_BUILTIN

@@ -1,4 +1,7 @@
 /*
+ * reason: ONE lvalue-tail face (era _emit_addr/_ex_assign) — the
+ * address/assign/incdec arms ride this file with their dispatch,
+ * not a second home; >400 lines is that single face.
  * c/src/expr_emit_tail.c — the lvalue tail (MC 13792 phase 2 / T7a):
  * era expr_emitter.py _emit_addr + _ex_index/_ex_select/_ex_assign/
  * _ex_assignop/_ex_incdec, minus the bitfield / i128 / aggregate /
@@ -80,6 +83,17 @@ void cg_ex_addr(BlccCodegen *g, BlccNode *n)
 			cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rax",
 			    l->off));
 			return;
+		}
+		/* §1c: a function-scope static's address is rip-rel
+		 * through its TU symbol (locals-first, above). */
+		{
+			const BlccStatic *st = cg_static_find(g, n->text);
+
+			if (st != 0) {
+				cg_e(g, cg_fmt(g->c,
+				    "leaq %s(%%rip), %%rax", st->sym));
+				return;
+			}
 		}
 		/* T11-pre: a file-scope object's address is rip-rel. */
 		gi = df_gl_find(g, n->text);
@@ -189,6 +203,18 @@ static void ex_assign(BlccCodegen *g, BlccNode *n)
 		    "a", n);
 		cg_conv(g, ty, n);
 		return;
+	}
+	if (is_ident(n->kids[0])) {
+		const BlccStatic *st = cg_static_find(g,
+		    n->kids[0]->text);
+
+		if (st != 0 && st->ty->kind != BLCC_TY_ARRAY) {
+			cg_expr(g, n->kids[1]);
+			cg_expr_store(g, ty,
+			    cg_fmt(g->c, "%s(%%rip)", st->sym), "a", n);
+			cg_conv(g, ty, n);
+			return;
+		}
 	}
 	{
 		const char *t;

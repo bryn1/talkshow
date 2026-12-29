@@ -1,4 +1,7 @@
 /*
+ * reason: ONE statement-dispatch face (era _stmt/_stmt_seq) — the
+ * vardecl/static arms ride this file with the dispatch, not a second
+ * home; >400 lines is that single dispatch, not a god file.
  * c/src/codegen_stmt.c — the STATEMENT face of CODEGEN-TEXT (DESIGN-v2
  * §3 CODEGEN-TEXT row; MC 13792 phase 2, T6a slice + T6b rewire, card
  * 13857). Ports era codegen_core.py _stmt/_stmt_seq: the compound
@@ -22,6 +25,7 @@
 #include "blcc/asm_int.h"
 
 extern int strcmp(const char *a, const char *b);
+extern size_t strlen(const char *s);
 extern BlccSym *blcc_define(BlccParser *p, const char *name, int kind,
     BlccNode *ty, BlccNode *fty, long val, const Tok *pos);
 
@@ -175,9 +179,6 @@ static void cg_stmt_vardecl(BlccCodegen *g, BlccNode *vd)
 	if (cg_attr_has(vd, "asm_bind") || cg_attr_has(vd, "asm")) {
 		cg_ice(g, "asm-bound local (T7b)");
 	}
-	if (vd->imm & 1) {
-		cg_ice(g, "static local (T6c)");
-	}
 	ty = cg_conv_ty(g, tn);
 	if (ty->kind == BLCC_TY_ARRAY && ty->arrkind == BLCC_ARR_INCOMPLETE
 	    && vd->n_kids > 1) {
@@ -195,6 +196,44 @@ static void cg_stmt_vardecl(BlccCodegen *g, BlccNode *vd)
 		}
 		ty = blcc_ty_array(g->c, ty->inner, cnt, BLCC_ARR_OK,
 		    g->path, tn->line, tn->col);
+	}
+	if (vd->imm & 1) {
+		/* §1c (MC 12486): a function-scope `static` local gets NO
+		 * frame slot and NO runtime init — a TU-level data object
+		 * named "{name}.{static_n}" carries it (the data layer's
+		 * .rodata/.bss/.data law, emitted after the globals). */
+		const char *sym = cg_fmt(g->c, "%s.%ld", vd->text,
+		    (long)g->static_n++);
+		BlccNode *syn = blcc_ast_new(g->c, BLCC_AST_VAR_DECL, 0,
+		    vd->line, vd->col);
+
+		syn->text = sym;
+		syn->len = strlen(sym);
+		syn->imm = 1;            /* static: suppresses .globl */
+		syn->attrs = vd->attrs;  /* section/aligned placement law */
+		syn->n_attrs = vd->n_attrs;
+		blcc_ast_add(g->c, syn, tn);
+		if (vd->n_kids > 1) {
+			blcc_ast_add(g->c, syn, vd->kids[1]);
+		}
+		if (g->n_sto == g->cap_sto) {
+			int nc = g->cap_sto ? g->cap_sto * 2 : 16;
+			BlccNode **nv = blcc_arena_alloc(&g->c->arena,
+			    sizeof(BlccNode *) * (size_t)nc);
+			int i;
+
+			if (nv == 0) {
+				return;
+			}
+			for (i = 0; i < g->n_sto; i++) {
+				nv[i] = g->st_obj[i];
+			}
+			g->st_obj = nv;
+			g->cap_sto = nc;
+		}
+		g->st_obj[g->n_sto++] = syn;
+		cg_static_bind(g, vd->text, sym, ty, tn);
+		return;
 	}
 	al = cg_attr_aligned(vd);
 	if (al > 8) {

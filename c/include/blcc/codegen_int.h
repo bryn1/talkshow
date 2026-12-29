@@ -70,6 +70,11 @@ void cg_for(BlccCodegen *g, BlccNode *n);
 void cg_return(BlccCodegen *g, BlccNode *n);
 /* the value face + staged call (expr_emitter subset). */
 const BlccLoc *cg_loc_find(BlccCodegen *g, const char *name);
+/* era fn.statics: find (flat per function; callers check locals first)
+ * + bind (a re-decl OVERWRITES the previous row, era dict law). */
+const BlccStatic *cg_static_find(BlccCodegen *g, const char *name);
+void cg_static_bind(BlccCodegen *g, const char *name, const char *sym,
+                    const BlccTy *ty, const BlccNode *aty);
 const BlccTy *cg_scalar_ty(BlccCodegen *g, BlccNode *n, int *known);
 void cg_load(BlccCodegen *g, const BlccTy *ty, const char *mem,
              BlccNode *at);

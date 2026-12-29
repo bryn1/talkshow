@@ -176,6 +176,7 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 	g->tm.guard = 0;
 	g->fail = 0;
 	g->label_n = 0;
+	g->static_n = 0;           /* era _static_n: per-TU counter */
 	g->n_out = g->cap_out = 0;
 	g->out = 0;
 	g->n_blk = g->cap_blk = 0;

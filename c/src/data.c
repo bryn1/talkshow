@@ -459,4 +459,51 @@ void df_blocks_emit(BlccCodegen *g)
 			}
 		}
 	}
+	/* era static_objs walk: function-scope statics ride the SAME
+	 * _emit_global law, LOCAL binding — .type only, never .globl. */
+	for (i = 0; i < g->n_sto; i++) {
+		BlccNode *vd = g->st_obj[i];
+		BlccDataBlock *db;
+
+		if (g->n_db == g->cap_db) {
+			int nc = g->cap_db ? g->cap_db * 2 : 16;
+			BlccDataBlock *nd = blcc_arena_alloc(&c->arena,
+			    sizeof(BlccDataBlock) * (size_t)nc);
+			int k;
+
+			if (nd == 0) {
+				return;
+			}
+			for (k = 0; k < g->n_db; k++) {
+				nd[k] = g->db[k];
+			}
+			g->db = nd;
+			g->cap_db = nc;
+		}
+		db = &g->db[g->n_db];
+		g->n_db++;
+		db->keep = 0;
+		db->text = 0;
+		emit_global(g, vd, db);
+		if (df_err_flush(g) || g->fail) {
+			return;
+		}
+		cg_vec_add(c, &db->lines, &db->n, &db->cap,
+		    cg_fmt(c, "    .type %s,@object", vd->text));
+		{
+			char **src = db->lines;
+			int k;
+			char **nb = blcc_arena_alloc(&c->arena,
+			    sizeof(char *) * (size_t)(db->n + 1));
+
+			if (nb == 0) {
+				return;
+			}
+			nb[0] = src[db->n - 1];
+			for (k = 0; k < db->n - 1; k++) {
+				nb[k + 1] = src[k];
+			}
+			db->lines = nb;
+		}
+	}
 }
