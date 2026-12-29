@@ -460,20 +460,54 @@ void cg_init_local_at(BlccCodegen *g, const BlccTy *ty, long off,
 		return;
 	}
 	if (init->kind == BLCC_AST_INIT_LIST) {
-		const BlccTy *el;
+		const BlccTy *el, *bt = ty;
 		long esz, i;
 
-		if (ty->kind != BLCC_TY_ARRAY) {
-			cg_ice(g, "local initializer (T7)");
+		while (bt != 0 && bt->kind == BLCC_TY_QUAL) {
+			bt = bt->inner;
+		}
+		if (bt != 0 && bt->kind != BLCC_TY_ARRAY) {
+			/* era _scalar_brace (data.py _scalar_brace):
+			 * collapse repeatedly to the first item while
+			 * the list is non-empty and non-designated;
+			 * what is still an InitList (empty, designated)
+			 * stays ICE. A ZERO_FILL collapse is a no-op
+			 * (_init_item ZeroFill door). */
+			BlccNode *v = init;
+			int has_desig;
+
+			while (v->kind == BLCC_AST_INIT_LIST
+			    && v->n_kids >= 1) {
+				has_desig = 0;
+				for (i = 0; i < v->n_kids; i++) {
+					if (v->kids[i]->kind
+					    == BLCC_AST_DESIG) {
+						has_desig = 1;
+						break;
+					}
+				}
+				if (has_desig) {
+					break;
+				}
+				v = v->kids[0];
+			}
+			if (v->kind == BLCC_AST_INIT_LIST) {
+				cg_ice(g, "local initializer (T7)");
+				return;
+			}
+			if (v->kind == BLCC_AST_ZERO_FILL) {
+				return;
+			}
+			init = v;
+		} else {
+			el = bt->inner;
+			esz = cg_size(g, el, vd);
+			for (i = 0; i < init->n_kids; i++) {
+				cg_init_local_at(g, el, off + i * esz,
+				    init->kids[i], vd);
+			}
 			return;
 		}
-		el = ty->inner;
-		esz = cg_size(g, el, vd);
-		for (i = 0; i < init->n_kids; i++) {
-			cg_init_local_at(g, el, off + i * esz,
-			    init->kids[i], vd);
-		}
-		return;
 	}
 	if (init->kind == BLCC_AST_STR_LIT && ty->kind == BLCC_TY_ARRAY) {
 		long i, n = (long)init->len;
