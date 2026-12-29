@@ -28,7 +28,12 @@ const BlccLoc *cg_loc_find(BlccCodegen *g, const char *name)
 			 * pre-splice hit falls through to the alpha
 			 * rename of the callee param. */
 			if (i < g->inl_base) {
-				for (j = 0; j < g->inl_n; j++) {
+				/* newest splice wins: the table is
+				 * appended per splice (never reset),
+				 * so a stale same-name mapping from
+				 * an earlier splice must not shadow
+				 * the current one. */
+				for (j = g->inl_n - 1; j >= 0; j--) {
 					if (strcmp(g->inl_from[j],
 					    name) == 0) {
 						return cg_loc_find(g,
@@ -39,7 +44,7 @@ const BlccLoc *cg_loc_find(BlccCodegen *g, const char *name)
 			return &g->loc[i];
 		}
 	}
-	for (j = 0; j < g->inl_n; j++) {
+	for (j = g->inl_n - 1; j >= 0; j--) {
 		if (strcmp(g->inl_from[j], name) == 0) {
 			return cg_loc_find(g, g->inl_to[j]);
 		}
@@ -135,6 +140,28 @@ const BlccTy *cg_scalar_ty(BlccCodegen *g, BlccNode *n, int *known)
 
 		if (fd != 0) {
 			return cg_conv_ty(g, fd->kids[0]);
+		}
+		/* era _ty Call INTRINSIC_FOLDS (undeclared spellings):
+		 * bswap/ctz/clz/ffs answer int, bswap64 unsigned long —
+		 * the codegen builtin_bit arms' result types. */
+		if (n->n_kids > 0 && n->kids[0]->kind == BLCC_AST_IDENT) {
+			const char *nm = n->kids[0]->text;
+
+			if (nm != 0 && (strcmp(nm, "__builtin_bswap64") == 0
+			    || strcmp(nm, "__builtin_bswap16") == 0
+			    || strcmp(nm, "__builtin_bswap32") == 0
+			    || strcmp(nm, "__builtin_ctz") == 0
+			    || strcmp(nm, "__builtin_ctzll") == 0
+			    || strcmp(nm, "__builtin_clz") == 0
+			    || strcmp(nm, "__builtin_clzll") == 0
+			    || strcmp(nm, "__builtin_ffs") == 0)) {
+				int bid = blcc_ty_builtin_id(
+				    strcmp(nm, "__builtin_bswap64") == 0
+				        ? "unsigned long" : "int");
+
+				return bid >= 0 ? blcc_ty_builtin(g->c, bid,
+				    g->path, n->line, n->col) : 0;
+			}
 		}
 		/* indirect: ret = Ptr(Func(ret)) of the callee type */
 		if (n->n_kids > 0) {

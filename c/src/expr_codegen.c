@@ -18,11 +18,8 @@
 #include "blcc/codegen.h"
 #include "blcc/codegen_int.h"
 #include "blcc/parser_int.h"
-
 extern int strcmp(const char *a, const char *b);
-
 /* ---- type view (era _ty on the driven subset) --------------------- */
-
 static const BlccTy *mkb(BlccCodegen *g, const char *name, BlccNode *at)
 {
 	int bid = blcc_ty_builtin_id(name);
@@ -109,33 +106,6 @@ const BlccTy *common_ty(BlccCodegen *g, BlccNode *n)
 
 const BlccTy *cg_sd_member(BlccCodegen *g, BlccSD *sd, const char *name);
 
-static const BlccTy *member_ty(BlccCodegen *g, BlccNode *n)
-{
-	const BlccTy *bt = cg_decay(g, cg_expr_ty(g, n->kids[0]));
-
-	BlccTyLayout out;
-
-	if (bt == 0) {
-		return 0;
-	}
-	if (n->imm != 0) {
-		if (bt->kind != BLCC_TY_PTR) {
-			return 0;
-		}
-		bt = cg_decay(g, bt->inner);
-	}
-	while (bt->kind == BLCC_TY_QUAL) {
-		bt = bt->inner; /* era W-X: the door unwraps */
-	}
-	if (bt->kind != BLCC_TY_STRUCT) {
-		return 0;
-	}
-	(void)out; /* type lookup needs only the registry, not layout */
-	return cg_sd_member(g, cg_sd_find(g, bt->tag), n->text);
-}
-
-/* era _ty Select: an unnamed (anonymous union/struct) member is
- * transparent — search inside it, recursively. */
 const BlccTy *cg_sd_member(BlccCodegen *g, BlccSD *sd, const char *name)
 {
 	int i;
@@ -330,10 +300,18 @@ const BlccTy *cg_expr_ty(BlccCodegen *g, BlccNode *n)
 			return 0;
 		}
 		in = bt->inner;
-		return in->kind == BLCC_TY_ARRAY ? in->inner : in;
+		if (in->kind == BLCC_TY_ARRAY) {
+			in = in->inner;
+		}
+		/* lvalue conversion: top-level qualifiers drop
+		 * (era _ty Index through the emitter's untype). */
+		while (in->kind == BLCC_TY_QUAL) {
+			in = in->inner;
+		}
+		return in;
 	}
 	case BLCC_AST_SELECT:
-		return member_ty(g, n);
+		return cg_member_ty(g, n);
 	case BLCC_AST_CALL:
 		known = 0;
 		(void)cg_scalar_ty(g, n, &known);
@@ -354,8 +332,7 @@ const BlccTy *cg_expr_ty(BlccCodegen *g, BlccNode *n)
 		    n->col) : 0;
 	}
 	case BLCC_AST_STMT_EXPR:
-		return (n->imm & 1) && n->n_kids > 0
-		    ? cg_expr_ty(g, n->kids[n->n_kids - 1]) : 0;
+		return cg_stmtexpr_ty(g, n);
 	case BLCC_AST_TYPE_OF:
 		return n->n_kids > 0 ? cg_expr_ty(g, n->kids[0]) : 0;
 	default:

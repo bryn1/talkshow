@@ -92,6 +92,9 @@ void cg_expr_store(BlccCodegen *g, const BlccTy *ty, const char *mem,
 const BlccTy *common_ty(BlccCodegen *g, BlccNode *n);
 void cg_i128_binary(BlccCodegen *g, BlccNode *n, int signed_);
 const BlccTy *cg_sd_member(BlccCodegen *g, BlccSD *sd, const char *name);
+void cg_se_collect(BlccCodegen *g, BlccNode *s);
+const BlccTy *cg_stmtexpr_ty(BlccCodegen *g, BlccNode *n);
+const BlccTy *cg_member_ty(BlccCodegen *g, BlccNode *n);
 void cg_init_local_at(BlccCodegen *g, const BlccTy *ty, long off,
     BlccNode *init, BlccNode *at);
 void cg_copy_block(BlccCodegen *g, long sz);
