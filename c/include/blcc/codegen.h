@@ -250,8 +250,11 @@ void cg_unt(BlccCodegen *g, long k);
 void cg_imm(BlccCodegen *g, long v);
 /* the era attr lookup faces (node attrs: parser T6a wiring). */
 const char *cg_attr_section(BlccNode *n);   /* section str or 0 */
+const char *cg_attr_str(BlccNode *n, const char *nm); /* attr str arg or 0 */
 int cg_attr_has(BlccNode *n, const char *nm);
 long cg_attr_aligned(BlccNode *n);          /* aligned(N) value, 0 = none */
+int cg_emit_fn_aliases(BlccCodegen *g, char **an_name, char **an_tgt,
+    BlccNode **an_node, int n_an, char **defname, int n_def);
 /* prologue faces (definitions: c/src/codegen.c; the TU driver's pair,
  * exposed for the driver-side sequence only). */
 void cg_emit_prologue(BlccCodegen *g);

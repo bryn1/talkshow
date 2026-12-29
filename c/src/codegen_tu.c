@@ -165,6 +165,9 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 	BlccNode **defs;
 	int n_def = 0, i, j;
 	char **defname;
+	char **an_name, **an_tgt;
+	BlccNode **an_node;
+	int n_an_alias = 0;
 	char **dsec_n, **dsec_s;
 	int n_dsec = 0;
 	int n_out0;
@@ -238,12 +241,21 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 	    sizeof(BlccNode *) * (size_t)tu->n_kids);
 	defname = blcc_arena_alloc(&c->arena,
 	    sizeof(char *) * (size_t)tu->n_kids);
+	/* function aliases (§6 .set ledger): name/target/node per
+	 * body-less alias decl, in declaration order. */
+	an_name = blcc_arena_alloc(&c->arena,
+	    sizeof(char *) * (size_t)tu->n_kids);
+	an_tgt = blcc_arena_alloc(&c->arena,
+	    sizeof(char *) * (size_t)tu->n_kids);
+	an_node = blcc_arena_alloc(&c->arena,
+	    sizeof(BlccNode *) * (size_t)tu->n_kids);
 	dsec_n = blcc_arena_alloc(&c->arena,
 	    sizeof(char *) * (size_t)tu->n_kids);
 	dsec_s = blcc_arena_alloc(&c->arena,
 	    sizeof(char *) * (size_t)tu->n_kids);
 	(void)n_out0;
-	if (defs == 0 || defname == 0 || dsec_n == 0 || dsec_s == 0) {
+	if (defs == 0 || defname == 0 || dsec_n == 0 || dsec_s == 0
+	    || an_name == 0 || an_tgt == 0 || an_node == 0) {
 		return 0;
 	}
 
@@ -254,8 +266,31 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 		BlccNode *d = tu->kids[i];
 
 		if (d->kind == BLCC_AST_FUNC_DECL) {
+			/* §6 function alias: a body-less decl riding the
+			 * .set ledger (era _collect); the sig still
+			 * registers below, the body never does. */
 			if (cg_attr_has(d, "alias")) {
-				cg_ice(g, "function alias (T6b)");
+				const char *tgt = cg_attr_str(d, "alias"); 
+				int k;
+
+				if (tgt == 0) {
+					cg_ice(g, "function alias (T6b)");
+				}
+				for (k = 0; k < n_an_alias; k++) {
+					if (strcmp(an_name[k],
+						    (char *)d->text) == 0) {
+						cg_err(g, d, "sema", d->text,
+						    cg_fmt(c,
+						        "duplicate 'alias' "
+						        "for '%s'",
+						        d->text));
+						return 0;
+					}
+				}
+				an_name[n_an_alias] = (char *)d->text;
+				an_tgt[n_an_alias] = (char *)tgt;
+				an_node[n_an_alias] = d;
+				n_an_alias++;
 			}
 			if (cg_attr_has(d, "weak")) {
 				cg_vec_add(c, &g->wk_decl, &g->n_wk,
@@ -414,6 +449,13 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 		    n_dsec)) {
 			return 0;
 		}
+	}
+
+	/* §6 function aliases (era _collect -> compile tail): the .set
+	 * ledger, split into codegen_alias.c. */
+	if (!cg_emit_fn_aliases(g, an_name, an_tgt, an_node, n_an_alias,
+	    defname, n_def)) {
+		return 0;
 	}
 
 	/* T11-pre: file-scope asm blocks — VERBATIM inside #APP/#NO_APP,

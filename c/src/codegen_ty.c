@@ -226,6 +226,18 @@ const char *cg_attr_section(BlccNode *n)
 	return 0;
 }
 
+const char *cg_attr_str(BlccNode *n, const char *nm)
+{
+	int i;
+
+	for (i = 0; i < n->n_attrs; i++) {
+		if (strcmp(n->attrs[i].nm, nm) == 0) {
+			return n->attrs[i].str;
+		}
+	}
+	return 0;
+}
+
 int cg_attr_has(BlccNode *n, const char *nm)
 {
 	int i;
