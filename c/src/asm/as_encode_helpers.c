@@ -219,7 +219,9 @@ int enc_rm2(AsAsm *a, const char *src, const char *dst, int width, int sec, long
         int n1 = as_reg_num(dst + 1, NULL, NULL);
         int rex = (width == 8 ? 8 : 0) | (n0 >= 8 ? 4 : 0) | (n1 >= 8 ? 1 : 0);
         if (rex) buf[(*used)++] = (unsigned char)(0x40 | rex);
-        buf[(*used)++] = (unsigned char)src_to_dst;
+        if (width == 2) buf[(*used)++] = 0x66;
+        buf[(*used)++] = (unsigned char)(width == 1 ? src_to_dst - 1
+            : src_to_dst);
         buf[(*used)++] = (unsigned char)(0xC0 | ((n0 & 7) << 3) | (n1 & 7));
         return 0;
     }

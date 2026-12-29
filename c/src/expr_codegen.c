@@ -2,14 +2,9 @@
  * reason: the expression emitter is one dispatch (era _emit_expr);
  * the binary/i128 arms live in expr_binary.c / expr_i128.c.
  * c/src/expr_codegen.c — the expression emitter (MC 13792 phase 2 /
- * T7a): era expr_emitter.py's value dispatch — literals, ident, unary,
- * cast, binary (usual arithmetic conversions, signed/unsigned
- * compare/division laws, shifts, pointer +/-), short-circuit,
- * conditional, comma, sizeof/alignof — over the T6b value/call faces.
- * The lvalue tail (assign/assignop/incdec/index/select) is
- * expr_emit_tail.c. DEFERRED LOUD (cg_ice, never silent): i128,
- * float/double arithmetic, bitfields, globals, aggregates,
- * overflow builtins, string literals, compound literals, stmt-expr.
+ * T7a): era expr_emitter.py's value dispatch over the T6b faces.
+ * The lvalue tail is expr_emit_tail.c; overflow/_Generic live in
+ * expr_overflow.c / expr_generic_emit.c. DEFERRED LOUD (cg_ice).
  */
 #include "blcc/blcc.h"
 #include "blcc/ast.h"
@@ -27,17 +22,14 @@ static const BlccTy *mkb(BlccCodegen *g, const char *name, BlccNode *at)
 	return bid >= 0 ? blcc_ty_builtin(g->c, bid, g->path, at->line,
 	    at->col) : 0;
 }
-
 static int is_uns(const BlccTy *ty)
 {
 	return ty != 0 && blcc_ty_is_unsigned(ty);
 }
-
 static int is_i128t(const BlccTy *ty)
 {
 	return ty != 0 && blcc_ty_is_i128(ty);
 }
-
 /* era _promote: narrow integer types -> int. */
 static const BlccTy *promote(BlccCodegen *g, const BlccTy *ty, BlccNode *at)
 {
@@ -52,7 +44,6 @@ static const BlccTy *promote(BlccCodegen *g, const BlccTy *ty, BlccNode *at)
 	}
 	return ty;
 }
-
 /* era _uac over promoted types. */
 static const BlccTy *uac(BlccCodegen *g, const BlccTy *lt, const BlccTy *rt,
     BlccNode *at)
@@ -335,6 +326,8 @@ const BlccTy *cg_expr_ty(BlccCodegen *g, BlccNode *n)
 		return cg_stmtexpr_ty(g, n);
 	case BLCC_AST_TYPE_OF:
 		return n->n_kids > 0 ? cg_expr_ty(g, n->kids[0]) : 0;
+	case BLCC_AST_GENERIC:
+		return cg_generic_ty(g, n);
 	default:
 		return 0;
 	}
@@ -593,6 +586,12 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 		}
 		return;
 	}
+	case BLCC_AST_OVERFLOW:
+		cg_overflow(g, n);
+		return;
+	case BLCC_AST_GENERIC:
+		cg_generic(g, n);
+		return;
 	default:
 		cg_ice(g, "expression kind (T7a deferred)");
 		return;
