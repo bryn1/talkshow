@@ -194,6 +194,12 @@ long blcc_csize(BlccParser *p, BlccNode *ty)
 					off += (w->imm - 1 + 7) / 8;
 					continue;
 				}
+				if (w->kids[0]->kind == BLCC_AST_ARRAY_TYPE
+				    && w->kids[0]->imm == 1) {
+					continue;   /* FAM: zero size contribution
+						 * (§1 row 13; align via
+						 * blcc_calign below) */
+				}
 				msz = blcc_csize(p, w->kids[0]);
 				mal = blcc_calign(p, w->kids[0]);
 				if (msz < 0 || mal <= 0) {

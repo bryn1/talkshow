@@ -528,6 +528,18 @@ int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
 			    "'alias' (\xc2\xa7""6 twin of the gcc error)");
 			return 2;
 		}
+		/* plain locals are visible in their own initializer
+		 * (W-AS mirror): define BEFORE parsing the initializer
+		 * so typeof(*VAR) inside it resolves; the define after
+		 * the initializer below overwrites the same slot. */
+		if (!at_file && !is_static && !is_extern
+		    && blcc_unqual(ty)->kind != BLCC_AST_ARRAY_TYPE
+		    && blcc_unqual(ty)->kind != BLCC_AST_FUNC_TYPE) {
+			if (!blcc_define(p, name, BLCC_SYM_VAR, ty, 0, 0,
+			    pos)) {
+				return 2;
+			}
+		}
 		if (ACC_P("=")) {
 			init = pd_parse_initializer(p);
 			if (init == 0) {
@@ -590,15 +602,6 @@ int blcc_parse_decl(BlccParser *p, int at_file, BlccNode ***out,
 					    "(parameter or object)");
 					return 2;
 				}
-			}
-		}
-		/* plain locals are visible in their own initializer */
-		if (!at_file && !is_static && !is_extern
-		    && blcc_unqual(ty)->kind != BLCC_AST_ARRAY_TYPE
-		    && blcc_unqual(ty)->kind != BLCC_AST_FUNC_TYPE) {
-			if (!blcc_define(p, name, BLCC_SYM_VAR, ty, 0, 0,
-			    pos)) {
-				return 2;
 			}
 		}
 		if (init != 0) {
