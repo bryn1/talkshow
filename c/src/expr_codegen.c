@@ -30,11 +30,16 @@ static int is_i128t(const BlccTy *ty)
 {
 	return ty != 0 && blcc_ty_is_i128(ty);
 }
-/* era _promote: narrow integer types -> int. */
+/* era _promote: narrow integer types -> int. Top-level qualifiers
+ * drop first (era _untype: `const char` params ride the same
+ * arithmetic as `char` — QUAL reaching uac read as non-builtin). */
 static const BlccTy *promote(BlccCodegen *g, const BlccTy *ty, BlccNode *at)
 {
 	if (ty == 0) {
 		return 0;
+	}
+	while (ty->kind == BLCC_TY_QUAL) {
+		ty = ty->inner;
 	}
 	if (ty->kind == BLCC_TY_BUILTIN
 	    && (ty->bid == BLCC_B_CHAR || ty->bid == BLCC_B_SIGNED_CHAR
@@ -88,6 +93,12 @@ const BlccTy *common_ty(BlccCodegen *g, BlccNode *n)
 
 	if (lt == 0 || rt == 0) {
 		return 0;
+	}
+	while (lt->kind == BLCC_TY_QUAL) {
+		lt = lt->inner;
+	}
+	while (rt->kind == BLCC_TY_QUAL) {
+		rt = rt->inner;
 	}
 	if (lt->kind == BLCC_TY_PTR || rt->kind == BLCC_TY_PTR) {
 		return 0;
