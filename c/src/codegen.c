@@ -63,9 +63,38 @@ void cg_vec_add(BlccCtx *c, char ***vec, int *n, int *cap, const char *s)
 	(*vec)[(*n)++] = (char *)s;
 }
 
-/* the arena printf: %s and %ld only; a stray spec HALTS LOUD (refuse-
- * don't-guess). Arguments are collected once into a slot table (the
- * M2 builtins consume the va-list in one pass). */
+/* decimal -> tmp (sign + digits, reversed); returns length.
+ * The %d/%ld/%lld trio are one law: decimal of the promoted value
+ * (era oracle .format(..., int) — no width/hex forms ride cg_fmt). */
+static int cg_dec(char *tmp, long long v)
+{
+	int len = 0, l, r2;
+
+	if (v < 0) {
+		tmp[len++] = '-';
+		v = -v;
+	}
+	l = len;
+	do {
+		tmp[len++] = (char)('0' + (int)(v % 10));
+		v /= 10;
+	} while (v != 0);
+	r2 = len - 1;
+	while (l < r2) {
+		char x = tmp[l];
+
+		tmp[l] = tmp[r2];
+		tmp[r2] = x;
+		l++;
+		r2--;
+	}
+	tmp[len] = '\0';
+	return len;
+}
+
+/* the arena printf: %s, %d, %ld, %lld and %% only; a stray spec
+ * HALTS LOUD (refuse-don't-guess). Arguments are collected once into
+ * a slot table (the M2 builtins consume the va-list in one pass). */
 #define CG_FMT_SLOTS 12
 
 char *cg_fmt(BlccCtx *c, const char *fmt, ...)
@@ -100,44 +129,27 @@ char *cg_fmt(BlccCtx *c, const char *fmt, ...)
 			p++;
 			continue;
 		}
-		if (p[1] == 'l' && p[2] == 'd') {
-			long v = __builtin_va_arg(ap, long);
-			char tmp[24];
-			int len = 0, l, r2;
+		if (p[1] == 'd' || (p[1] == 'l' && (p[2] == 'd'
+		    || (p[2] == 'l' && p[3] == 'd')))) {
+			long long v;
+			int len, adv;
 
-			if (v < 0) {
-				tmp[len++] = '-';
-				v = -v;
+			if (p[1] == 'd') {
+				v = __builtin_va_arg(ap, int);
+				adv = 1;
+			} else if (p[2] == 'd') {
+				v = __builtin_va_arg(ap, long);
+				adv = 2;
+			} else {
+				v = __builtin_va_arg(ap, long long);
+				adv = 3;
 			}
-			l = len;
-			do {
-				tmp[len++] = (char)('0' + (int)(v % 10));
-				v /= 10;
-			} while (v != 0);
-			r2 = len - 1;
-			while (l < r2) {
-				char x = tmp[l];
-
-				tmp[l] = tmp[r2];
-				tmp[r2] = x;
-				l++;
-				r2--;
-			}
-			tmp[len] = '\0';
-			{
-				int j = 0;
-
-				while (tmp[j] != '\0') {
-					num[ns][j] = tmp[j];
-					j++;
-				}
-				num[ns][j] = '\0';
-				sp[ns] = num[ns];
-				sl[ns] = j;
-				w += j;
-			}
+			len = cg_dec(num[ns], v);
+			sp[ns] = num[ns];
+			sl[ns] = len;
+			w += len;
 			ns++;
-			p += 2;
+			p += adv;
 			continue;
 		}
 		cg_panic("cg_fmt spec");
@@ -172,7 +184,8 @@ char *cg_fmt(BlccCtx *c, const char *fmt, ...)
 				}
 			}
 			i++;
-			p += (p[1] == 's') ? 1 : 2;
+			p += (p[1] == 's') ? 1 : (p[1] == 'l' && p[2] == 'l')
+			    ? 3 : (p[1] == 'd') ? 1 : 2;
 			continue;
 		}
 	}
