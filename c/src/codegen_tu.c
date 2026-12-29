@@ -26,6 +26,8 @@ extern void sh_write(long fd, const void *buf, long n);
 extern void sh_exit(long code);
 extern BlccSym *blcc_define(BlccParser *p, const char *name, int kind,
     BlccNode *ty, BlccNode *fty, long val, const Tok *pos);
+extern void blcc_tag_store(BlccParser *p, const char *ident, BlccNode **m,
+    int m_n);
 
 /* ---- the TU face (era compile()) ------------------------------------ */
 
@@ -300,6 +302,13 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 			 * EVERY file-scope FuncDecl (prototypes and
 			 * definitions), last registration wins. */
 			cg_sig_add(g, d);
+			/* T11-pre25: seed the fold shell (era compile()
+			 * shares the parser's scopes) with the return
+			 * type, so sizeof(f()) folds. */
+			if (d->n_kids > 0) {
+				blcc_define(g->fp, d->text, BLCC_SYM_FN,
+				    d->kids[0], 0, 0, 0);
+			}
 			if (d->imm & (1L << 4)) {
 				for (j = 0; j < n_def; j++) {
 					if (strcmp(defname[j], d->text) == 0) {
@@ -357,9 +366,27 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 			if (g->fail) {
 				return 0;
 			}
+			/* T11-pre25: seed the fold shell with the
+			 * global's declared type, so sizeof(name)
+			 * and sizeof(name[i]) fold (era shares the
+			 * parser scope). */
+			if (d->n_kids > 0) {
+				blcc_define(g->fp, d->text, BLCC_SYM_VAR,
+				    d->kids[0], 0, 0, 0);
+			}
 			continue;
 		}
 		if (d->kind == BLCC_AST_STRUCT_DECL) {
+			/* T11-pre25: seed the fold shell's tag
+			 * registry from the member wrappers the
+			 * STRUCT_DECL already carries, so
+			 * sizeof(struct/union T) folds (era
+			 * _fold_ice reads the parser's
+			 * struct_tags). */
+			if ((d->imm & 1) != 0) {
+				blcc_tag_store(g->fp, d->text, d->kids,
+				    (int)d->n_kids);
+			}
 			cg_reg_struct(g, d, 1);
 			if (g->fail) {
 				return 0;
