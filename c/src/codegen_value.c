@@ -133,6 +133,15 @@ const BlccTy *cg_scalar_ty(BlccCodegen *g, BlccNode *n, int *known)
 		return 0;
 	}
 	if (n->kind == BLCC_AST_UNARY && n->n_kids > 0) {
+		/* '&' yields a pointer and '*' dereferences (era _ty
+		 * unary arms); the operand's bare type is wrong for
+		 * both — e.g. &struct X is a pointer, not a struct,
+		 * so the variadic extra check must not fire on it. */
+		if (n->text != 0 && (strcmp(n->text, "&") == 0
+		    || strcmp(n->text, "*") == 0)) {
+			*known = 1;
+			return cg_expr_ty(g, n);
+		}
 		/* the arithmetic result carries the operand's type
 		 * (era _ty on the unary arms) */
 		return cg_scalar_ty(g, n->kids[0], known);
