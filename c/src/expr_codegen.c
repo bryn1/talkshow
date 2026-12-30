@@ -728,6 +728,10 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 	case BLCC_AST_GENERIC:
 		cg_generic(g, n);
 		return;
+	case BLCC_AST_LABEL_ADDR:
+		cg_e(g, cg_fmt(g->c, "leaq %s(%%rip), %%rax",
+		    cg_label_ref(g, n, n->text)));
+		return;
 	default:
 		cg_ice(g, "expression kind (T7a deferred)");
 		return;
