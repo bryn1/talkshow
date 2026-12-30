@@ -253,6 +253,15 @@ static const BlccTy *cg_expr_ty_slow(BlccCodegen *g, BlccNode *n)
 				return st->ty;
 			}
 		}
+		/* T11-pre44: a file-scope register-asm bind types
+		 * through its decl type (era type_map rg arm). */
+		{
+			BlccNode *gbty = cg_global_bind_ty(g, n->text);
+
+			if (gbty != 0) {
+				return cg_conv_ty(g, gbty);
+			}
+		}
 		/* T11-pre: a file-scope object types through the
 		 * data-layer registry. */
 		gi = df_gl_find(g, n->text);
@@ -562,6 +571,20 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 				}
 				cg_load(g, st->ty,
 				    cg_fmt(g->c, "%s(%%rip)", st->sym), n);
+				return;
+			}
+		}
+		/* T11-pre44: a file-scope register-asm bind reads the
+		 * register itself (era _asm_c_read stable arm; the
+		 * table holds stable binds only). */
+		{
+			int stable = 0;
+			const char *reg = cg_global_bind(g, n->text,
+			    &stable);
+
+			if (reg != 0) {
+				cg_e(g, cg_fmt(g->c, "movq %%%s, %%rax",
+				    reg));
 				return;
 			}
 		}

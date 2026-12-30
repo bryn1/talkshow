@@ -135,6 +135,7 @@ typedef struct BlccCodegen {
 	 * A REG fact only — never a storage object. */
 	const char **gb_name;
 	const char **gb_reg;
+	BlccNode **gb_ty; /* decl type node (kids[0]) for the type view */
 	int n_gb, cap_gb;
 	BlccStatic *st;            /* era fn.statics (flat, per function) */
 	int n_st, cap_st;
@@ -287,6 +288,7 @@ void cg_loc_bind(BlccCodegen *g, const char *name, long off,
 /* T11-pre16 §3.10: file-scope register-asm binds. Returns reg
  * (phys name) or 0; caller sets *stable. */
 const char *cg_global_bind(BlccCodegen *g, const char *name, int *stable);
+BlccNode *cg_global_bind_ty(BlccCodegen *g, const char *name);
 void cg_global_bind_reg(BlccCodegen *g, BlccNode *d);
 /* the T-slot stack + the immediate (era _t/_unt/_imm: temp slots are
  * 8*temp_top(%rsp), the stack grows UP the negative offsets). */

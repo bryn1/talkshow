@@ -450,22 +450,43 @@ void cg_global_bind_reg(BlccCodegen *g, BlccNode *d)
 		    sizeof(char *) * (size_t)nc);
 		const char **nr = blcc_arena_alloc(&g->c->arena,
 		    sizeof(char *) * (size_t)nc);
+		BlccNode **nt = blcc_arena_alloc(&g->c->arena,
+		    sizeof(BlccNode *) * (size_t)nc);
 		int i;
 
-		if (nn == 0 || nr == 0) {
+		if (nn == 0 || nr == 0 || nt == 0) {
 			return;
 		}
 		for (i = 0; i < g->n_gb; i++) {
 			nn[i] = g->gb_name[i];
 			nr[i] = g->gb_reg[i];
+			nt[i] = g->gb_ty[i];
 		}
 		g->gb_name = nn;
 		g->gb_reg = nr;
+		g->gb_ty = nt;
 		g->cap_gb = nc;
 	}
 	g->gb_name[g->n_gb] = d->text;
 	g->gb_reg[g->n_gb] = cg_fmt(g->c, "%s", phys);
+	g->gb_ty[g->n_gb] = d->n_kids > 0 ? d->kids[0] : 0;
 	g->n_gb++;
+}
+
+/* The decl type node of a file-scope register-asm bind, or 0. */
+BlccNode *cg_global_bind_ty(BlccCodegen *g, const char *name)
+{
+	int i;
+
+	if (name == 0) {
+		return 0;
+	}
+	for (i = g->n_gb - 1; i >= 0; i--) {
+		if (g->gb_name[i] != 0 && strcmp(g->gb_name[i], name) == 0) {
+			return g->gb_ty[i];
+		}
+	}
+	return 0;
 }
 
 /* ---- the T-slot stack + the immediate emitter (era _t/_unt/_imm,
