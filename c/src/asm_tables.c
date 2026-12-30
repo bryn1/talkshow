@@ -161,6 +161,13 @@ int asm_parse_constraint(BlccCodegen *g, const char *cstr, BlccNode *at,
 			ci->cls = 'p';
 		} else if (has_g && nset == 1) {
 			ci->cls = 'g';
+		} else if ((has_r && has_m) || (has_q && has_m)) {
+			/* rm/qm: memory-preferred (Python parse_constraint
+			 * order — must precede the r/e branch, else 'rm'
+			 * is misread as a pure register and every +rm
+			 * operand gets a spurious load/store RMW). */
+			ci->cls = 'm';
+			ci->alt = has_r ? 'r' : 'q';
 		} else if ((has_r || has_e) && nset <= 2) {
 			ci->cls = 'r';
 		} else if (has_q && nset == 1) {
@@ -173,9 +180,6 @@ int asm_parse_constraint(BlccCodegen *g, const char *cstr, BlccNode *at,
 			ci->cls = 'N';
 		} else if (has_n && nset == 1) {
 			ci->cls = 'n';
-		} else if ((has_r && has_m) || (has_q && has_m)) {
-			ci->cls = 'm';
-			ci->alt = has_r ? 'r' : 'q';
 		} else if (has_i && has_q) {
 			ci->cls = 'i';
 			ci->alt = 'q';

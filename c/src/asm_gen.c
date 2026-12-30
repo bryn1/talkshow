@@ -288,7 +288,7 @@ void cg_stmt_asm(BlccCodegen *g, BlccNode *stmt)
 			long off = cg_slot_long(g, stmt);
 
 			ops[i].aslot = off;
-			addr_emit(g, &ops[i]);
+			addr_emit(g, &ops[i], stmt, i >= n_out);
 			cg_e(g, asm_fmt(g, "movq %%rax, %ld(%%rbp)", off));
 		}
 	}

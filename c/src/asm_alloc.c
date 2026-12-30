@@ -157,12 +157,43 @@ void eval_in(BlccCodegen *g, AsmOp *o, BlccNode *stmt)
 	}
 }
 
-void addr_emit(BlccCodegen *g, AsmOp *o)
+/* Era _asm_matable (asmgen.py): a memory operand needs
+ * materialization when the address law refuses it — a Cast (any
+ * operand) or a constant-foldable rvalue; addressable shapes and the
+ * value-as-address family answer False. */
+static int asm_matable(BlccNode *e)
+{
+	switch (e->kind) {
+	case BLCC_AST_CAST:
+	case BLCC_AST_BINARY:
+	case BLCC_AST_INT_LIT:
+	case BLCC_AST_CHAR_LIT:
+	case BLCC_AST_BCP_DEFERRED:
+		return 1;
+	case BLCC_AST_UNARY:
+		return strcmp(e->text, "*") != 0;
+	default:
+		return 0;
+	}
+}
+
+void addr_emit(BlccCodegen *g, AsmOp *o, BlccNode *stmt, int is_in)
 {
 	BlccNode *e = o->node->kids[0];
 
 	if (o->ci.cls == 'p' && e->kind != BLCC_AST_UNARY) {
 		cg_expr(g, e);
+	} else if (is_in && asm_matable(e)) {
+		/* Era _asm_addr_emit {F} door: park the value in a fresh
+		 * slot and answer its address — the memory IS the temp,
+		 * not the source object's address. */
+		long off;
+
+		cg_expr(g, e);
+		off = cg_slot_long(g, stmt);
+		cg_e(g, asm_fmt(g, "movq %%rax, %ld(%%rbp)", off));
+		cg_e(g, asm_fmt(g, "leaq %ld(%%rbp), %%rax", off));
+		o->vslot = asm_fmt(g, "%ld(%%rbp)", off);
 	} else {
 		cg_addr(g, e);
 	}

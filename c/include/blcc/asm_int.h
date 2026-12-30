@@ -233,7 +233,7 @@ void alloc_ops(BlccCodegen *g, AsmOp *ops, int nops, int n_out,
     const char **idef, int n_def, BlccNode *stmt);
 long op_width(BlccCodegen *g, AsmOp *o, BlccNode *at);
 void eval_in(BlccCodegen *g, AsmOp *o, BlccNode *stmt);
-void addr_emit(BlccCodegen *g, AsmOp *o);
+void addr_emit(BlccCodegen *g, AsmOp *o, BlccNode *stmt, int is_in);
 const char *plus_off(char *buf, size_t cap, long off);
 void asm_bad(BlccCodegen *g, BlccNode *at, const char *found,
     const char *msg);

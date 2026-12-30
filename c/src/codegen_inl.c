@@ -371,6 +371,10 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 			goto done;
 		}
 		off = cg_slot(g, pty, wrap);
+		/* Python _splice_call law: the evaluated arg rides %rax and
+		 * is stored into the fresh param slot — binding alone
+		 * leaves the slot uninitialized for the spliced body. */
+		cg_e(g, cg_fmt(g->c, "movq %%rax, %ld(%%rbp)", (long)off));
 		nm = cg_fmt(g->c, "%s__blccinl%ld", wrap->text, (long)k);
 		while (cg_loc_find(g, nm) != 0) {
 			k++;
