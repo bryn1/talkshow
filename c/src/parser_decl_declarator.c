@@ -1,5 +1,7 @@
 /*
  * c/src/parser_decl_declarator.c — the paren-aware declarator walk + _fold_ops (M4 W1 inside-out law) + the op chain + void-array judge (MC 13792 phase 2 / card 13841 — the post-T5 hygiene sweep HY2: the §3 PARSER-SEMA row's scheduled concern split; the moves are byte-faithful, zero behavior change).
+ * reason: one declarator-walk concern — splitting the op-chain walk
+ * from _fold_ops would fragment the M4 W1 inside-out invariant.
  * §3 law: files not named never exist — DESIGN-v2 §3 PARSER-SEMA row
  * names this TU and its concern; the row's internal shared surface rides
  * c/include/blcc/parser_int.h (the token.h/preprocessor.h idiom).
@@ -181,16 +183,37 @@ int pd_declarator_walk(BlccParser *p, const char *ctx,
 			memset(&op, 0, sizeof(op));
 			op.kind = 1;
 			op.pos = bracket;
-			if (!ACC_P("]")) {
-				long fv;
+			/* C99 6.7.5.2/3 param arrays `[ static
+			 * qual-opt size ]` (oracle W9): gated on
+			 * ctx == "param"; else `static` LOUDs in
+			 * pd_xexpr. `static` mandates a size;
+			 * parsed-and-dropped (param decays). */
+			if (strcmp(ctx, "param") == 0) {
+				int forced = 0;
 
-				op.size = pd_xexpr(p);
-				if (op.size == 0) {
+				if (AT_KW("static")) {
+					NEXT();
+					forced = 1;
+				}
+				pd_skip_qualifiers(p);
+				if (AT_P("]") && forced) {
+					blcc_perr(p, bracket,
+					    "expected an expression before "
+					    "']' — 'static' array declarators "
+					    "require a size");
 					return 0;
 				}
-				if (pd_expect_punct(p, "]") == 0) {
-					return 0;
-				}
+			}
+				if (!ACC_P("]")) {
+					long fv;
+
+					op.size = pd_xexpr(p);
+					if (op.size == 0) {
+						return 0;
+					}
+					if (pd_expect_punct(p, "]") == 0) {
+						return 0;
+					}
 				/* T11-pre: a foldable size becomes an
 				 * INT_LIT (codegen's array arm keys on
 				 * it; `440+1` and friends must fold). */
@@ -205,7 +228,7 @@ int pd_declarator_walk(BlccParser *p, const char *ctx,
 						op.size = lit;
 					}
 				}
-			}
+				}
 			if (!pd_op_push(p, &post, &op)) {
 				return 0;
 			}
