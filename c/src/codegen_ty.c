@@ -48,12 +48,29 @@ const BlccTy *cg_conv_ty(BlccCodegen *g, BlccNode *node)
 			    0, BLCC_ARR_INCOMPLETE, g->path, node->line,
 			    node->col);
 		}
-		if (node->kids[1]->kind != BLCC_AST_INT_LIT) {
-			cg_panic("vla array type");
+		if (node->kids[1]->kind == BLCC_AST_INT_LIT) {
+			return blcc_ty_array(c, cg_conv_ty(g, node->kids[0]),
+			    (long)node->kids[1]->imm, BLCC_ARR_OK, g->path,
+			    node->line, node->col);
 		}
-		return blcc_ty_array(c, cg_conv_ty(g, node->kids[0]),
-		    (long)node->kids[1]->imm, BLCC_ARR_OK, g->path,
-		    node->line, node->col);
+		/* Constant-expression bound (e.g. (1<<n), 23+2, sizeof
+		 * arithmetic): fold through the existing parse kernel
+		 * (enum + sizeof aware) instead of panicking. A bound
+		 * the fold refuses (a genuine VLA / runtime value) is
+		 * still an ICE — the oracle's LOUD wall stands. */
+		{
+			long v;
+
+			if (g->fp != 0
+			    && blcc_fold_truthy(g->fp, node->kids[1], &v)) {
+				return blcc_ty_array(c,
+				    cg_conv_ty(g, node->kids[0]), v,
+				    BLCC_ARR_OK, g->path, node->line,
+				    node->col);
+			}
+		}
+		cg_panic("vla array type");
+		return 0;
 	case BLCC_AST_FUNC_TYPE:
 		return blcc_ty_func(c, cg_conv_ty(g, node->kids[0]), g->path,
 		    node->line, node->col);
