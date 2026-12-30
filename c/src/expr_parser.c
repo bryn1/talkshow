@@ -291,11 +291,13 @@ BlccNode *ep_parse_primary(BlccExpr *e)
 	}
 	if (t->kind == BLCC_TOK_FLT) {
 		/* §4.2 imm law: the C Tok carries NO IEEE-bits face
-		 * (FP-free); the differential excludes the flt leg —
-		 * disclosed DEFERRED row, §4.9(c). */
+		 * (FP-free); keep the decimal spelling instead — the
+		 * data layer (data_float.c) turns it into IEEE bits,
+		 * and _ty reads the f/F suffix from the spelling. */
 		nd = ep_node_tok(e, BLCC_AST_FLOAT_LIT, t);
 		nd->imm = t->imm;
-		nd->text = blcc_tok_itype(t);
+		nd->text = t->text;
+		nd->len = t->len;
 		return nd;
 	}
 	if (t->kind == BLCC_TOK_STR || t->kind == BLCC_TOK_WSTR) {

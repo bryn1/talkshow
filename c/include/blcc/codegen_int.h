@@ -174,6 +174,15 @@ char *df_anon_text(BlccCodegen *g);
 const char *df_anon(BlccCodegen *g, BlccNode *lit);
 const BlccTy *df_untype(const BlccTy *ty);
 int df_const(BlccCodegen *g, BlccNode *n, DfVal *out);
+/* era FloatLit bits: decimal spelling -> IEEE-754 bits for the
+ * FLOAT_LIT node (fsize 4/8 from the suffix law). Returns 1 on
+ * success (bits may legitimately be 0 for a 0.0 literal). */
+int df_float_bits(BlccCodegen *g, BlccNode *n, unsigned long long *bits,
+    int *fsize);
+/* era §1 row 14 float/double storage: IEEE bytes iff the literal
+ * width matches the storage type; else the §1 LOUD. */
+void df_float_emit(BlccCodegen *g, const BlccTy *ty, BlccNode *init,
+    long sz, BlccBVec *out);
 int df_fold_ice(BlccCodegen *g, BlccNode *n, long *out);
 int df_root(BlccCodegen *g, const char *name, const char **sym, BlccNode **node);
 int df_member_off(BlccCodegen *g, const BlccTy *sty, const char *name, long *off, const BlccTy **ty);

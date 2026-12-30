@@ -210,9 +210,8 @@ void df_bytes(BlccCodegen *g, const BlccTy *ty0, BlccNode *init,
 		if (g->fail) {
 			return;
 		}
-		if (ty->kind == BLCC_TY_BUILTIN
-		    && (ty->bid == BLCC_B_FLOAT || ty->bid == BLCC_B_DOUBLE)) {
-			cg_ice(g, "floating initializer (T6c DEFERRED)");
+		if (init != 0 && init->kind == BLCC_AST_FLOAT_LIT) {
+			df_float_emit(g, ty, init, sz, out);
 			return;
 		}
 		if (init == 0) {
