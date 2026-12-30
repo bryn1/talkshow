@@ -30,6 +30,29 @@ static BlccNode *unwrap_func(BlccNode *ty)
 	return ty != 0 && ty->kind == BLCC_AST_FUNC_TYPE ? ty : 0;
 }
 
+/* A FUNC_DECL (sig table) is not a type node: ret in kids[0],
+ * params in kids[1..], body as the last kid when imm bit4
+ * (has_body) is set; variadic rides imm bit1. Synthesize the
+ * FUNC_TYPE shape the callable doors expect (ret, params;
+ * imm bit0 = variadic), sharing the decl's kid nodes. */
+static BlccNode *func_type_from_decl(BlccCodegen *g, BlccNode *fd)
+{
+	BlccNode *ft;
+	long last, i;
+
+	ft = blcc_ast_new(g->c, BLCC_AST_FUNC_TYPE, fd->file, fd->line,
+	    fd->col);
+	if (ft == 0) {
+		return 0;
+	}
+	last = (fd->imm & (1L << 4)) ? fd->n_kids - 1 : fd->n_kids;
+	for (i = 0; i < last; i++) {
+		blcc_ast_add(g->c, ft, fd->kids[i]);
+	}
+	ft->imm = (fd->imm >> 1) & 1;
+	return ft;
+}
+
 /* The AST type node of an expression, for the callable doors the
  * BlccTy view cannot carry (FUNC params ride the AST node only). */
 BlccNode *cg_expr_type_node(BlccCodegen *g, BlccNode *n)
@@ -57,6 +80,17 @@ BlccNode *cg_expr_type_node(BlccCodegen *g, BlccNode *n)
 		if (gi >= 0 && g->gl_node[gi]->n_kids > 0) {
 			return g->gl_node[gi]->kids[0];
 		}
+		/* extern function decl: not in the data-layer globals;
+		 * its FUNC_DECL rides the sig table. Without this,
+		 * `&f` / `(&f)(...)` and stmt-expr callees ending in
+		 * `&<func>` resolve to no type and ICE. */
+		{
+			BlccNode *fd = cg_sig_get(g, n->text);
+
+			if (fd != 0 && fd->kind == BLCC_AST_FUNC_DECL) {
+				return func_type_from_decl(g, fd);
+			}
+		}
 		return 0;
 	}
 	case BLCC_AST_UNARY: {
@@ -66,6 +100,12 @@ BlccNode *cg_expr_type_node(BlccCodegen *g, BlccNode *n)
 			in = cg_expr_type_node(g, n->kids[0]);
 			while (in != 0 && in->kind == BLCC_AST_QUALIFIED) {
 				in = in->kids[0];
+			}
+			if (in != 0 && in->kind == BLCC_AST_FUNC_TYPE) {
+				/* `*f` for a function designator f: the
+				 * operand already types as the FuncType
+				 * (e.g. `*(&f)`). */
+				return in;
 			}
 			return in != 0 && in->kind == BLCC_AST_PTR_TYPE
 			    ? in->kids[0] : 0;
