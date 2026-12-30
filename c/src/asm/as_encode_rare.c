@@ -136,6 +136,13 @@ int as_encode_special(AsAsm *a, AsInsn *in, int sec, long off,
         else { extern int as_emit_mem_reg(AsAsm*, const char*, int, int, long, unsigned char*, int*); if (as_emit_mem_reg(a, in->ops[0], 0, 4, off, buf, used) < 0) return -1; }
         *handled = 1; return 0;
     }
+    if (!strcmp(base, "frstor") || !strcmp(base, "fnsave")) {
+        if (in->nops != 1 || !is_mem_op(in->ops[0])) return -1;
+        buf[(*used)++] = 0xDD;
+        extern int as_emit_mem_reg(AsAsm*, const char*, int, int, long, unsigned char*, int*);
+        if (as_emit_mem_reg(a, in->ops[0], !strcmp(base, "frstor") ? 4 : 6, 4, off, buf, used) < 0) return -1;
+        *handled = 1; return 0;
+    }
     if (!strcmp(base, "fxrstorq") || !strcmp(base, "fxrstor")) {
         if (in->nops != 1) return -1;
         if (!strcmp(in->mnem, "fxrstorq")) { buf[(*used)++] = 0x48; }

@@ -1,0 +1,16 @@
+rc: Counter({0: 658, 2: 14})
+ok+sha: 42
+616 sha mismatch | ['arch_x86_boot_a20.c.i', 'arch_x86_boot_cmdline.c.i', 'arch_x86_boot_compressed_cmdline.c.i']
+2 ICE: codegen T6a: shape not ported: expression kind (T7a deferred) | ['fs_super.c.i', 'kernel_sched_idle.c.i']
+1 /home/claudecode/Blaha/.tmp/m8-build/.tmp/census_diag_out/arch_x86_events_core.c | ['arch_x86_events_core.c.i']
+1 ICE: codegen T6a: shape not ported: floating initializer (T6c DEFERRED) | ['arch_x86_kernel_fpu_bugs.c.i']
+1 ICE: codegen T6a: shape not ported: ident global (T7a deferred) | ['arch_x86_kernel_irq_32.c.i']
+1 /home/claudecode/Blaha/.tmp/m8-build/.tmp/census_diag_out/drivers_input_mouse_sy | ['drivers_input_mouse_synaptics.c.i']
+1 /home/claudecode/Blaha/.tmp/m8-build/.tmp/census_diag_out/drivers_tty_serial_825 | ['drivers_tty_serial_8250_8250_core.c.i']
+1 ICE: codegen T6a: shape not ported: binary untyped (T7a deferred) | ['drivers_tty_serial_8250_8250_port.c.i']
+1 /home/claudecode/Blaha/.tmp/m8-build/.tmp/census_diag_out/fs_devpts_inode.c.i.cl | ['fs_devpts_inode.c.i']
+1 /home/claudecode/Blaha/.tmp/m8-build/.tmp/census_diag_out/init_init_task.c.i.cle | ['init_init_task.c.i']
+1 ICE: codegen T6a: shape not ported: indirect call (T7) | ['kernel_events_core.c.i']
+1 ICE: codegen T6a: shape not ported: vla array type | ['kernel_workqueue.c.i']
+1 /home/claudecode/Blaha/.tmp/m8-build/.tmp/census_diag_out/lib_vsprintf.c.i.clean | ['lib_vsprintf.c.i']
+1 /home/claudecode/Blaha/.tmp/m8-build/.tmp/census_diag_out/mm_init-mm.c.i.clean.c | ['mm_init-mm.c.i']

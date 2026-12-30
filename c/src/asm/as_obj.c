@@ -100,12 +100,14 @@ int as_write_elf(AsAsm *a, unsigned char **out, size_t *out_len) {
      * label-definition item position; section symbols with no content
      * (first_content_item < 0) go first in shndx order */
     {
-        int loc_sym[AS_MAX_SYMBOLS], loc_pos[AS_MAX_SYMBOLS]; int nl = 0;
+        int *loc_sym = as_xrealloc(NULL, sizeof(int) * (a->nsyms + 1));
+        int *loc_pos = as_xrealloc(NULL, sizeof(int) * (a->nsyms + 1)); int nl = 0;
         for (int i = 0; i < a->nsyms; i++) if (!a->syms[i].is_section && a->syms[i].bind == 0 && a->syms[i].defined) {
             loc_sym[nl] = i; loc_pos[nl] = a->syms[i].create_item; nl++;
         }
 
-        int sec_sym[AS_MAX_SYMBOLS], sec_pos[AS_MAX_SYMBOLS]; int ns2 = 0;
+        int *sec_sym = as_xrealloc(NULL, sizeof(int) * (a->nsyms + 1));
+        int *sec_pos = as_xrealloc(NULL, sizeof(int) * (a->nsyms + 1)); int ns2 = 0;
         for (int si = 3; si < nsec; si++)
             for (int j = 0; j < a->nsyms; j++) if (a->syms[j].is_section && a->syms[j].ndx == si) { sec_sym[ns2] = j; sec_pos[ns2] = a->secs[si].first_content_item; ns2++; break; }
         for (int si = 0; si < 3 && si < nsec; si++)

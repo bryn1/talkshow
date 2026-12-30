@@ -7,7 +7,7 @@
 #include <string.h>
 
 #define AS_MAX_SECTIONS 128
-#define AS_MAX_SYMBOLS 8192
+#define AS_MAX_SYMBOLS 32768
 #define AS_MAX_LABELS 32768
 #define AS_MAX_ITEMS 262144
 
