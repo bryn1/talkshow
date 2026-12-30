@@ -262,19 +262,22 @@ BlccNode *parse_statement(BlccParser *p)
 			    "block");
 			return 0;
 		} else {
-			/* an unhandled keyword (the asm family — T7b
-			 * owns the arm): era falls through the starts_decl
-			 * test into the SAME wall. */
-			blcc_perr(p, t, "'declaration' in an unbraced "
-			    "statement \xe2\x80\x94 use a '{ ... }' "
-			    "block");
-			return 0;
+			/* Any OTHER keyword falls through to the
+			 * expression-statement tail below, as the
+			 * Python oracle does — e.g. `_Generic(...)`
+			 * as a bare statement (the seqcount
+			 * `if (...) __asm__` do-while bodies of the
+			 * T11pre34 census streams). A genuine
+			 * declaration still hits the wall above. */
+			goto stmt_tail; /* a non-declaration keyword:
+			                 * expression-statement tail */
 		}
 		if (st != 0) {
 			p->ft_run = 0;       /* a real statement resets */
 		}
 		return st;
 	}
+stmt_tail:
 	if (t->kind == BLCC_TOK_ID) {
 		Tok *nx = PEEK1();
 
