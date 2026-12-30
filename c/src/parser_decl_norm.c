@@ -39,6 +39,8 @@ BlccNode *pd_desig_tail(BlccNode *d);
 const char *pd_desig_field(BlccParser *p, BlccNode *d);
 long pd_desig_idx(BlccParser *p, BlccNode *node, const Tok *at);
 int pd_fam_slot_of(BlccNode *ty);
+BlccNode **pd_fam_fallback_slots(BlccParser *p, BlccNode *ty,
+    BlccNode *init, int *n);
 BlccNode **pd_init_slots(BlccParser *p, BlccNode *ty, int lit, int *n);
 int pd_find_field_slot(BlccParser *p, BlccNode **slots, int n,
                            BlccNode *ty, const char *name, const Tok *at,
@@ -372,7 +374,14 @@ BlccNode *pd_norm_init_c(BlccParser *p, BlccNode *ty_in,
 
 		slots = pd_init_slots(p, ty, lit, &n_slots);
 		if (slots == 0 || n_slots < 0) {
-			return init;     /* non-aggregate: as written */
+			/* a FAM struct with only non-FAM (or nested-
+			 * designator) designators still normalizes
+			 * (kernel_events, mm_init); a simple FAM
+			 * designator keeps the as-written law. */
+			slots = pd_fam_fallback_slots(p, ty, init, &n_slots);
+			if (slots == 0 || n_slots < 0) {
+				return init;     /* non-aggregate: as written */
+			}
 		}
 		/* n_slots is unbounded (wide perf-event structs exceed
 		 * 64 members); a fixed outc[64] smashed the stack. */

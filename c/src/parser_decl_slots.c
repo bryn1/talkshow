@@ -198,3 +198,100 @@ BlccNode *pd_merge_init(BlccParser *p, BlccNode *a, BlccNode *b,
 	}
 	return b;
 }
+
+/* ---- the designated-struct FAM fallback (parser_decl_norm arm) ------ */
+int pd_desig_code(const BlccNode *d);
+BlccNode *pd_desig_value(BlccNode *d);
+BlccNode *pd_desig_tail(BlccNode *d);
+const char *pd_desig_field(BlccParser *p, BlccNode *d);
+
+/* true when the node tree contains a DESIG (a nested designator). */
+static int pd_tree_has_desig(BlccNode *n)
+{
+	long i;
+
+	if (n == 0) {
+		return 0;
+	}
+	if (n->kind == BLCC_AST_DESIG) {
+		return 1;
+	}
+	for (i = 0; i < n->n_kids; i++) {
+		if (pd_tree_has_desig(n->kids[i])) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
+/* FAM-tolerant slot fallback for the DESIGNATED struct arm: pd_init_slots
+ * returns the §2.13 None posture when a member is unsizable, so a FAM
+ * struct (kernel_events __empty_callchain: `{ .nr = 0, }`) would leak a
+ * raw Desig to the data layer. Build slots keeping sized members,
+ * bitfields and the FAM, skipping width-0 pads; any other unsizable
+ * member (anonymous inner struct, incomplete member) is kept too — an
+ * undesignated slot zero-fills, a designated one recurses into its
+ * type. Returns 0 when the struct is not a plain struct, the tag has
+ * no stored members, or an initializer designates the FAM member with
+ * a SIMPLE value (the era parse-level law keeps a FAM designator raw
+ * for the data layer's placement; a nested-designator FAM value, e.g.
+ * the init_mm cpu_bitmap range run, still normalizes). */
+BlccNode **pd_fam_fallback_slots(BlccParser *p, BlccNode *ty,
+    BlccNode *init, int *n)
+{
+	BlccNode *u = blcc_unqual(ty);
+	int n_m = 0, i, k = 0;
+	BlccNode **m, **keep;
+	const char *fam_name = 0;
+
+	*n = -1;
+	if (u == 0 || u->kind != BLCC_AST_STRUCT_TYPE || u->imm) {
+		return 0;
+	}
+	m = blcc_tag_members(p, u->text, &n_m);
+	if (m == 0 || n_m == -1) {
+		return 0;
+	}
+	keep = blcc_arena_alloc(&p->c->arena,
+	    sizeof(BlccNode *) * (size_t)(n_m + 1));
+	if (keep == 0) {
+		return 0;
+	}
+	for (i = 0; i < n_m; i++) {
+		BlccNode *mt = m[i]->kids[0];
+
+		if (m[i]->imm == 1) {
+			continue;
+		}
+		if (m[i]->imm > 1 || blcc_csize(p, mt) >= 0) {
+			keep[k++] = m[i];
+			continue;
+		}
+		if (pd_fam_slot_of(mt)) {
+			fam_name = m[i]->text;
+		}
+		keep[k++] = m[i];
+	}
+	if (fam_name != 0) {
+		for (i = 0; i < (int)init->n_kids; i++) {
+			const char *fname;
+			BlccNode *rest, *value;
+
+			if (init->kids[i]->kind != BLCC_AST_DESIG
+			    || pd_desig_code(init->kids[i]) != 0) {
+				continue;
+			}
+			fname = pd_desig_field(p, init->kids[i]);
+			if (fname == 0 || strcmp(fname, fam_name) != 0) {
+				continue;
+			}
+			rest = pd_desig_tail(init->kids[i]);
+			value = rest != 0 ? rest : pd_desig_value(init->kids[i]);
+			if (!pd_tree_has_desig(value)) {
+				return 0;
+			}
+		}
+	}
+	*n = k;
+	return keep;
+}

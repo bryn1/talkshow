@@ -30,6 +30,22 @@ extern BlccSym *blcc_define(BlccParser *p, const char *name, int kind,
 extern void blcc_tag_store(BlccParser *p, const char *ident, BlccNode **m,
     int m_n);
 
+/* Seed the fold shell from every STRUCT_DECL inside a function body
+ * (era compile() shares the parser's struct_tags over the whole TU).
+ * Pending STRUCT_DECLs minted inside a block ride INSIDE that block, so
+ * the top-level walk below never sees them — without this, an anon
+ * struct in a function-scope sizeof (the __param perm chain) misses
+ * the fold and a static initializer goes §4-LOUD. */
+static int cg_seed_body_tags(BlccNode *n, void *ud)
+{
+	BlccCodegen *g = (BlccCodegen *)ud;
+
+	if (n->kind == BLCC_AST_STRUCT_DECL && (n->imm & 1) != 0) {
+		blcc_tag_store(g->fp, n->text, n->kids, (int)n->n_kids);
+	}
+	return 0;
+}
+
 /* ---- the TU face (era compile()) ------------------------------------ */
 
 
@@ -351,6 +367,7 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 				blcc_define(g->fp, d->text, BLCC_SYM_FN,
 				    d->kids[0], 0, 0, 0);
 			}
+			(void)blcc_ast_walk(d, cg_seed_body_tags, g);
 			if (d->imm & (1L << 4)) {
 				for (j = 0; j < n_def; j++) {
 					if (strcmp(defname[j], d->text) == 0) {
