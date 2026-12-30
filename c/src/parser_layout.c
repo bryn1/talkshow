@@ -181,17 +181,48 @@ long blcc_csize(BlccParser *p, BlccNode *ty)
 			return best;
 		}
 		{
-			long off = 0, a;
+			long bit = 0, a;
+			int packed = blcc_tag_packed(p, ty->text);
 
 			for (i = 0; i < n; i++) {
 				BlccNode *w = m[i];
-				long msz, mal, o;
+				long msz, mal, o, ub, wb;
 
-				if (w->imm == 1) {
-					continue;   /* :0 pad consumes nothing */
-				}
 				if (w->imm > 0) {
-					off += (w->imm - 1 + 7) / 8;
+					/* §1 row 12 fold mirror of
+					 * TypeMap._struct_layout (W-F):
+					 * ONE bit cursor — packed runs
+					 * bit-contiguous, unpacked
+					 * relocates to the next declared
+					 * unit when a field overflows
+					 * it; :0 pads to the next unit.
+					 * The old arm rounded EVERY field
+					 * to whole bytes ({u8 a:6,b:1,c:1}
+					 * sized 3, gcc 1 — the
+					 * prefix_info class). */
+					if (w->kids[0]->kind
+					    != BLCC_AST_BUILTIN_TYPE) {
+						return -1;
+					}
+					ub = blcc_type_size_of(w->kids[0]->text) * 8;
+					if (ub <= 0) {
+						return -1;
+					}
+					wb = w->imm - 1;
+					if (wb == 0) {
+						if (bit % ub) {
+							bit = (bit / ub + 1) * ub;
+						}
+						continue;
+					}
+					if (!packed) {
+						long base = (bit / ub) * ub;
+
+						if (bit + wb > base + ub) {
+							bit = base + ub;
+						}
+					}
+					bit += wb;
 					continue;
 				}
 				if (w->kids[0]->kind == BLCC_AST_ARRAY_TYPE
@@ -205,14 +236,18 @@ long blcc_csize(BlccParser *p, BlccNode *ty)
 				if (msz < 0 || mal <= 0) {
 					return -1;
 				}
-				o = (off + mal - 1) / mal * mal;
-				off = o + msz;
+				if (packed) {
+					mal = 1;
+				}
+				o = (bit + 7) / 8;
+				o = (o + mal - 1) / mal * mal;
+				bit = (o + msz) * 8;
 			}
 			a = blcc_calign(p, ty);
 			if (a <= 0) {
 				a = 1;
 			}
-			return (off + a - 1) / a * a;
+			return ((bit + 7) / 8 + a - 1) / a * a;
 		}
 	}
 	return -1;

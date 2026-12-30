@@ -166,6 +166,17 @@ const BlccTy *cg_scalar_ty(BlccCodegen *g, BlccNode *n, int *known)
 		if (fd != 0) {
 			return cg_conv_ty(g, fd->kids[0]);
 		}
+		/* __builtin_va_arg(ap, TYPE): the value type IS the
+		 * TYPE argument (kids[2] — the codegen_call_builtin
+		 * arm's layout); dereferencing it (`*__builtin_va_arg
+		 * (args, int *) = ...`, the %n arm) types through
+		 * here, and without it cg_expr_ty answers 0 and the
+		 * assign ICEs (T11-pre49). */
+		if (n->n_kids >= 3 && n->kids[0]->kind == BLCC_AST_IDENT
+		    && n->kids[0]->text != 0
+		    && strcmp(n->kids[0]->text, "__builtin_va_arg") == 0) {
+			return cg_conv_ty(g, n->kids[2]);
+		}
 		/* era _ty Call INTRINSIC_FOLDS (undeclared spellings):
 		 * bswap/ctz/clz/ffs answer int, bswap64 unsigned long —
 		 * the codegen builtin_bit arms' result types. */
