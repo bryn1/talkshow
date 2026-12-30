@@ -117,7 +117,30 @@ BlccNode *pd_complete_unsized(BlccParser *p, BlccNode *ty,
 	if (n < 0) {
 		return ty;
 	}
-	return size_node(p, ty, n);
+	{
+		BlccNode *base = blcc_unqual(ty);
+		BlccNode *arr = size_node(p, base, n);
+
+		if (arr == 0 || base == ty) {
+			return arr != 0 ? arr : ty;
+		}
+		/* qualified typedef array (`const match_table_t []`):
+		 * size the ARRAY node itself, then re-wrap the
+		 * qualifier — sizing `ty` directly nested the sized
+		 * array inside a second (INCOMPLETE) array. */
+		{
+			BlccNode *q = blcc_ast_new(p->c,
+			    BLCC_AST_QUALIFIED, 0, ty->line, ty->col);
+
+			if (q == 0) {
+				return arr;
+			}
+			q->text = ty->text;
+			q->imm = ty->imm;
+			blcc_ast_add(p->c, q, arr);
+			return q;
+		}
+	}
 }
 
 /* W18 D3 designated-row completion: char rows[][N] sized from the

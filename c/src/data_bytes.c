@@ -15,6 +15,35 @@
 
 extern int strcmp(const char *a, const char *b);
 
+/* leaf count (era _leaf_count): brace lists recurse, strings count
+ * their NUL, anything else is one leaf. */
+static long df_leaf_count(BlccNode *it)
+{
+	long t = 0;
+	int i;
+
+	if (it->kind == BLCC_AST_INIT_LIST) {
+		for (i = 0; i < it->n_kids; i++)
+			t += df_leaf_count(it->kids[i]);
+	} else if (it->kind == BLCC_AST_STR_LIT) {
+		t += (long)it->len + 1;
+	} else {
+		t += 1;
+	}
+	return t;
+}
+
+/* member type by layout-slot name (recurses into anonymous nests);
+ * lay.slots vs sd->ms counts drift by one (task_struct 119 vs 120),
+ * so named slots must not be read by index. */
+static const BlccTy *df_member_ty(BlccCodegen *g, BlccSD *sd, int i,
+                                  const char *name)
+{
+	const BlccTy *m = name != 0 ? cg_sd_member(g, sd, name) : 0;
+
+	return m != 0 ? m : (i >= 0 && i < sd->n ? sd->ms[i].ty : 0);
+}
+
 /* ---- the one bytes engine (era _bytes_of, ctx "global") -------------- */
 void df_bytes(BlccCodegen *g, const BlccTy *ty0, BlccNode *init,
               BlccNode *at, BlccBVec *out)
@@ -293,13 +322,16 @@ void df_bytes(BlccCodegen *g, const BlccTy *ty0, BlccNode *init,
 			long sl = (long)init->len;
 			long raw = sl + 1;
 
+			if (ty->arrkind != BLCC_ARR_OK) {
+				n = sl + 1;       /* [] sized by the string */
+			}
 			if (ty->arrkind == BLCC_ARR_OK && sl > n) {
 				df_err_set(g, init, cg_fmt(c,
 				    "string initializer longer than char[%ld] "
 				    "(§4)", n), "initializer");
 				return;
 			}
-			if (ty->arrkind == BLCC_ARR_OK && raw > n) {
+			if (raw > n) {
 				raw = n;               /* exact fit: no terminator */
 			}
 			for (k = 0; k < (int)raw; k++) {
@@ -333,6 +365,27 @@ void df_bytes(BlccCodegen *g, const BlccTy *ty0, BlccNode *init,
 		}
 		plan.v.e = 0; plan.v.n = plan.v.cap = 0;
 		plan.it = 0; plan.n_it = plan.cap_it = 0;
+		if (ty->arrkind == BLCC_ARR_INCOMPLETE && n_items > 0) {
+			/* era _sized_array_decl: a [] array reaching here
+			 * (compound literal, qualified typedef) is sized
+			 * from its initializer, never 0. */
+			long lc = 0, capn;
+			int i, allw = 1;
+
+			for (i = 0; i < n_items; i++) {
+				lc += df_leaf_count(items[i]);
+				if (df_untype(ty->inner)->kind == BLCC_TY_ARRAY
+				    && !whole_elem(df_untype(ty->inner),
+				        items[i]))
+					allw = 0;
+			}
+			n = n_items;
+			capn = leaf_cap(df_untype(ty->inner));
+			if (!allw && capn > 0)
+				n = (lc + capn - 1) / capn;
+			ty = blcc_ty_array(c, ty->inner, n, BLCC_ARR_OK,
+			    ty->file, ty->line, ty->col);
+		}
 		used = df_fill_plan(g, ty, items, n_items, &plan);
 		if (used < 0) {
 			return;
@@ -465,7 +518,8 @@ void df_bytes(BlccCodegen *g, const BlccTy *ty0, BlccNode *init,
 						const BlccTy *ie =
 						    df_untype(
 						        df_untype(
-						            sd->ms[i].ty)
+						            df_member_ty(g, sd, i,
+						                lay.slots[i].name))
 						        ->inner);
 						const BlccTy *fty =
 						    blcc_ty_array(c, ie,
@@ -489,7 +543,8 @@ void df_bytes(BlccCodegen *g, const BlccTy *ty0, BlccNode *init,
 					continue;
 				}
 				{
-					const BlccTy *mty = sd->ms[i].ty;
+					const BlccTy *mty = df_member_ty(g,
+					    sd, i, lay.slots[i].name);
 
 					df_bytes(g, mty, items[i], at, out);
 					if (g->fail) {
