@@ -252,7 +252,7 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 	const char *save_ep;
 	const BlccTy *save_ret, *save_sret;
 	BlccLoc *save_loc;
-	int save_nloc, save_loops, save_rn, save_lab_n, save_imm_n;
+	int save_nloc, save_loops, save_rn, save_lab_n, save_imm_n, save_inl_arg, save_inl_arg_n;
 	BlccLoop save_loops_arr[16];
 	long frame_save;
 	char *renames[32];
@@ -287,6 +287,11 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 	save_loops = g->n_loops;
 	memcpy(save_loops_arr, g->loops, sizeof(BlccLoop) * (size_t)save_loops);
 	save_rn = g->inl_n;
+	save_inl_arg = g->inl_arg;
+	save_inl_arg_n = g->inl_arg_n;
+	/* Rename entries added by THIS splice start at the saved
+	 * inl_n; arg emission must not see them (see param loop). */
+	g->inl_arg_n = g->inl_n;
 	save_lab_n = g->inl_lab_n;
 	save_imm_n = g->inl_imm_n;
 	frame_save = g->frame;
@@ -355,7 +360,9 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 				g->inl_imm_n++;
 			}
 		}
+		g->inl_arg = 1; /* arg expr: caller scope (see codegen_value.c) */
 		cg_expr(g, arg);
+		g->inl_arg = 0;
 		if (g->fail) {
 			goto done;
 		}
@@ -407,6 +414,8 @@ done:
 	memcpy(g->loops, save_loops_arr, sizeof(BlccLoop) * (size_t)save_loops);
 	g->n_loops = save_loops;
 	g->inl_n = save_rn;
+	g->inl_arg = save_inl_arg;
+	g->inl_arg_n = save_inl_arg_n;
 	g->inl_lab_n = save_lab_n;
 	g->inl_imm_n = save_imm_n;
 	(void)frame_save; /* frame grows monotonically, era law */

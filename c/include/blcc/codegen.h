@@ -222,6 +222,11 @@ typedef struct BlccCodegen {
 	const char **inl_from;
 	const char **inl_to;
 	int inl_n, inl_base;
+	int inl_arg; /* 1 while a splice emits a caller arg: arg
+	 * expressions resolve in caller scope, never via the
+	 * splice rename table (codegen_inl.c param loop). */
+	int inl_arg_n; /* inl_n at arg entry: rename entries below
+	 * this belong to OUTER splices and stay visible. */
 	const char **inl_active;
 	int inl_active_n;
 	/* T11-pre24 asm imm-map (era _inl_imm): param -> folded caller

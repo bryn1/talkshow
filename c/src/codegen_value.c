@@ -36,8 +36,12 @@ const BlccLoc *cg_loc_find(BlccCodegen *g, const char *name)
 				 * appended per splice (never reset),
 				 * so a stale same-name mapping from
 				 * an earlier splice must not shadow
-				 * the current one. */
-				for (j = g->inl_n - 1; j >= 0; j--) {
+				 * the current one. During arg emission
+				 * only OUTER splices' entries (j <
+				 * inl_arg_n) may rename: this splice's
+				 * params are not in scope for its args. */
+				int jtop = g->inl_arg ? g->inl_arg_n : g->inl_n;
+				for (j = jtop - 1; j >= 0; j--) {
 					if (strcmp(g->inl_from[j],
 					    name) == 0) {
 						return cg_loc_find(g,
@@ -48,7 +52,9 @@ const BlccLoc *cg_loc_find(BlccCodegen *g, const char *name)
 			return &g->loc[i];
 		}
 	}
-	for (j = g->inl_n - 1; j >= 0; j--) {
+	/* No direct hit: rename lookup, same outer-only bound
+	 * during arg emission as the pre-splice-hit case. */
+	for (j = (g->inl_arg ? g->inl_arg_n : g->inl_n) - 1; j >= 0; j--) {
 		if (strcmp(g->inl_from[j], name) == 0) {
 			return cg_loc_find(g, g->inl_to[j]);
 		}
