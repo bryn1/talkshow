@@ -41,6 +41,49 @@ void cg_panic(const char *what)
 	sh_exit(2); /* §4.1 halt contract: the ICE tier; never returns */
 }
 
+/* T11-pre37: name->table-entry memo (direct-mapped, gen-gated).
+ * The gl/sig/static finders scan TU-wide tables per IDENT; the
+ * 704 KB-line expressions repeat the same few names, so a
+ * 512-slot direct map turns those scans into O(1) hits. */
+static unsigned long nc_hash(const char *s)
+{
+	unsigned long h = 1469598103934665603UL;
+
+	while (*s != 0) {
+		h ^= (unsigned char)*s++;
+		h *= 1099511628211UL;
+	}
+	return h;
+}
+
+int cg_nc_get(BlccCodegen *g, const char *name, int kind, long *out)
+{
+	struct BlccNameCache *e;
+
+	if (name == 0)
+		return 0;
+	e = &g->nc[nc_hash(name) & 511UL];
+	if (e->gen == g->nc_gen && e->kind == kind && e->name != 0
+	    && strcmp(e->name, name) == 0) {
+		*out = e->val;
+		return 1;
+	}
+	return 0;
+}
+
+void cg_nc_put(BlccCodegen *g, const char *name, int kind, long val)
+{
+	struct BlccNameCache *e;
+
+	if (name == 0)
+		return;
+	e = &g->nc[nc_hash(name) & 511UL];
+	e->name = name;
+	e->kind = kind;
+	e->val = val;
+	e->gen = g->nc_gen;
+}
+
 /* ---- arena vectors of arena strings (era out / fn.lines lists) ----- */
 
 void cg_vec_add(BlccCtx *c, char ***vec, int *n, int *cap, const char *s)

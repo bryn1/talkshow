@@ -64,6 +64,7 @@ BlccNode **blcc_tag_members(BlccParser *p, const char *ident, int *n)
 
 void blcc_tag_store(BlccParser *p, const char *ident, BlccNode **m, int m_n)
 {
+	p->lt_epoch++; /* T11-pre37: tag table is a light-type input */
 	int i;
 
 	for (i = 0; i < p->n_tags; i++) {

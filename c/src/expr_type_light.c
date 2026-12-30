@@ -1,4 +1,7 @@
 /*
+ * reason: the light type mirror walk plus its T11-pre37 memo table
+ * (the walk arms and the cache share the one node->type law);
+ * split scheduled: memo helpers to a parser_int sibling.
  * c/src/expr_type_light.c — the light type-of-expression mirror walk (parser_core.py:1164-1683; None-safe, the §2.12 safe direction: never a guessed type) (MC 13792 phase 2 / card 13841 — the post-T5 hygiene sweep HY2: the §3 PARSER-SEMA row's scheduled concern split; the moves are byte-faithful, zero behavior change).
  * §3 law: files not named never exist — DESIGN-v2 §3 PARSER-SEMA row
  * names this TU and its concern; the row's internal shared surface rides
@@ -51,8 +54,89 @@ extern int strcmp(const char *a, const char *b);
  * arms stand in the era shape; disclosed (evidence ledger).
  * ==================================================================== */
 
-/* expr_type (parser_core.py:1164): the light type-of-expression. */
+/* expr_type (parser_core.py:1164): the light type-of-expression.
+ * Memoized (T11-pre37): the fold re-types the same subexpression
+ * through several promo/cmp passes, and on deeply nested constant
+ * expressions that re-walk is quadratic in nesting depth, minting a
+ * fresh type node per visit. The cache keys on the (stable) node
+ * pointer plus the scope-table epoch + light_sizeof gate; recursion
+ * goes through the wrapper, so shared subtrees hit once. */
+static BlccNode *blcc_expr_type_light_slow(BlccParser *p,
+    const BlccNode *node);
+
 BlccNode *blcc_expr_type_light(BlccParser *p, const BlccNode *node)
+{
+	BlccNode *r;
+	struct BlccTyCache *c;
+	unsigned long h;
+	long i;
+
+	if (node == 0)
+		return 0;
+	if (p->lt_cache == 0) {
+		p->lt_cap = 8192;
+		p->lt_cache = blcc_arena_alloc(&p->c->arena,
+		    sizeof(*p->lt_cache) * (size_t)p->lt_cap);
+		if (p->lt_cache == 0)
+			return blcc_expr_type_light_slow(p, node);
+	}
+	h = ((unsigned long)(const char *)node >> 4) & (unsigned long)(p->lt_cap - 1);
+	for (i = 0; i < p->lt_cap; i++) {
+		c = &p->lt_cache[(h + (unsigned long)i) & (unsigned long)(p->lt_cap - 1)];
+		if (!c->used)
+			break;
+		if (c->key == node && c->epoch == p->lt_epoch
+		    && c->ls == p->light_sizeof)
+			return (BlccNode *)c->val;
+	}
+	if (i == p->lt_cap) {
+		/* Full: grow and rehash (T11-pre37 — a fixed cap
+		 * silently stopped memoizing on the 704 KB lines,
+		 * whose ASTs exceed any small table). */
+		struct BlccTyCache *nc;
+		long ncaps, j;
+		if (p->lt_cap >= (1L << 20))
+			return blcc_expr_type_light_slow(p, node);
+		ncaps = p->lt_cap * 2;
+		nc = blcc_arena_alloc(&p->c->arena,
+		    sizeof(*nc) * (size_t)ncaps);
+		if (nc == 0)
+			return blcc_expr_type_light_slow(p, node);
+		for (j = 0; j < p->lt_cap; j++) {
+			struct BlccTyCache *e = &p->lt_cache[j];
+			unsigned long hh;
+			long k;
+			if (!e->used)
+				continue;
+			hh = ((unsigned long)(const char *)e->key >> 4)
+			    & (unsigned long)(ncaps - 1);
+			for (k = 0; k < ncaps; k++) {
+				struct BlccTyCache *d = &nc[(hh + (unsigned long)k)
+				    & (unsigned long)(ncaps - 1)];
+				if (!d->used) {
+					d->key = e->key;
+					d->val = e->val;
+					d->epoch = e->epoch;
+					d->ls = e->ls;
+					d->used = 1;
+					break;
+				}
+			}
+		}
+		p->lt_cache = nc;
+		p->lt_cap = ncaps;
+		return blcc_expr_type_light(p, node);
+	}
+	r = blcc_expr_type_light_slow(p, node);
+	c->key = node;
+	c->val = r;
+	c->epoch = p->lt_epoch;
+	c->ls = p->light_sizeof;
+	c->used = 1;
+	return r;
+}
+
+static BlccNode *blcc_expr_type_light_slow(BlccParser *p, const BlccNode *node)
 {
 	BlccNode *ty, *ot;
 	BlccSym *sym;

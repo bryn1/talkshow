@@ -27,12 +27,17 @@ static BlccNode *vinit(BlccNode *vd)
 int df_gl_find(BlccCodegen *g, const char *name)
 {
 	int i;
+	long v;
 
+	if (cg_nc_get(g, name, 0, &v))
+		return (int)v;
 	for (i = 0; i < g->n_gl; i++) {
 		if (strcmp(g->gl_name[i], name) == 0) {
+			cg_nc_put(g, name, 0, i);
 			return i;
 		}
 	}
+	cg_nc_put(g, name, 0, -1);
 	return -1;
 }
 
@@ -91,6 +96,7 @@ void df_gl_reg(BlccCodegen *g, BlccNode *d)
 	g->gl_name[g->n_gl] = d->text;
 	g->gl_node[g->n_gl] = d;
 	g->n_gl++;
+	g->nc_gen++; /* T11-pre37: name memo */
 }
 
 /* ---- the §6 const law (era _is_const_obj: the RAW type walk) --------- */

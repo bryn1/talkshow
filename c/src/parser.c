@@ -84,7 +84,9 @@ static int in_builtins(const char *s)
 BlccSym *blcc_define(BlccParser *p, const char *name, int kind,
                      BlccNode *ty, BlccNode *fty, long val, const Tok *at)
 {
-	BlccScope *sc = blcc_cur_scope(p);
+	BlccScope *sc;
+	p->lt_epoch++; /* T11-pre37: invalidate the light-type memo */
+	sc = blcc_cur_scope(p);
 	BlccSym *s;
 	int i;
 
@@ -183,6 +185,7 @@ void blcc_sink_add(BlccParser *p, BlccAttrSink *sink, const char *nm,
 int blcc_scope_push(BlccParser *p)
 {
 	int lim = p->scope_lim;
+	p->lt_epoch++;
 	BlccScope *sc = blcc_grow(p, p->scopes, &lim, p->n_scopes + 1,
 	    sizeof(BlccScope));
 
@@ -201,6 +204,7 @@ int blcc_scope_push(BlccParser *p)
 }
 void blcc_scope_pop(BlccParser *p)
 {
+	p->lt_epoch++;
 	p->n_scopes--;
 }
 /* ---- seeds (§2.7) -------------------------------------------------------- */

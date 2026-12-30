@@ -1,7 +1,9 @@
+/* reason: the line parser plus the T11-pre37 name->index hash
+ * tables for syms/labels (one finder home, indexed once per
+ * as_encode_all); split scheduled: index helpers to asm_int sibling. */
 #include "blcc/asm.h"
 #include "blcc/asm_int.h"
 #include <ctype.h>
-#include <stdio.h>
 
 /* Line parser: strips comments (#, C-style), splits on ';', peels
  * leading `label:` prefixes, and records items. Structural directives
@@ -49,29 +51,106 @@ static void switch_section(AsAsm *a, int idx) {
     if (a->secs[idx].first_switch_item < 0) a->secs[idx].first_switch_item = a->nitems;
 }
 
+/* T11-pre37: name->index hash chains for syms/labels, built once
+ * per as_encode_all (parse runs before the build and falls back to
+ * the linear scans below). */
+static int *g_sym_head, *g_sym_next, *g_lbl_head, *g_lbl_next;
+static int g_indexed;
+
+static unsigned long idx_hash(const char *s) {
+    unsigned long h = 1469598103934665603UL;
+    while (*s) { h ^= (unsigned char)*s++; h *= 1099511628211UL; }
+    return h;
+}
+
+void as_build_label_index(AsAsm *a) {
+    g_sym_head = as_xrealloc(NULL, sizeof(int) * 4096);
+    g_sym_next = as_xrealloc(NULL, sizeof(int) * AS_MAX_SYMBOLS);
+    g_lbl_head = as_xrealloc(NULL, sizeof(int) * 4096);
+    g_lbl_next = as_xrealloc(NULL, sizeof(int) * (a->nlabels + 1));
+    for (int i = 0; i < 4096; i++) { g_sym_head[i] = -1; g_lbl_head[i] = -1; }
+    for (int i = 0; i < a->nsyms; i++) {
+        int b = (int)(idx_hash(a->syms[i].name) & 4095UL);
+        g_sym_next[i] = g_sym_head[b]; g_sym_head[b] = i;
+    }
+    for (int i = 0; i < a->nlabels; i++) {
+        int b = (int)(idx_hash(a->labels[i].name) & 4095UL);
+        g_lbl_next[i] = g_lbl_head[b]; g_lbl_head[b] = i;
+    }
+    g_indexed = 1;
+}
+
 int as_lookup_sym(AsAsm *a, const char *name) {
-    for (int i = 0; i < a->nsyms; i++)
-        if (!strcmp(a->syms[i].name, name)) return i;
+    if (g_indexed) {
+        int b = (int)(idx_hash(name) & 4095UL);
+        for (int i = g_sym_head[b]; i >= 0; i = g_sym_next[i])
+            if (!strcmp(a->syms[i].name, name)) return i;
+    } else {
+        for (int i = 0; i < a->nsyms; i++)
+            if (!strcmp(a->syms[i].name, name)) return i;
+    }
     if (a->nsyms >= AS_MAX_SYMBOLS) { as_fail(a, "too many symbols"); return -1; }
     AsSym *s = &a->syms[a->nsyms];
     memset(s, 0, sizeof *s); strncpy(s->name, name, sizeof s->name - 1);
     s->ndx = -1; s->create_item = a->nitems;
-    return a->nsyms++;
+    int idx = a->nsyms++;
+    if (g_indexed) {
+        int b = (int)(idx_hash(name) & 4095UL);
+        g_sym_next[idx] = g_sym_head[b]; g_sym_head[b] = idx;
+    }
+    return idx;
 }
 
 int as_find_label(AsAsm *a, const char *name, int numeric) {
+    if (g_indexed) {
+        int b = (int)(idx_hash(name) & 4095UL);
+        for (int i = g_lbl_head[b]; i >= 0; i = g_lbl_next[i])
+            if (a->labels[i].numeric == numeric && !strcmp(a->labels[i].name, name))
+                return i;
+        return -1;
+    }
     for (int i = 0; i < a->nlabels; i++)
         if (a->labels[i].numeric == numeric && !strcmp(a->labels[i].name, name))
             return i;
     return -1;
 }
 
+int as_nearest_label(AsAsm *a, const char *name, int cur_item) {
+    int best = -1;
+    long bestd = -1;
+    if (g_indexed) {
+        int b = (int)(idx_hash(name) & 4095UL);
+            for (int i = g_lbl_head[b]; i >= 0; i = g_lbl_next[i]) {
+            if (a->labels[i].numeric || strcmp(a->labels[i].name, name)) continue;
+            long d = labs((long)a->labels[i].item_no - (long)cur_item);
+            if (bestd < 0 || d < bestd) { bestd = d; best = i; }
+        }
+    } else {
+        for (int i = 0; i < a->nlabels; i++)
+            if (a->labels[i].numeric == 0 && !strcmp(a->labels[i].name, name)) {
+                long d = labs((long)a->labels[i].item_no - (long)cur_item);
+                if (bestd < 0 || d < bestd) { bestd = d; best = i; }
+            }
+    } return best;
+}
+
 int as_find_numref(AsAsm *a, int num, char dir, long cur_off, int cur_sec) {
     char nm[8]; snprintf(nm, sizeof nm, "%d", num);
     (void)cur_off; (void)cur_sec;
     int best = -1; long best_dist = -1;
-
-
+    if (g_indexed) {
+        int b = (int)(idx_hash(nm) & 4095UL);
+        for (int i = g_lbl_head[b]; i >= 0; i = g_lbl_next[i]) {
+            AsLabel *l = &a->labels[i];
+            if (!l->numeric || strcmp(l->name, nm)) continue;
+            long d = (long)l->item_no - (long)a->cur_item;
+            if (dir == 'b' ? d <= 0 : d >= 0) {
+                long dist = dir == 'b' ? -d : d;
+                if (best < 0 || dist < best_dist) { best = i; best_dist = dist; }
+            }
+        }
+        return best;
+    }
     for (int i = 0; i < a->nlabels; i++) {
         AsLabel *l = &a->labels[i];
         if (!l->numeric || strcmp(l->name, nm)) continue;

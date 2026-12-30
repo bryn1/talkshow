@@ -125,16 +125,38 @@ char *pp_ltoa(BlccCtx *c, long v)
 	return out;
 }
 
+/* Arena-top extension law (lexer tok_push precedent, T11-pre37):
+ * the arena is bump-only, so a copy-doubling growth abandons the
+ * superseded array (~1x final cap per vec). Extend in place when
+ * the array sits at the arena top; otherwise grow x4 (superseded
+ * waste <= cap/3). */
+static int arena_top_extend(BlccCtx *c, const void *v, long cap,
+			    long ncap, size_t esz)
+{
+	if (v == 0 || (char *)v + (size_t)cap * esz != (char *)c->arena.cur)
+		return 0;
+	if ((long)(ncap - cap) * (long)esz > (long)(c->arena.end - c->arena.cur))
+		return 0;
+	c->arena.cur += (long)(ncap - cap) * (long)esz;
+	return 1;
+}
+
 static void grow_tv(BlccCtx *c, PpTokVec *a)
 {
-	long ncap = a->cap ? a->cap * 2 : 8;
-	const char **nv = blcc_arena_alloc(&c->arena,
-	    (size_t)ncap * sizeof(const char *));
+	long ncap = a->cap ? a->cap * 4 : 8;
 	long i;
-	for (i = 0; i < a->n; i++)
-		nv[i] = a->v[i];
-	a->v = nv;
-	a->cap = ncap;
+	if (arena_top_extend(c, a->v, a->cap, ncap, sizeof(const char *))) {
+		a->cap = ncap;
+		return;
+	}
+	{
+		const char **nv = blcc_arena_alloc(&c->arena,
+		    (size_t)ncap * sizeof(const char *));
+		for (i = 0; i < a->n; i++)
+			nv[i] = a->v[i];
+		a->v = nv;
+		a->cap = ncap;
+	}
 }
 
 void pp_tv_push(BlccCtx *c, PpTokVec *a, const char *s)
@@ -159,17 +181,21 @@ void pp_iv_push(BlccCtx *c, PpItVec *a, const char *tok,
                 const char **ex, long nex)
 {
 	if (a->n == a->cap) {
-		long ncap = a->cap ? a->cap * 2 : 8;
-		PpItem *nv = blcc_arena_alloc(&c->arena,
-		    (size_t)ncap * sizeof(PpItem));
+		long ncap = a->cap ? a->cap * 4 : 8;
 		long i;
-		for (i = 0; i < a->n; i++) {
-			nv[i].tok = a->v[i].tok;
-			nv[i].ex = a->v[i].ex;
-			nv[i].nex = a->v[i].nex;
+		if (arena_top_extend(c, a->v, a->cap, ncap, sizeof(PpItem))) {
+			a->cap = ncap;
+		} else {
+			PpItem *nv = blcc_arena_alloc(&c->arena,
+			    (size_t)ncap * sizeof(PpItem));
+			for (i = 0; i < a->n; i++) {
+				nv[i].tok = a->v[i].tok;
+				nv[i].ex = a->v[i].ex;
+				nv[i].nex = a->v[i].nex;
+			}
+			a->v = nv;
+			a->cap = ncap;
 		}
-		a->v = nv;
-		a->cap = ncap;
 	}
 	a->v[a->n].tok = tok;
 	a->v[a->n].ex = ex;

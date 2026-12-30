@@ -1,7 +1,9 @@
+/* reason: the sizing/emit fixpoint plus its T11-pre37 label
+ * indexes (by-item and by-name); split scheduled: index builders
+ * to an asm_int sibling. */
 #include "blcc/asm.h"
 #include "blcc/asm_int.h"
 #include <ctype.h>
-#include <stdio.h>
 /* Encode passes: sizing, directive handling, and as_encode_all. */
 int as_size_insn(AsAsm *a, AsInsn *in, int sec, long off, int *sz) {
     unsigned char buf[64]; int used = 0;
@@ -176,11 +178,57 @@ static void handle_directive(AsAsm *a, AsItem *it, long *pos, int sec_idx) {
     }
 }
 
+/* T11-pre37: label indexes built once per as_encode_all (the
+ * per-item/per-branch linear scans over a->labels were O(items *
+ * labels) — minutes on the 49 MB radix-tree asm). */
+static int *g_by_item;
+static int *g_name_head, *g_name_next;
+
+static unsigned long lbl_hash(const char *s) {
+    unsigned long h = 1469598103934665603UL;
+    while (*s) { h ^= (unsigned char)*s++; h *= 1099511628211UL; }
+    return h;
+}
+
+static void lbl_index_build(AsAsm *a) {
+    int i;
+    g_by_item = as_xrealloc(NULL, sizeof(int) * (a->nitems + 1));
+    g_name_head = as_xrealloc(NULL, sizeof(int) * 4096);
+    g_name_next = as_xrealloc(NULL, sizeof(int) * (a->nlabels + 1));
+    for (i = 0; i <= a->nitems; i++) g_by_item[i] = -1;
+    for (i = 0; i < 4096; i++) g_name_head[i] = -1;
+    for (i = 0; i < a->nlabels; i++) g_name_next[i] = -1;
+    for (i = 0; i < a->nlabels; i++) {
+        if (a->labels[i].item_no >= 0 && a->labels[i].item_no <= a->nitems)
+            g_by_item[a->labels[i].item_no] = i;
+        if (!a->labels[i].numeric) {
+            int b = (int)(lbl_hash(a->labels[i].name) & 4095UL);
+            g_name_next[i] = g_name_head[b];
+            g_name_head[b] = i;
+        }
+    }
+}
+
 static int find_label_by_item(AsAsm *a, int item_no) {
-    for (int i = 0; i < a->nlabels; i++) if (a->labels[i].item_no == item_no) return i;
-    return -1;
+    (void)a;
+    return (item_no >= 0 && g_by_item) ? g_by_item[item_no] : -1;
+}
+
+/* Nearest non-numeric label with this name, by |item_no - ii|. */
+static int nearest_named_label(AsAsm *a, const char *name, int ii) {
+    int b = (int)(lbl_hash(name) & 4095UL);
+    int best = -1;
+    long best_d = -1;
+    for (int q = g_name_head[b]; q >= 0; q = g_name_next[q]) {
+        if (strcmp(a->labels[q].name, name)) continue;
+        long d = labs((long)a->labels[q].item_no - (long)ii);
+        if (best_d < 0 || d < best_d) { best_d = d; best = q; }
+    }
+    return best;
 }
 int as_encode_all(AsAsm *a) {
+    as_build_label_index(a);
+    lbl_index_build(a);
     /* Phase A: size non-branches; branches seed short (calls always 5). */
     for (int i = 0; i < a->nsecs; i++) { a->secs[i].len = 0; a->secs[i].data = NULL; a->secs[i].cap = 0; a->secs[i].rela_off = -1; }
     {
@@ -287,13 +335,7 @@ int as_encode_all(AsAsm *a) {
                     long saved_target = 0; int target_li = -1;
                     if (in->nops >= 1 && strcmp(in->mnem, "call")) {
                         /* nearest .L definition by item order (as_expr.c) */
-                        long best_d = -1;
-                        for (int q = 0; q < a->nlabels; q++) {
-                            AsLabel *lb = &a->labels[q];
-                            if (lb->numeric || strcmp(lb->name, in->ops[0])) continue;
-                            long d = labs((long)lb->item_no - (long)ii);
-                            if (best_d < 0 || d < best_d) { best_d = d; target_li = q; }
-                        }
+                        target_li = nearest_named_label(a, in->ops[0], ii);
                         if (target_li >= 0 && a->labels[target_li].sec_idx == sec_idx &&
                             a->labels[target_li].stamp != pass_id && stretch[sec_idx] != 0) {
                             long est = a->labels[target_li].offset;

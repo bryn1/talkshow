@@ -180,6 +180,18 @@ typedef struct BlccCodegen {
 	long sret_sz;
 	long hidden;               /* hidden-pointer slot (0 = none) */
 	const char *epilogue;
+	/* T11-pre37: cg_expr_ty memo (node pointer -> type), reset per
+	 * function in cg_compile_block (loc/static state is fixed once
+	 * the prologue binds, and type queries run only after it). */
+	struct BlccCgTyCache { const void *key; void *val; int used; }
+	    *ty_cache;
+	long ty_cap;
+	/* T11-pre37: direct-mapped name->table-entry memo for the
+	 * gl/sig/static finders (linear scans over TU-wide tables,
+	 * hit per IDENT). nc_gen bumps when any of the tables grows. */
+	struct BlccNameCache { const char *name; int kind; long val; int gen; }
+	    nc[512];
+	int nc_gen;
 	/* T11-pre: expression string literals (era _str_order: .LC
 	 * labels, .byte stream, dedup by bytes) */
 	const char **str_lab;

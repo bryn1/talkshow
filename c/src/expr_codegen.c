@@ -136,7 +136,77 @@ const BlccTy *cg_sd_member(BlccCodegen *g, BlccSD *sd, const char *name)
 	return 0;
 }
 
+static const BlccTy *cg_expr_ty_slow(BlccCodegen *g, BlccNode *n);
+
+/* Memoized (T11-pre37): callers re-type the same node several times
+ * per emission, and recursive arms re-type subtrees — on the
+ * 704 KB-line functions that was quadratic minting of BlccTy
+ * nodes. One answer per node per function. */
 const BlccTy *cg_expr_ty(BlccCodegen *g, BlccNode *n)
+{
+	struct BlccCgTyCache *c;
+	const BlccTy *r;
+	unsigned long h;
+	long i;
+
+	if (n == 0)
+		return 0;
+	if (g->ty_cache == 0) {
+		g->ty_cap = 8192;
+		g->ty_cache = blcc_arena_alloc(&g->c->arena,
+		    sizeof(*g->ty_cache) * (size_t)g->ty_cap);
+		if (g->ty_cache == 0)
+			return cg_expr_ty_slow(g, n);
+	}
+	h = ((unsigned long)(const char *)n >> 4) & (unsigned long)(g->ty_cap - 1);
+	for (i = 0; i < g->ty_cap; i++) {
+		c = &g->ty_cache[(h + (unsigned long)i) & (unsigned long)(g->ty_cap - 1)];
+		if (!c->used)
+			break;
+		if (c->key == n)
+			return (const BlccTy *)c->val;
+	}
+	if (i == g->ty_cap) {
+		struct BlccCgTyCache *nc;
+		long ncaps, j;
+		if (g->ty_cap >= (1L << 20))
+			return cg_expr_ty_slow(g, n);
+		ncaps = g->ty_cap * 2;
+		nc = blcc_arena_alloc(&g->c->arena,
+		    sizeof(*nc) * (size_t)ncaps);
+		if (nc == 0)
+			return cg_expr_ty_slow(g, n);
+		for (j = 0; j < g->ty_cap; j++) {
+			struct BlccCgTyCache *e = &g->ty_cache[j];
+			unsigned long hh;
+			long k;
+			if (!e->used)
+				continue;
+			hh = ((unsigned long)(const char *)e->key >> 4)
+			    & (unsigned long)(ncaps - 1);
+			for (k = 0; k < ncaps; k++) {
+				struct BlccCgTyCache *d = &nc[(hh + (unsigned long)k)
+				    & (unsigned long)(ncaps - 1)];
+				if (!d->used) {
+					d->key = e->key;
+					d->val = e->val;
+					d->used = 1;
+					break;
+				}
+			}
+		}
+		g->ty_cache = nc;
+		g->ty_cap = ncaps;
+		return cg_expr_ty(g, n);
+	}
+	r = cg_expr_ty_slow(g, n);
+	c->key = n;
+	c->val = (void *)r;
+	c->used = 1;
+	return r;
+}
+
+static const BlccTy *cg_expr_ty_slow(BlccCodegen *g, BlccNode *n)
 {
 	int known;
 

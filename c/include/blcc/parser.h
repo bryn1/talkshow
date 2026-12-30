@@ -240,6 +240,13 @@ typedef struct BlccParser {
 	 * the light mirror answers sizeof/alignof (the LP64 size type)
 	 * then, and only then; fold callers keep the §2.12 None. */
 	int light_sizeof;
+	/* T11-pre37: blcc_expr_type_light memo (node pointer -> type).
+	 * lt_epoch bumps on every symbol/tag/scope change, so a cached
+	 * answer is never served across a scope-table mutation. */
+	struct BlccTyCache { const void *key; void *val; int epoch; int ls;
+	    int used; } *lt_cache;
+	long lt_cap;
+	int lt_epoch;
 } BlccParser;
 
 /* Init seeds the era __init__ face (§2.7 predefined typedefs, the

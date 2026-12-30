@@ -61,12 +61,17 @@ const BlccLoc *cg_loc_find(BlccCodegen *g, const char *name)
 const BlccStatic *cg_static_find(BlccCodegen *g, const char *name)
 {
 	int i;
+	long v;
 
+	if (cg_nc_get(g, name, 2, &v))
+		return (const BlccStatic *)v;
 	for (i = g->n_st - 1; i >= 0; i--) {
 		if (g->st[i].name != 0 && strcmp(g->st[i].name, name) == 0) {
+			cg_nc_put(g, name, 2, (long)&g->st[i]);
 			return &g->st[i];
 		}
 	}
+	cg_nc_put(g, name, 2, 0);
 	return 0;
 }
 
@@ -93,6 +98,7 @@ void cg_static_bind(BlccCodegen *g, const char *name, const char *sym,
 	g->st[g->n_st].ty = ty;
 	g->st[g->n_st].aty = aty;
 	g->n_st++;
+	g->nc_gen++; /* T11-pre37: name memo */
 }
 
 static int ty_unsigned(const BlccTy *ty)

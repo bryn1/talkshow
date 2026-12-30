@@ -47,15 +47,9 @@ static int parse_term(AsAsm *a, const char **p, AsExpr *e) {
         *p = s;
         if (e->is_reloc) { e->bad = 1; return 0; }
         int li = -1;
-        if (name[0] == '.') {
-            /* .L labels are local and redefinable: nearest definition by item order */
-            long bestd = -1;
-            for (int i = 0; i < a->nlabels; i++) if (a->labels[i].numeric == 0 && !strcmp(a->labels[i].name, name)) {
-                long d = labs((long)a->labels[i].item_no - (long)a->cur_item);
-
-                if (bestd < 0 || d < bestd) { bestd = d; li = i; }
-            }
-        } else li = as_find_label(a, name, 0);
+        if (name[0] == '.')
+            li = as_nearest_label(a, name, a->cur_item);
+        else li = as_find_label(a, name, 0);
         if (li >= 0 && a->labels[li].sec_idx >= 0) {
             e->sec = a->labels[li].sec_idx;
             e->offset = a->labels[li].offset;

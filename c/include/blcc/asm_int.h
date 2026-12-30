@@ -120,6 +120,8 @@ int as_current_section(AsAsm *a);
 int as_parse(AsAsm *a, const char *text, size_t len);
 int as_lookup_sym(AsAsm *a, const char *name); /* create if absent, named */
 int as_find_label(AsAsm *a, const char *name, int numeric);
+void as_build_label_index(AsAsm *a);
+int as_nearest_label(AsAsm *a, const char *name, int cur_item);
 int as_find_numref(AsAsm *a, int num, char dir, long cur_off, int cur_sec);
 
 /* expressions (as_expr.c) */

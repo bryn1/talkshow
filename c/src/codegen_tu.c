@@ -84,6 +84,8 @@ static int cg_compile_block(BlccCodegen *g, BlccNode *fd,
 	int j, k;
 
 	g->fd = fd;
+	g->ty_cache = 0; /* T11-pre37: per-function type memo */
+	g->ty_cap = 0;
 	g->df_grp++;
 	cg_emit_prologue(g);
 	if (g->fail) {

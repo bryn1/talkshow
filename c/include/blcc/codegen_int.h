@@ -86,6 +86,8 @@ void cg_fp_guard(BlccCodegen *g, const BlccTy *src, const BlccTy *tgt,
 void cg_val(BlccCodegen *g, BlccNode *n);
 /* T7a expression emitter (expr_codegen.c + expr_emit_tail.c). */
 const BlccTy *cg_expr_ty(BlccCodegen *g, BlccNode *n);
+int cg_nc_get(BlccCodegen *g, const char *name, int kind, long *out);
+void cg_nc_put(BlccCodegen *g, const char *name, int kind, long val);
 void cg_expr(BlccCodegen *g, BlccNode *n);
 void cg_expr_tail(BlccCodegen *g, BlccNode *n);
 int cg_bf_read(BlccCodegen *g, BlccNode *n);

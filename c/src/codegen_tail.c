@@ -145,17 +145,23 @@ void cg_sig_add(BlccCodegen *g, BlccNode *fd)
 	g->sig_fd[g->n_sig] = fd;
 	g->sig_name[g->n_sig] = fd->text;
 	g->n_sig++;
+	g->nc_gen++; /* T11-pre37: name memo */
 }
 
 BlccNode *cg_sig_get(BlccCodegen *g, const char *name)
 {
 	int i;
+	long v;
 
+	if (cg_nc_get(g, name, 1, &v))
+		return (BlccNode *)v;
 	for (i = 0; i < g->n_sig; i++) {
 		if (strcmp(g->sig_name[i], name) == 0) {
+			cg_nc_put(g, name, 1, (long)g->sig_fd[i]);
 			return g->sig_fd[i];
 		}
 	}
+	cg_nc_put(g, name, 1, 0);
 	return 0;
 }
 

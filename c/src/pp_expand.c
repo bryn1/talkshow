@@ -51,10 +51,12 @@ int pp_expand_items(Pp *pp, PpItVec *in, const char **hidden,
 	BlccCtx *c = pp->c;
 	PpItVec cur;
 	long i = 0;
-	cur.v = 0;
-	cur.n = 0;
-	cur.cap = 0;
-	pp_iv_extend(c, &cur, in);
+	/* Share the caller's array (pp_iv_copy law): cur is this
+	 * function's private cursor — pp_iv_push grows it by
+	 * copy-doubling when full, and the caller's `in` is not
+	 * consulted after this call. The item-by-item extend here
+	 * was a full second copy of every line (T11-pre37). */
+	pp_iv_copy(&cur, in);
 	while (i < cur.n) {
 		const char *t = cur.v[i].tok;
 		const char **hid = hidden;
