@@ -498,6 +498,17 @@ void cg_expr_store(BlccCodegen *g, const BlccTy *ty, const char *mem,
 	    reg_of(sz, src), mem));
 }
 
+/* Array test through QUAL wrappers (era _decay sees the bare
+ * ArrayType; cg_decay would already have turned it into a PTR). */
+static int is_array_ty(BlccCodegen *g, const BlccTy *ty)
+{
+	(void)g;
+	while (ty != 0 && ty->kind == BLCC_TY_QUAL) {
+		ty = ty->inner;
+	}
+	return ty != 0 && ty->kind == BLCC_TY_ARRAY;
+}
+
 /* ---- dispatch (era _emit_expr) ------------------------------------ */
 
 void cg_expr(BlccCodegen *g, BlccNode *n)
@@ -528,8 +539,7 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 				    l->reg));
 				return;
 			}
-			if (l->ty->kind == BLCC_TY_ARRAY
-			    && l->ty->arrkind == BLCC_ARR_OK) {
+			if (is_array_ty(g, l->ty)) {
 				cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rax",
 				    l->off));
 				return;
@@ -544,8 +554,7 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 			const BlccStatic *st = cg_static_find(g, n->text);
 
 			if (st != 0) {
-				if (st->ty->kind == BLCC_TY_ARRAY
-				    && st->ty->arrkind == BLCC_ARR_OK) {
+				if (is_array_ty(g, st->ty)) {
 					cg_e(g, cg_fmt(g->c,
 					    "leaq %s(%%rip), %%rax",
 					    st->sym));
@@ -562,8 +571,7 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 			const BlccTy *ty = cg_conv_ty(g,
 			    g->gl_node[gi]->kids[0]);
 
-			if (ty->kind == BLCC_TY_ARRAY
-			    && ty->arrkind == BLCC_ARR_OK) {
+			if (is_array_ty(g, ty)) {
 				cg_e(g, cg_fmt(g->c, "leaq %s(%%rip), %%rax",
 				    n->text));
 				return;

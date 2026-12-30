@@ -136,6 +136,11 @@ BlccNode *cg_expr_type_node(BlccCodegen *g, BlccNode *n)
 		}
 		return 0;
 	}
+	case BLCC_AST_STMT_EXPR:
+		/* §2.4(c) (era _ty_stmtexpr): the type of `({…; e;})` is the
+		 * type of the final expression, carried as the last kid. */
+		return n->n_kids > 0
+		    ? cg_expr_type_node(g, n->kids[n->n_kids - 1]) : 0;
 	case BLCC_AST_COND:
 		return n->n_kids >= 2 ? cg_expr_type_node(g, n->kids[1]) : 0;
 	case BLCC_AST_COMMA:
