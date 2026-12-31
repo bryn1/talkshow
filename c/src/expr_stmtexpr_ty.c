@@ -57,6 +57,7 @@ const BlccTy *cg_member_ty(BlccCodegen *g, BlccNode *n)
 {
 	const BlccTy *bt = cg_decay(g, cg_expr_ty(g, n->kids[0]));
 
+	const BlccTy *r;
 	BlccTyLayout out;
 
 	if (bt == 0) {
@@ -75,7 +76,14 @@ const BlccTy *cg_member_ty(BlccCodegen *g, BlccNode *n)
 		return 0;
 	}
 	(void)out; /* type lookup needs only the registry, not layout */
-	return cg_sd_member(g, cg_sd_find(g, bt->tag), n->text);
+	/* era _member_ty: _untype(mtype) — top-level qualifiers
+	 * drop (e.g. `const unsigned int` answers unsigned, so
+	 * _load zero-extends, not sign-extends). */
+	r = cg_sd_member(g, cg_sd_find(g, bt->tag), n->text);
+	while (r != 0 && r->kind == BLCC_TY_QUAL) {
+		r = r->inner;
+	}
+	return r;
 }
 
 /* era _ty Select: an unnamed (anonymous union/struct) member is

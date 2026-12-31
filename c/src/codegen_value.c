@@ -122,6 +122,9 @@ static int ty_unsigned(const BlccTy *ty)
  * DECLARED type, before decay). */
 static int ty_unsigned_raw(const BlccTy *ty)
 {
+	while (ty != 0 && ty->kind == BLCC_TY_QUAL) {
+		ty = ty->inner; /* top-level quals drop (lvalue conv.) */
+	}
 	return ty_unsigned(ty);
 }
 
