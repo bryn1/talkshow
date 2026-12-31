@@ -495,15 +495,29 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 		BlccFnBlock *slot;
 
 		if (ik == 2 && (cg_inl_splicable(g, fd)
-		    || !tu_calls_name(tu, fd->text)
-		    || !cg_inl_unsplicable_types_only(g, fd))) {
+		    || !tu_calls_name(tu, fd->text))) {
 			continue; /* static-inline defer-set: spliced at
 			 * every site, or no call site ever names it
-			 * (era _inl_defer). A type-only-unsplicable
-			 * static-inline WITH a call site falls through
-			 * and emits, so the call law resolves
-			 * (era _inl_map miss); body-shape refusals stay
-			 * deferred — emitting them ICEs. */
+			 * (era _inl_defer). A non-splicable static-inline
+			 * WITH a call site falls through and emits
+			 * standalone, so the call law resolves
+			 * (era _inl_map miss). */
+		}
+		if (ik == 2 && (fd->imm & 1)
+		    && !cg_attr_has(fd, "weak")
+		    && !cg_attr_has(fd, "used") && !cg_attr_has(fd, "alias")
+		    && !cg_attr_has(fd, "constructor")
+		    && !cg_attr_has(fd, "destructor")) {
+			/* Non-splicable static-inline with a call site:
+			 * dead-static CANDIDATE (placeholder, no compile,
+			 * no label mint) — the _live_blocks fixpoint
+			 * revives it only when a live text names it, so
+			 * copies called solely from dead statics stay
+			 * unemitted (era _inl_map miss + liveness). */
+			if (cg_blk_new(g, fd->text, fd) == 0) {
+				return 0;
+			}
+			continue;
 		}
 		if (ik == 3) {
 			BlccFnBlock scratch;

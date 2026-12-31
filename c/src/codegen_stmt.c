@@ -460,10 +460,9 @@ void cg_init_local_at(BlccCodegen *g, const BlccTy *ty, long off,
 			}
 			placed = out.slots[i].off + out.slots[i].bytes;
 		}
-		if (placed < cg_size(g, ty, vd)) {
-			cg_zero_local(g, off + placed,
-			    cg_size(g, ty, vd) - placed);
-		}
+		/* No trailing pad zero: era _init_local zeroed only gaps
+		 * before supplied slots; the compound-literal door
+		 * already zeroed the whole object first. */
 		return;
 	}
 	if (init->kind == BLCC_AST_INIT_LIST) {

@@ -352,6 +352,20 @@ static const BlccTy *cg_expr_ty_slow(BlccCodegen *g, BlccNode *n)
 				return mkb(g, "long", n);
 			}
 		}
+		/* era _binary_ty: +/- with a pointer side answers the
+		 * pointer side (int + ptr keeps the pointer). */
+		if ((strcmp(n->text, "+") == 0 || strcmp(n->text, "-") == 0)
+		    && cg_decay(g, lt) != 0
+		    && cg_decay(g, lt)->kind == BLCC_TY_PTR) {
+			return cg_decay(g, lt);
+		}
+		if ((strcmp(n->text, "+") == 0 || strcmp(n->text, "-") == 0)) {
+			const BlccTy *rt = cg_decay(g, cg_expr_ty(g, n->kids[1]));
+
+			if (rt != 0 && rt->kind == BLCC_TY_PTR) {
+				return rt;
+			}
+		}
 		return cg_decay(g, lt); /* era _binary_ty decays both sides
 		 * first: pointer +/- answers ptr(element), not ptr(array) */
 	}
