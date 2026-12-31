@@ -15,8 +15,11 @@
 
 static BlccNode *strip_cast(BlccNode *n)
 {
+	/* A Cast's kids[0] is the TARGET TYPE node; kids[1] is the
+	 * expression (expr_codegen.c Cast arm). Era _strip_cast
+	 * follows Cast.operand — the expression, not the type. */
 	while (n != 0 && n->kind == BLCC_AST_CAST) {
-		n = n->n_kids > 0 ? n->kids[0] : 0;
+		n = n->n_kids > 1 ? n->kids[1] : 0;
 	}
 	return n;
 }
