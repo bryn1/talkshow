@@ -485,7 +485,7 @@ void cg_if(BlccCodegen *g, BlccNode *n)
 {
 	long k;
 
-	if (n->n_kids >= 2 && cg_asm_const(n->kids[0], &k)) {
+	if (n->n_kids >= 2 && cg_asm_const_fold(g, n->kids[0], &k)) {
 		BlccNode *keep = k != 0 ? n->kids[1]
 		    : (n->n_kids > 2 ? n->kids[2] : 0);
 		BlccNode *drop = k != 0 ? (n->n_kids > 2 ? n->kids[2] : 0)
@@ -521,7 +521,7 @@ void cg_while(BlccCodegen *g, BlccNode *n)
 	long k;
 	const char *l_top, *l_end;
 
-	if (n->n_kids >= 2 && cg_asm_const(n->kids[0], &k) && k == 0
+	if (n->n_kids >= 2 && cg_asm_const_fold(g, n->kids[0], &k) && k == 0
 	    && !cg_fold_unsafe(g, n->kids[n->n_kids - 1])) {
 		return; /* the whole loop vanishes (row f17) */
 	}
@@ -602,7 +602,7 @@ void cg_for(BlccCodegen *g, BlccNode *n)
 		cg_ice(g, "for clauses (T7)");
 		return;
 	}
-	if (init == 0 && cond != 0 && cg_asm_const(cond, &k) && k == 0
+	if (init == 0 && cond != 0 && cg_asm_const_fold(g, cond, &k) && k == 0
 	    && !cg_fold_unsafe(g, body)) {
 		return; /* the init-free zero-fold (row f18) */
 	}

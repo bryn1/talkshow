@@ -126,7 +126,7 @@ static int ends_unconditional(BlccCodegen *g, BlccNode *s)
 		    && ends_unconditional(g, s->kids[s->n_kids - 1]);
 	}
 	if (s->kind == BLCC_AST_IF && s->n_kids >= 2
-	    && cg_asm_const(s->kids[0], &k)) {
+	    && cg_asm_const_fold(g, s->kids[0], &k)) {
 		BlccNode *keep = k != 0 ? s->kids[1]
 		    : (s->n_kids > 2 ? s->kids[2] : 0);
 		BlccNode *drop = k != 0 ? (s->n_kids > 2 ? s->kids[2] : 0)
