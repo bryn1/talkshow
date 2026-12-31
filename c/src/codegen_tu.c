@@ -509,12 +509,15 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 		    && !cg_attr_has(fd, "constructor")
 		    && !cg_attr_has(fd, "destructor")) {
 			/* Non-splicable static-inline with a call site:
-			 * dead-static CANDIDATE (placeholder, no compile,
-			 * no label mint) — the _live_blocks fixpoint
-			 * revives it only when a live text names it, so
-			 * copies called solely from dead statics stay
-			 * unemitted (era _inl_map miss + liveness). */
+			 * compile NOW, in declaration order, keep=0 —
+			 * the _live_blocks fixpoint below decides
+			 * liveness (era: all fnblocks compile in
+			 * funcs order, then _live_blocks drops). */
 			if (cg_blk_new(g, fd->text, fd) == 0) {
+				return 0;
+			}
+			if (!cg_compile_block(g, fd, &g->blk[g->n_blk - 1],
+			    dsec_n, dsec_s, n_dsec)) {
 				return 0;
 			}
 			continue;
@@ -534,27 +537,17 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 		    && !cg_attr_has(fd, "used") && !cg_attr_has(fd, "alias")
 		    && !cg_attr_has(fd, "constructor")
 		    && !cg_attr_has(fd, "destructor")) {
-			/* era _inl_discard door: a TU-STATIC function
-			 * the SOURCE never names as a Call callee never
-			 * compiles at all (the inliner drops it whole —
-			 * no bytes, no minted labels, no epilogue). A
-			 * source-referenced one (even only from another
-			 * static, even only from ITS OWN body) compiles
-			 * HERE, in declaration order. */
-			if (tu_calls_name(tu, fd->text)) {
-				slot = cg_blk_new(g, fd->text, fd);
-				if (slot == 0) {
-					return 0;
-				}
-				if (!cg_compile_block(g, fd, slot, dsec_n,
-				    dsec_s, n_dsec)) {
-					return 0;
-				}
-				continue;
-			}
-			/* DEAD-STATIC candidate: no compile, no label
-			 * numbers — revival happens in the fixpoint */
+			/* TU-STATIC function: compile NOW, in
+			 * declaration order, keep=0 — the
+			 * _live_blocks fixpoint below decides
+			 * liveness (era: all fnblocks compile in
+			 * funcs order, then _live_blocks drops;
+			 * label/.LC mint order is compile order). */
 			if (cg_blk_new(g, fd->text, fd) == 0) {
+				return 0;
+			}
+			if (!cg_compile_block(g, fd, &g->blk[g->n_blk - 1],
+			    dsec_n, dsec_s, n_dsec)) {
 				return 0;
 			}
 			continue;
@@ -746,10 +739,40 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 		cg_flag_upgrade(g, &sec_done, &n_sec_done, &sec_done_cap);
 
 
-	/* era tail law: rodata keeps, ".data", data keeps, the anon
-	 * literals, custom sections (flags at FIRST mention against the
-	 * SAME _asm_done the function upgrade produced), ".bss", bss
-	 * keeps — then the kept function bodies splice at out[1:]. */
+	/* era tail law: the string pool first (era _str_order, right
+	 * after the function blocks), then rodata keeps, ".data", data
+	 * keeps, the anon literals, custom sections (flags at FIRST
+	 * mention against the SAME _asm_done the function upgrade
+	 * produced), ".bss", bss keeps — then the kept function
+	 * bodies splice at out[1:]. */
+	{
+		int si;
+
+		cg_vec_add(c, &g->out, &g->n_out, &g->cap_out,
+		    "    .section .rodata");
+		for (si = 0; si < g->n_str; si++) {
+			char *bytes = cg_fmt(c, "%s:", g->str_lab[si]);
+			long bi;
+
+			cg_vec_add(c, &g->out, &g->n_out, &g->cap_out, bytes);
+			bytes = blcc_arena_alloc(&c->arena,
+			    (size_t)g->str_len[si] * 5 + 8);
+			if (bytes != 0) {
+				char *q = bytes;
+
+				for (bi = 0; bi < g->str_len[si]; bi++) {
+					int w = snprintf(q, 6, "%d,",
+					    (unsigned char)g->str_val[si][bi]);
+
+					q += w;
+				}
+				*q++ = '0';
+				*q = '\0';
+				cg_vec_add(c, &g->out, &g->n_out, &g->cap_out,
+				    cg_fmt(c, "    .byte %s", bytes));
+			}
+		}
+	}
 	for (i = 0; i < g->n_db; i++) {
 		if (g->db[i].keep && g->db[i].bucket == 0) {
 			for (j = 0; j < g->db[i].n; j++) {
@@ -826,35 +849,7 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 				    &g->cap_out, lines[k]);
 			}
 		}
-	/* T11-pre: expression string literals (era _str_order tail). */
-	cg_vec_add(c, &g->out, &g->n_out, &g->cap_out,
-	    "    .section .rodata");
-	{
-		int si;
-
-		for (si = 0; si < g->n_str; si++) {
-			char *bytes = cg_fmt(c, "%s:", g->str_lab[si]);
-			long bi;
-
-			cg_vec_add(c, &g->out, &g->n_out, &g->cap_out, bytes);
-			bytes = blcc_arena_alloc(&c->arena,
-			    (size_t)g->str_len[si] * 5 + 8);
-			if (bytes != 0) {
-				char *q = bytes;
-
-				for (bi = 0; bi < g->str_len[si]; bi++) {
-					int w = snprintf(q, 6, "%d,",
-					    (unsigned char)g->str_val[si][bi]);
-
-					q += w;
-				}
-				*q++ = '0';
-				*q = '\0';
-				cg_vec_add(c, &g->out, &g->n_out, &g->cap_out,
-				    cg_fmt(c, "    .byte %s", bytes));
-			}
-		}
-	}
+	/* the string pool rides above (era _str_order). */
 	}
 	for (i = 0; i < g->n_db; i++) {
 		int k, seen = 0;
