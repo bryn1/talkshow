@@ -1,3 +1,4 @@
+#include <string.h>
 /*
  * LINES reason (T6b): era compile() is ONE seam — collect, the emit
  * loop, section placement and the dead-static fixpoint share the
@@ -152,6 +153,50 @@ static int cg_compile_block(BlccCodegen *g, BlccNode *fd,
 	return 1;
 }
 
+/* era _g_addr (blcc/inliner/_g_addr.py) + call edges in ONE walk:
+ * `taken[i]` = def i's name appears as an Ident VALUE (not a direct
+ * CALL callee) anywhere under n; `edge[j*n_def+i]` = body j calls i.
+ * Name resolution is a linear def-name lookup per IDENT/CALL — the
+ * callee/value sets are small vs the AST. Over-keep vs the oracle's
+ * per-body shadow subtraction (a local decl shadowing the global
+ * name); rare and only costs the number-shift face in those TUs. */
+static void defs_scan(BlccNode *n, BlccNode **defs, int n_def,
+    int src, int *edge, int *taken)
+{
+	long i;
+
+	if (n == 0) {
+		return;
+	}
+	if (n->kind == BLCC_AST_CALL && n->n_kids > 0
+	    && n->kids[0]->kind == BLCC_AST_IDENT && n->kids[0]->text != 0) {
+		for (i = 0; i < n_def; i++) {
+			if (strcmp(defs[i]->text, n->kids[0]->text) == 0) {
+				if (src >= 0 && (int)i != src) {
+					edge[src * n_def + i] = 1;
+				}
+				break;
+			}
+		}
+		/* callee position: not a value use; scan args only */
+		for (i = 1; i < n->n_kids; i++) {
+			defs_scan(n->kids[i], defs, n_def, src, edge, taken);
+		}
+		return;
+	}
+	if (n->kind == BLCC_AST_IDENT && n->text != 0) {
+		for (i = 0; i < n_def; i++) {
+			if (strcmp(defs[i]->text, n->text) == 0) {
+				taken[i] = 1;
+				break;
+			}
+		}
+	}
+	for (i = 0; i < n->n_kids; i++) {
+		defs_scan(n->kids[i], defs, n_def, src, edge, taken);
+	}
+}
+
 /* era _inl_discard's SOURCE view: does the TU name `name` as the
  * IDENT callee of ANY Call (inlining universe = the parsed source, so
  * a static called from another static is "called"). */
@@ -174,6 +219,86 @@ static int calls_scan(BlccNode *n, const char *name)
 		}
 	}
 	return 0;
+}
+
+/* Live-closure discard (Python _inl_discard K1a/K1b): a file-scope
+ * static definition (any spelling, extern-inline excluded) that the
+ * call-graph closure from the always-emitted roots never reaches
+ * emits NO standalone copy — skipping it here keeps its static-local
+ * `name.N` numbers (static_n, minted at _stmt_vardecl) from shifting
+ * the survivors, exactly as the oracle's pre-emission discard does.
+ * Roots: non-static defs, used/alias-marked defs, address-taken defs,
+ * and names mentioned in a file-scope asm block. Over-keep on the
+ * asm-string face (Python scans only call/jmp operands in body
+ * templates); under-keep is the only sha risk and it is bounded. */
+/* Iterative live-closure bitmap over defs[] (1 = emitted). Roots:
+ * non-static defs, used/alias-marked defs, address-taken defs (one
+ * TU scan per name, cached in `taken`), and names mentioned in a
+ * file-scope asm block. Edge matrix built once: edge[j][i] = j's body
+ * calls i. */
+static int *defs_live(BlccCodegen *g, BlccNode *tu, BlccNode **defs,
+    int n_def)
+{
+	int *live = blcc_arena_alloc(&g->c->arena,
+	    sizeof(int) * (size_t)(n_def > 0 ? n_def : 1));
+	int *taken = blcc_arena_alloc(&g->c->arena,
+	    sizeof(int) * (size_t)(n_def > 0 ? n_def : 1));
+	int *edge = blcc_arena_alloc(&g->c->arena,
+	    sizeof(int) * (size_t)(n_def > 0 ? n_def * n_def : 1));
+	int changed, i, j;
+
+	if (live == 0 || taken == 0 || edge == 0) {
+		return 0;
+	}
+	for (i = 0; i < n_def; i++) {
+		taken[i] = 0;
+		live[i] = !(defs[i]->imm & 1) || cg_attr_has(defs[i], "used")
+		    || cg_attr_has(defs[i], "alias");
+	}
+	for (i = 0; i < n_def * n_def; i++) {
+		edge[i] = 0;
+	}
+	/* one walk per body (edges + taken from value mentions), then
+	 * one walk over the TU top level for global-init value mentions */
+	for (j = 0; j < n_def; j++) {
+		if (defs[j]->n_kids > 0) {
+			defs_scan(defs[j]->kids[defs[j]->n_kids - 1], defs,
+			    n_def, j, edge, taken);
+		}
+	}
+	for (j = 0; j < tu->n_kids; j++) {
+		if (tu->kids[j]->kind != BLCC_AST_FUNC_DECL) {
+			defs_scan(tu->kids[j], defs, n_def, -1, edge, taken);
+		}
+	}
+	for (i = 0; i < n_def; i++) {
+		if (taken[i]) {
+			live[i] = 1;
+		}
+		for (j = 0; j < tu->n_kids; j++) {
+			if (tu->kids[j]->kind == BLCC_AST_TOP_ASM
+			    && tu->kids[j]->text != 0
+			    && strstr(tu->kids[j]->text, defs[i]->text) != 0) {
+				live[i] = 1;
+			}
+		}
+	}
+	do {
+		changed = 0;
+		for (i = 0; i < n_def; i++) {
+			if (live[i]) {
+				continue;
+			}
+			for (j = 0; j < n_def; j++) {
+				if (live[j] && edge[j * n_def + i]) {
+					live[i] = 1;
+					changed = 1;
+					break;
+				}
+			}
+		}
+	} while (changed);
+	return live;
 }
 
 static int tu_calls_name(BlccNode *tu, const char *name)
@@ -489,11 +614,29 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 	 * the era defer-set member: NO call site exists in the T6a
 	 * universe (calls are T7), so its standalone copy was never
 	 * emitted by the shipped inliner either — the census names it. */
+	{
+		int *live = defs_live(g, tu, defs, n_def);
+
+		if (live == 0) {
+			return 0;
+		}
+		for (i = 0; i < n_def; i++) {
+			if ((defs[i]->imm & 1) && !live[i]
+			    && (int)((defs[i]->imm >> 2) & 3) != 3) {
+				/* K1a/K1b dead static: no standalone copy
+				 * (the oracle discards pre-emission). */
+				defs[i]->imm |= (1L << 20); /* dead-mark */
+			}
+		}
+	}
 	for (i = 0; i < n_def; i++) {
 		BlccNode *fd = defs[i];
 		int ik = (int)((fd->imm >> 2) & 3);
 		BlccFnBlock *slot;
 
+		if ((fd->imm & (1L << 20)) != 0) {
+			continue; /* K1a/K1b dead static (marked above) */
+		}
 		if (ik == 2 && (cg_inl_splicable(g, fd)
 		    || !tu_calls_name(tu, fd->text))) {
 			continue; /* static-inline defer-set: spliced at
