@@ -428,7 +428,19 @@ void cg_stmt_switch(BlccCodegen *g, BlccNode *sw)
 			}
 		}
 	}
-	/* the shipped compare chain (byte-identical runtime leg) */
+	/* the shipped compare chain (byte-identical runtime leg).
+	 * The marker map is populated ONLY on the constant-switch path
+	 * above; a non-constant control (or a constant control whose
+	 * marks fell back) reaches here with n_mk stale/empty and the
+	 * chain silently vanishes. Re-flatten fresh — switch_marks
+	 * records nested markers too, and `fall` only gates the
+	 * constant-dispatch door, not the chain. */
+	g->n_mk = 0;
+	{
+		int fall = 0;
+
+		(void)switch_marks(g, arms, n_arms, &fall);
+	}
 	cg_val(g, ctl);
 	if (g->fail) {
 		return;

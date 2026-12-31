@@ -57,6 +57,16 @@ static long member_off(BlccCodegen *g, BlccNode *n)
 				return out.slots[i].off;
 			}
 		}
+		/* era _member_off_ty flat arm: names PROMOTED from anonymous
+		 * nested members live only in the layout's flat offs map
+		 * (biosregs.ax inside a union of anonymous structs) — the
+		 * slots carry only the anonymous member itself. */
+		for (i = 0; i < out.n_offs; i++) {
+			if (out.offs[i].name != 0
+			    && strcmp(out.offs[i].name, n->text) == 0) {
+				return out.offs[i].off;
+			}
+		}
 	}
 	return -1;
 }
@@ -456,6 +466,24 @@ static void ex_assign(BlccCodegen *g, BlccNode *n)
 	}
 }
 
+/* era _promote over the decayed target type: narrow integer types
+ * lift to int; everything else rides unchanged. */
+static const BlccTy *assignop_promote(BlccCodegen *g, const BlccTy *ty,
+    BlccNode *at)
+{
+	int bid;
+
+	if (ty != 0 && ty->kind == BLCC_TY_BUILTIN
+	    && (ty->bid == BLCC_B_CHAR || ty->bid == BLCC_B_SIGNED_CHAR
+	        || ty->bid == BLCC_B_UNSIGNED_CHAR || ty->bid == BLCC_B_SHORT
+	        || ty->bid == BLCC_B_UNSIGNED_SHORT || ty->bid == BLCC_B_BOOL)) {
+		bid = blcc_ty_builtin_id("int");
+		return bid >= 0 ? blcc_ty_builtin(g->c, bid, g->path,
+		    at->line, at->col) : ty;
+	}
+	return ty;
+}
+
 static void ex_assignop(BlccCodegen *g, BlccNode *n)
 {
 	const char *op = n->text;
@@ -511,9 +539,12 @@ static void ex_assignop(BlccCodegen *g, BlccNode *n)
 	}
 	(void)lp;
 	(void)rp;
-	/* era: value converted to the target type, RMW on the target. */
+	/* era _ex_assignop: the VALUE converts at the PROMOTED type
+	 * (nty = _promote(_ty(n)) — narrow targets lift to int, so a
+	 * constant RHS sign-extends movl/movslq, not movzbq); the
+	 * stored result converts back to the target type below. */
 	cg_expr(g, n->kids[1]);
-	cg_conv(g, ty, n);
+	cg_conv(g, assignop_promote(g, ty, n), n);
 	t0 = cg_t(g);
 	cg_e(g, cg_fmt(g->c, "movq %%rax, %s", t0));
 	cg_ex_addr(g, n->kids[0]);
