@@ -494,8 +494,16 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 		int ik = (int)((fd->imm >> 2) & 3);
 		BlccFnBlock *slot;
 
-		if (ik == 2) {
-			continue; /* static-inline defer-set (census) */
+		if (ik == 2 && (cg_inl_splicable(g, fd)
+		    || !tu_calls_name(tu, fd->text)
+		    || !cg_inl_unsplicable_types_only(g, fd))) {
+			continue; /* static-inline defer-set: spliced at
+			 * every site, or no call site ever names it
+			 * (era _inl_defer). A type-only-unsplicable
+			 * static-inline WITH a call site falls through
+			 * and emits, so the call law resolves
+			 * (era _inl_map miss); body-shape refusals stay
+			 * deferred — emitting them ICEs. */
 		}
 		if (ik == 3) {
 			BlccFnBlock scratch;

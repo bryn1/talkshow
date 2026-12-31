@@ -242,6 +242,44 @@ int cg_inl_splicable(BlccCodegen *g, BlccNode *fd)
 	    && !body_bad(body) && inl_goto_ok(body);
 }
 
+/* 1 = the splice universe refuses this fd ONLY on a struct/fp/i128
+ * return or parameter (a clean body that cg_inl_splice would never
+ * emit but the call law must still resolve — era _inl_map miss with
+ * a live call site). Body-shape refusals stay the defer-set. */
+int cg_inl_type_refused(BlccCodegen *g, BlccNode *fd)
+{
+	long np, i;
+	const BlccTy *ret;
+
+	np = fd->n_kids - 2;
+	if (np < 0 || np > 32) {
+		return 0;
+	}
+	ret = cg_conv_ty(g, fd->kids[0]);
+	if (ret != 0 && ty_bad(g, ret)) {
+		return 1;
+	}
+	for (i = 0; i < np; i++) {
+		const BlccTy *pt = cg_conv_ty(g, fd->kids[1 + i]->kids[0]);
+
+		if (ty_bad(g, pt)) {
+			return 1;
+		}
+	}
+	return 0;
+}
+int cg_inl_unsplicable_types_only(BlccCodegen *g, BlccNode *fd)
+{
+	BlccNode *body;
+
+	if (!cg_inl_type_refused(g, fd)) {
+		return 0;
+	}
+	body = fd->kids[fd->n_kids - 1];
+	return body != 0 && body->kind == BLCC_AST_COMPOUND
+	    && !body_bad(body) && inl_goto_ok(body);
+}
+
 /* 1 = spliced (or already failed); 0 = not eligible, caller falls
  * through to the normal call path. */
 int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
