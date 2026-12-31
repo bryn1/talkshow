@@ -279,6 +279,9 @@ const char *asm_static(BlccCodegen *g, BlccNode *e)
 				const BlccTy *bt = cg_expr_ty(g, cur->kids[0]);
 				long esz;
 
+				while (bt != 0 && bt->kind == BLCC_TY_QUAL) {
+					bt = bt->inner; /* era _untype */
+				}
 				if (bt == 0 || bt->kind != BLCC_TY_ARRAY) {
 					return 0;
 				}
@@ -309,11 +312,27 @@ const char *asm_static(BlccCodegen *g, BlccNode *e)
 						goto next;
 					}
 				}
+				/* era _asm_member_off: the flat offs map omits
+				 * union members (v32 in __div_u64_rem); the
+				 * layout slots carry them at their (zero)
+				 * offset — mirror member_off's slot search
+				 * before giving up to a computed address. */
+				for (i = 0; i < lay.n_slots; i++) {
+					if (lay.slots[i].name != 0
+					    && !lay.slots[i].is_bit
+					    && strcmp(lay.slots[i].name,
+						cur->text) == 0) {
+						off += lay.slots[i].off;
+						cur = cur->kids[0];
+						goto next;
+					}
+				}
 				return 0;
 			}
-		next:;
 		}
-		return 0;
+		return 0; /* unmatched kind (e.g. deref): not a static address */
+	next:; /* SELECT hit only: continue the root walk */
+		continue;
 	}
 	return 0;
 }

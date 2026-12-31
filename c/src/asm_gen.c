@@ -27,11 +27,6 @@ static void asm_err(BlccCodegen *g, BlccNode *at, const char *found,
 	cg_err(g, at, "asm", found, msg);
 }
 
-static const char *const POOL[] = {
-	"rax", "rcx", "rdx", "rbx", "rsi", "rdi",
-	"r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"
-};
-#define N_POOL 16
 static const char *const CALLEE_SAVED[] = { "rbx", "r12", "r13", "r14", "r15" };
 
 static int in_list(const char **list, int n, const char *s)
@@ -410,30 +405,54 @@ void cg_stmt_asm(BlccCodegen *g, BlccNode *stmt)
 				n_pend++;
 			}
 		}
-		for (i = 0; i < n_pend; i++) {
+		{
+			/* era _asm_scratch: live = output colours whose
+			 * value is not yet saved; the current op's own
+			 * colour is dead once its value is in pend_t. */
+			const char *live[32];
+			int n_live = 0;
+
+			for (int q = 0; q < n_out && q < 32; q++) {
+				if (ops[q].reg != 0) {
+					live[n_live++] = ops[q].reg;
+				}
+			}
+			for (i = 0; i < n_pend; i++) {
 			AsmOp *o = pend[i];
 			const BlccTy *ty = cg_expr_ty(g, o->node->kids[0]);
+			int li;
 
+			if (o->reg != 0) {
+				for (li = 0; li < n_live; li++) {
+					if (strcmp(live[li], o->reg) == 0) {
+						live[li] = live[--n_live];
+						break;
+					}
+				}
+			}
 			if (ty != 0) {
 				cg_load(g, ty, pend_t[i], o->node);
 			}
 			if (o->mem != 0) {
 				cg_expr_store(g, ty, o->mem, "%rax", o->node);
 			} else if (o->aslot != -1) {
+				static const char *const SCRATCH[] = {
+					"rdx", "rcx", "rsi", "rdi",
+					"r8", "r9", "r10", "r11"
+				};
 				const char *sc = 0;
 
-				for (k = 0; k < N_POOL && sc == 0; k++) {
+				for (k = 0; k < 8 && sc == 0; k++) {
 					int used = 0;
 
-					for (int q = 0; q < n_out; q++) {
-						if (ops[q].reg != 0
-						    && strcmp(ops[q].reg,
-							POOL[k]) == 0) {
+					for (li = 0; li < n_live; li++) {
+						if (strcmp(live[li],
+						    SCRATCH[k]) == 0) {
 							used = 1;
 						}
 					}
 					if (!used) {
-						sc = POOL[k];
+						sc = SCRATCH[k];
 					}
 				}
 				cg_e(g, asm_fmt(g, "movq %ld(%%rbp), %%%s",
@@ -447,6 +466,7 @@ void cg_stmt_asm(BlccCodegen *g, BlccNode *stmt)
 			}
 			cg_unt(g, 1);
 		}
+		} /* live */
 	}
 	/* (7) T restore */
 	for (i = 0; i < n_T; i++) {
