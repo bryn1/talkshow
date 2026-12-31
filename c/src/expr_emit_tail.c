@@ -425,6 +425,20 @@ static void ex_assign(BlccCodegen *g, BlccNode *n)
 			cg_conv(g, ty, n);
 			return;
 		}
+		/* era _ex_assign global arm: a file-scope IDENT stores
+		 * rip-relative directly (no temp round-trip). */
+		{
+			int gi = df_gl_find(g, n->kids[0]->text);
+
+			if (gi >= 0 && g->gl_node[gi]->n_kids > 0) {
+				cg_expr(g, n->kids[1]);
+				cg_expr_store(g, ty,
+				    cg_fmt(g->c, "%s(%%rip)",
+					n->kids[0]->text), "a", n);
+				cg_conv(g, ty, n);
+				return;
+			}
+		}
 	}
 	{
 		const char *t;
