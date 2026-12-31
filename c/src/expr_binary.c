@@ -200,6 +200,23 @@ void ex_cond(BlccCodegen *g, BlccNode *n)
 	const char *l_else, *l_end;
 	const BlccTy *dty = cg_decay(g, cg_expr_ty(g, n));
 
+	if (n->n_kids >= 3 && !(n->imm & 1)
+	    && dty != 0 && dty->kind != BLCC_TY_STRUCT
+	    && !(dty->kind == BLCC_TY_BUILTIN
+	        && (dty->bid == BLCC_B_FLOAT || dty->bid == BLCC_B_DOUBLE
+	            || dty->bid == BLCC_B_I128 || dty->bid == BLCC_B_U128))) {
+		/* era DCE-1 (W20): a ternary whose test folds at the ONE
+		 * fold entry keeps the selected arm only — no test, no
+		 * dead arm, no symbol reference it carried. */
+		long k;
+
+		if (cg_asm_const_fold(g, n->kids[0], &k)
+		    && !cg_fold_unsafe(g, k != 0 ? n->kids[2] : n->kids[1])) {
+			cg_expr(g, k != 0 ? n->kids[1] : n->kids[2]);
+			cg_conv(g, cg_expr_ty(g, n), n);
+			return;
+		}
+	}
 	if (dty != 0 && dty->kind == BLCC_TY_STRUCT) {
 		/* era _ex_cond struct arm (W-AB): one temp, selected arm
 		 * copied by address, value = temp address. */

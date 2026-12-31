@@ -439,7 +439,9 @@ static const BlccTy *cg_expr_ty_slow(BlccCodegen *g, BlccNode *n)
 		return cg_scalar_ty(g, n, &known);
 	case BLCC_AST_SIZEOF:
 	case BLCC_AST_ALIGNOF:
-		return mkb(g, "unsigned long", n);
+		/* era _ty: sizeof/alignof answer signed `long` (not
+		 * size_t) — the div signedness law rides on it. */
+		return mkb(g, "long", n);
 	case BLCC_AST_STR_LIT: {
 		const BlccTy *ch = mkb(g, "char", n);
 
