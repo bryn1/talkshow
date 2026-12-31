@@ -230,6 +230,9 @@ typedef struct BlccCodegen {
 	 * this belong to OUTER splices and stay visible. */
 	const char **inl_active;
 	int inl_active_n;
+	int in_generic; /* 1 while emitting a _Generic arm: the oracle's
+	 * _inl_sites never descends Generic assocs, so a call inside an
+	 * arm keeps the call+copy posture (no splice). */
 	/* T11-pre24 asm imm-map (era _inl_imm): param -> folded caller
 	 * arg value, for 'i'-class asm operands inside a splice. */
 	const char **inl_imm_name;

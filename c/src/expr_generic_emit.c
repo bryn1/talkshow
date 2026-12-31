@@ -11,6 +11,36 @@
 #include "blcc/codegen.h"
 #include "blcc/codegen_int.h"
 
+extern int strcmp(const char *a, const char *b);
+
+/* Strict _Generic key match (era _generic_match_law): nominal by
+ * tag for structs, bid for builtins, structural for ptr/array. */
+static int generic_ty_eq(const BlccTy *a, const BlccTy *b)
+{
+	while (a != 0 && a->kind == BLCC_TY_QUAL) {
+		a = a->inner;
+	}
+	while (b != 0 && b->kind == BLCC_TY_QUAL) {
+		b = b->inner;
+	}
+	if (a == 0 || b == 0 || a->kind != b->kind) {
+		return 0;
+	}
+	switch (a->kind) {
+	case BLCC_TY_BUILTIN:
+		return a->bid == b->bid;
+	case BLCC_TY_STRUCT:
+		return a->is_union == b->is_union
+		    && a->tag != 0 && b->tag != 0
+		    && strcmp(a->tag, b->tag) == 0;
+	case BLCC_TY_PTR:
+	case BLCC_TY_ARRAY:
+		return generic_ty_eq(a->inner, b->inner);
+	default:
+		return 0;
+	}
+}
+
 BlccNode *cg_generic_select(BlccCodegen *g, BlccNode *n)
 {
 	BlccNode *cty, *sel;
@@ -58,14 +88,7 @@ BlccNode *cg_generic_select(BlccCodegen *g, BlccNode *n)
 		for (i = 0; i < nassoc; i++) {
 			const BlccTy *kt = cg_conv_ty(g, n->kids[1 + 2 * i]);
 
-			if (kt == 0) {
-				continue;
-			}
-			while (kt->kind == BLCC_TY_QUAL) {
-				kt = kt->inner;
-			}
-			if (kt->kind == ct->kind && kt->bid == ct->bid
-			    && kt->inner == ct->inner) {
+			if (kt != 0 && generic_ty_eq(ct, kt)) {
 				return n->kids[2 + 2 * i];
 			}
 		}
@@ -87,8 +110,13 @@ const BlccTy *cg_generic_ty(BlccCodegen *g, BlccNode *n)
 void cg_generic(BlccCodegen *g, BlccNode *n)
 {
 	BlccNode *sel = cg_generic_select(g, n);
+	int save_in_generic = g->in_generic;
 
 	if (sel != 0) {
+		/* era _inl_sites: Generic assocs are not descended, so
+		 * calls in the chosen arm keep the call law. */
+		g->in_generic = 1;
 		cg_expr(g, sel);
+		g->in_generic = save_in_generic;
 	}
 }

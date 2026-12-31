@@ -313,6 +313,44 @@ static int tu_calls_name(BlccNode *tu, const char *name)
 	return 0;
 }
 
+/* 1 = `name` is called, and every call site sits inside a _Generic
+ * arm (era _inl_sites never descends Generic assocs, so such a
+ * callee is never spliced and its standalone copy is emitted). */
+static int generic_only_scan(BlccNode *n, const char *name, int in_generic,
+    int *found, int *outside)
+{
+	long i;
+
+	if (n == 0) {
+		return;
+	}
+	if (n->kind == BLCC_AST_CALL && n->n_kids > 0
+	    && n->kids[0]->kind == BLCC_AST_IDENT
+	    && n->kids[0]->text != 0
+	    && strcmp(n->kids[0]->text, name) == 0) {
+		*found = 1;
+		if (!in_generic) {
+			*outside = 1;
+		}
+	}
+	if (n->kind == BLCC_AST_GENERIC) {
+		in_generic = 1;
+	}
+	for (i = 0; i < n->n_kids; i++) {
+		generic_only_scan(n->kids[i], name, in_generic, found, outside);
+	}
+}
+
+static int generic_only_call(BlccNode *tu, const char *name)
+{
+	int found = 0, outside = 0, i;
+
+	for (i = 0; i < tu->n_kids; i++) {
+		generic_only_scan(tu->kids[i], name, 0, &found, &outside);
+	}
+	return found && !outside;
+}
+
 char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 {
 	static BlccCodegen gs;
@@ -637,7 +675,8 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 		if ((fd->imm & (1L << 20)) != 0) {
 			continue; /* K1a/K1b dead static (marked above) */
 		}
-		if (ik == 2 && (cg_inl_splicable(g, fd)
+		if (ik == 2 && ((cg_inl_splicable(g, fd)
+		    && !generic_only_call(tu, fd->text))
 		    || !tu_calls_name(tu, fd->text))) {
 			continue; /* static-inline defer-set: spliced at
 			 * every site, or no call site ever names it

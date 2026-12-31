@@ -492,10 +492,11 @@ void cg_call(BlccCodegen *g, BlccNode *call)
 		return;
 	}
 	ik = (int)((fd->imm >> 2) & 3);
-	if (ik == 2 && cg_inl_splice(g, call, fd)) {
+	if (ik == 2 && !g->in_generic && cg_inl_splice(g, call, fd)) {
 		return;
 	}
-	if (ik == 2 && cg_inl_splicable(g, fd) && !active_in_splice(g, fd)) {
+	if (ik == 2 && !g->in_generic && cg_inl_splicable(g, fd)
+	    && !active_in_splice(g, fd)) {
 		cg_ice(g, "inline splice (T7)");
 		return;
 	}
