@@ -6,6 +6,9 @@
  * is its own seam, the control-flow arms ride tail). The W20c effect-
  * free door is the NEIGHBOR seam in codegen_w20c.c. CENSUS:
  * .tmp/T6b-evidence.md.
+ * reason: ONE condition-fold concern (the fold_expr_d evaluator +
+ * stub/constant_p doors) — >400 lines is that single evaluator, not
+ * a god file; splitting it would duplicate the fold law (T11-pre61).
  */
 #include "blcc/blcc.h"
 #include "blcc/ast.h"
@@ -80,7 +83,50 @@ static int fold_sizeof(BlccCodegen *g, BlccNode *n, long *k)
 	return *k >= 0;
 }
 
-static int fold_expr(BlccCodegen *g, BlccNode *n, long *k)
+/* Effect-carrying subtree kinds the &&/|| constant-side identity may
+ * not drop (era blcc/types/_fold_pure.py _FOLD_IMPURE). */
+static int fold_impure(BlccNode *n)
+{
+	long i;
+
+	switch (n->kind) {
+	case BLCC_AST_CALL:
+	case BLCC_AST_ASSIGN:
+	case BLCC_AST_ASSIGN_OP:
+	case BLCC_AST_INCDEC:
+	case BLCC_AST_ASM_STMT:
+	case BLCC_AST_STMT_EXPR:
+	case BLCC_AST_LABEL_ADDR:
+	case BLCC_AST_COMPOUND_LIT:
+		return 1;
+	default:
+		break;
+	}
+	for (i = 0; i < n->n_kids; i++) {
+		if (fold_impure(n->kids[i])) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
+static int fold_has_ident(BlccNode *n, const char *name)
+{
+	long i;
+
+	if (n->kind == BLCC_AST_IDENT && n->text != 0
+	    && strcmp(n->text, name) == 0) {
+		return 1;
+	}
+	for (i = 0; i < n->n_kids; i++) {
+		if (fold_has_ident(n->kids[i], name)) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
+static int fold_expr_d(BlccCodegen *g, BlccNode *n, long *k, int depth)
 {
 	long a, b;
 	(void)a; (void)b;
@@ -109,24 +155,110 @@ static int fold_expr(BlccCodegen *g, BlccNode *n, long *k)
 		return fold_sizeof(g, n, k);
 	}
 	if (n->kind == BLCC_AST_CAST && n->n_kids > 0) {
-		return fold_expr(g, n->kids[0], k);
+		return fold_expr_d(g, n->kids[0], k, depth);
 	}
 	if (n->kind == BLCC_AST_COND && n->n_kids >= 3) {
-		if (!fold_expr(g, n->kids[0], &a)) {
+		if (!fold_expr_d(g, n->kids[0], &a, depth)) {
 			return 0;
 		}
-		return fold_expr(g, a != 0 ? n->kids[1] : n->kids[2], k);
+		return fold_expr_d(g, a != 0 ? n->kids[1] : n->kids[2], k, depth);
 	}
 	if (n->kind == BLCC_AST_UNARY && n->n_kids > 0
-	    && fold_expr(g, n->kids[0], &a)) {
+	    && fold_expr_d(g, n->kids[0], &a, depth)) {
 		if (strcmp(n->text, "-") == 0) { *k = -a; return 1; }
 		if (strcmp(n->text, "+") == 0) { *k = a; return 1; }
 		if (strcmp(n->text, "!") == 0) { *k = a == 0; return 1; }
 		if (strcmp(n->text, "~") == 0) { *k = ~a; return 1; }
 		return 0;
 	}
+	/* M4 W20d D-E2b: __builtin_constant_p(x) answers 1 when this
+	 * fold can answer x as a constant, 0 when it cannot (the same
+	 * question the fold asks itself; a runtime operand answering 0
+	 * matches the shipped posture, never a guess of 1). */
+	if (n->kind == BLCC_AST_CALL && n->n_kids == 2
+	    && n->kids[0]->kind == BLCC_AST_IDENT
+	    && strcmp(n->kids[0]->text, "__builtin_constant_p") == 0) {
+		*k = fold_expr_d(g, n->kids[1], &a, depth) ? 1 : 0;
+		return 1;
+	}
+	/* M4 W19 CL-5 const-stub CALL fold (era TypeMap._fold_const): a
+	 * TU-static fn whose whole body is one `return <closed const>;`
+	 * folds to that constant. Guards mirror the oracle: static,
+	 * has-body, no weak/asm_bind, depth cap, and no param name in
+	 * the returned expression. */
+	if (n->kind == BLCC_AST_CALL && n->n_kids >= 1
+	    && n->kids[0]->kind == BLCC_AST_IDENT && depth < 6) {
+		BlccNode *fd = 0, *scan;
+		BlccNode *body, *ret;
+		long np, i;
+
+		/* cg_sig_get returns the FIRST entry (a prototype has no
+		 * body); scan for the body-bearing definition, the
+		 * Python funcs-dict last-wins posture. */
+		for (i = 0; i < g->n_sig; i++) {
+			if (strcmp(g->sig_name[i], n->kids[0]->text) == 0
+			    && (g->sig_fd[i]->imm & (1L << 4))) {
+				fd = g->sig_fd[i];
+				break;
+			}
+		}
+		(void)scan;
+		if (fd != 0 && (fd->imm & 1) && (fd->imm & (1L << 4))
+		    && !cg_attr_has(fd, "weak") && !cg_attr_has(fd, "asm_bind")) {
+			np = fd->n_kids - 2;
+			body = fd->kids[fd->n_kids - 1];
+			if (np >= 0 && body->kind == BLCC_AST_COMPOUND
+			    && body->n_kids == 1
+			    && body->kids[0]->kind == BLCC_AST_RETURN
+			    && body->kids[0]->n_kids == 1) {
+				ret = body->kids[0]->kids[0];
+				for (i = 0; i < np; i++) {
+					if (fd->kids[1 + i]->text != 0
+					    && fold_has_ident(ret,
+						fd->kids[1 + i]->text)) {
+						return 0;
+					}
+				}
+				return fold_expr_d(g, ret, k, depth + 1);
+			}
+		}
+		return 0;
+	}
 	if (n->kind == BLCC_AST_BINARY && n->n_kids >= 2
-	    && fold_expr(g, n->kids[0], &a) && fold_expr(g, n->kids[1], &b)) {
+	    && (strcmp(n->text, "&&") == 0 || strcmp(n->text, "||") == 0)) {
+		/* M4 W20b D3b short-circuit constant-side identity: a
+		 * folded left side answers without folding the right
+		 * (Python returns on the left fold alone); a folded
+		 * right side answers only when the left is pure. */
+		{
+			int has_l = fold_expr_d(g, n->kids[0], &a, depth);
+			int has_r = fold_expr_d(g, n->kids[1], &b, depth);
+
+			if (has_l && strcmp(n->text, "&&") == 0 && a == 0) {
+				*k = 0; return 1;
+			}
+			if (has_l && strcmp(n->text, "||") == 0 && a != 0) {
+				*k = 1; return 1;
+			}
+			if (has_r && !fold_impure(n->kids[0])) {
+				if (strcmp(n->text, "&&") == 0 && b == 0) {
+					*k = 0; return 1;
+				}
+				if (strcmp(n->text, "||") == 0 && b != 0) {
+					*k = 1; return 1;
+				}
+			}
+			if (has_l && has_r) {
+				*k = strcmp(n->text, "&&") == 0
+				    ? (a != 0 && b != 0) : (a != 0 || b != 0);
+				return 1;
+			}
+		}
+		return 0;
+	}
+	if (n->kind == BLCC_AST_BINARY && n->n_kids >= 2
+	    && fold_expr_d(g, n->kids[0], &a, depth)
+	    && fold_expr_d(g, n->kids[1], &b, depth)) {
 		if (!strcmp(n->text, "+")) { *k = a + b; return 1; }
 		if (!strcmp(n->text, "-")) { *k = a - b; return 1; }
 		if (!strcmp(n->text, "*")) { *k = a * b; return 1; }
@@ -147,6 +279,11 @@ static int fold_expr(BlccCodegen *g, BlccNode *n, long *k)
 		if (!strcmp(n->text, "||")) { *k = a != 0 || b != 0; return 1; }
 	}
 	return 0;
+}
+
+static int fold_expr(BlccCodegen *g, BlccNode *n, long *k)
+{
+	return fold_expr_d(g, n, k, 0);
 }
 
 int cg_asm_const_fold(BlccCodegen *g, BlccNode *n, long *k)
