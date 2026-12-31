@@ -177,7 +177,12 @@ void cg_ex_addr(BlccCodegen *g, BlccNode *n)
 		cg_e(g, cg_fmt(g->c, "movq %%rax, %s", t));
 		cg_expr(g, n->kids[1]);
 		{
-			long esz = cg_size(g, cg_decay(g, cg_expr_ty(g, n)), n);
+			/* era _emit_addr Index: _size(self._ty(n)) — the
+			 * UNDECAYED element type: an array row keeps its
+			 * full stride (multi-dim indexing decays at the
+			 * next index, not here); decaying here collapsed
+			 * every row stride to 8. */
+			long esz = cg_size(g, cg_expr_ty(g, n), n);
 			if (esz > 1) {
 				cg_e(g, cg_fmt(g->c, "imulq $%ld, %%rax", esz));
 			}
@@ -469,7 +474,7 @@ static void ex_assignop(BlccCodegen *g, BlccNode *n)
 	if (lp || rp) {
 		/* era _ptr_assignop: scaled RMW on the target. */
 		const BlccTy *elem = lp ? ty->inner : vt->inner;
-		long esz = cg_size(g, cg_decay(g, elem), n);
+		long esz = cg_size(g, elem, n); /* era _ptr_assignop: _size(ty.inner) un-decayed */
 
 		cg_expr(g, n->kids[1]);
 		t0 = cg_t(g);
@@ -546,7 +551,7 @@ static void ex_incdec(BlccCodegen *g, BlccNode *n)
 		return;
 	}
 	delta = ty->kind == BLCC_TY_PTR
-	    ? cg_size(g, cg_decay(g, ty->inner), n) : 1;
+	    ? cg_size(g, ty->inner, n) : 1; /* era _ptr_incdec: _size(inner) un-decayed */
 	if (strcmp(n->text, "--") == 0) {
 		delta = -delta;
 	}
@@ -578,7 +583,7 @@ void cg_expr_ptr_add(BlccCodegen *g, BlccNode *n, const char *op,
 	const BlccTy *rt = cg_decay(g, cg_expr_ty(g, n->kids[1]));
 	int lp = lt->kind == BLCC_TY_PTR;
 	int rp = rt->kind == BLCC_TY_PTR;
-	long esz = cg_size(g, cg_decay(g, elem_ty), n);
+	long esz = cg_size(g, elem_ty, n); /* era _ptr_add/_ptr_scale: _size(elem) un-decayed */
 
 	if (strcmp(op, "+") == 0 && lp && rp) {
 		cg_ice(g, "pointer + pointer");
