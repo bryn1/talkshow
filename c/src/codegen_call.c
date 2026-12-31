@@ -451,6 +451,26 @@ void cg_call(BlccCodegen *g, BlccNode *call)
 		return;
 	}
 	fd = cg_sig_get(g, callee->text);
+	/* §2.17 mem-fold law (blcc/memfold.py _is_mem_fold): plain
+	 * memcpy/memset/memcmp/memmove fold unless the TU carries a
+	 * visible DEFINITION (imm bit 4 = body). A mere prototype
+	 * must not route to the PLT call — that plants an extra UND
+	 * symbol the oracle never emits. __builtin_ spellings always
+	 * fold (fd is normally 0 for them, caught below). */
+	{
+		const char *nm = callee->text;
+		const char *plain = strncmp(nm, "__builtin_", 10) == 0
+		    ? nm + 10 : nm;
+
+		if ((strcmp(plain, "memcpy") == 0
+			|| strcmp(plain, "memset") == 0
+			|| strcmp(plain, "memcmp") == 0
+			|| strcmp(plain, "memmove") == 0)
+		    && (fd == 0 || (fd->imm & (1L << 4)) == 0)
+		    && cg_call_builtin(g, call, callee->text)) {
+			return;
+		}
+	}
 	if (fd == 0) {
 		if (cg_call_builtin(g, call, callee->text)) {
 			return;
