@@ -42,7 +42,8 @@ int cg_asm_const(BlccNode *n, long *k)
  * (parse_fold_num.c, arm-for-arm) through g->fp, the same door
  * cg_conv_ty uses; INT_LIT fallback stands. Switch/builtin/asm
  * callers keep cg_asm_const (their marker imm / level doors were
- * ported against the INT_LIT law). */
+ * ported against the INT_LIT law); the switch control door rides
+ * this fold too (T11-pre66: switch(sizeof(...)) constant dispatch). */
 
 static int is_type_node(BlccNode *n)
 {

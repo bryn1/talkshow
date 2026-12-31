@@ -338,7 +338,7 @@ static int builtin_mem(BlccCodegen *g, BlccNode *call, const char *name)
 	cg_expr(g, call->kids[3]);
 	tn = (char *)cg_t(g);
 	cg_e(g, cg_fmt(g->c, "movq %%rax, %s", tn));
-	if (cg_asm_const(call->kids[3], &cn)) {
+	if (cg_asm_const_fold(g, call->kids[3], &cn)) {
 		have_cn = 1;
 		if (cn < 0 || cn > 2147483647L) {
 			cg_err(g, call, "sema", name,
@@ -347,7 +347,7 @@ static int builtin_mem(BlccCodegen *g, BlccNode *call, const char *name)
 			return 1;
 		}
 	}
-	if (is_set && cg_asm_const(call->kids[2], &cf)) {
+	if (is_set && cg_asm_const_fold(g, call->kids[2], &cf)) {
 		have_cf = 1;
 	}
 	if (is_cmp) {

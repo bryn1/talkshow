@@ -376,7 +376,7 @@ void cg_stmt_switch(BlccCodegen *g, BlccNode *sw)
 	if (g->fail) {
 		return;
 	}
-	if (cg_asm_const(ctl, &konst)) {
+	if (cg_asm_const_fold(g, ctl, &konst)) {
 		int fall = 0;
 
 		g->n_mk = 0;
