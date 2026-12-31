@@ -619,10 +619,11 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 			    n);
 			return;
 		}
-		/* T11-pre: a function designator loads its address. */
+		/* T11-pre64: a bare function designator is an absolute
+		 * address load (era _ex_ident sigs arm: `movq $fn, %rax`,
+		 * R_X86_64_32S), never rip-relative lea. */
 		if (cg_sig_get(g, n->text) != 0) {
-			cg_e(g, cg_fmt(g->c, "leaq %s(%%rip), %%rax",
-			    n->text));
+			cg_e(g, cg_fmt(g->c, "movq $%s, %%rax", n->text));
 			return;
 		}
 		/* T11-pre: an enum constant folds to its value. */
