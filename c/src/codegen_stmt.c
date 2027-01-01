@@ -550,7 +550,7 @@ static void cg_init_local(BlccCodegen *g, const BlccTy *ty, long off,
 
 /* ---- _stmt dispatch (era 2640-2810, the T6a+T6b driven slice) ------ */
 
-void cg_stmt(BlccCodegen *g, BlccNode *n)
+static void cg_stmt_body(BlccCodegen *g, BlccNode *n)
 {
 	switch (n->kind) {
 	case BLCC_AST_COMPOUND: {
@@ -686,4 +686,25 @@ void cg_stmt(BlccCodegen *g, BlccNode *n)
 		cg_err(g, n, "sema", cg_what(n), "cannot emit statement");
 		return;
 	}
+}
+
+/* T11-pre69 constprop bracket (era _w20_pre/_w20_post at _stmt):
+ * conditional constructs forget what they may write, before and
+ * after; plain stores record their constant through the ONE fold. */
+void cg_stmt(BlccCodegen *g, BlccNode *n)
+{
+	int cond = n->kind == BLCC_AST_IF || n->kind == BLCC_AST_WHILE
+	    || n->kind == BLCC_AST_DO_WHILE || n->kind == BLCC_AST_FOR
+	    || n->kind == BLCC_AST_SWITCH;
+	if (n->kind == BLCC_AST_GOTO)
+		cg_constloc_on_goto(g, n);
+	if (n->kind == BLCC_AST_LABEL)
+		cg_constloc_on_label(g, n);
+	if (cond)
+		cg_constloc_forget_written(g, n);
+	cg_stmt_body(g, n);
+	if (cond)
+		cg_constloc_forget_written(g, n);
+	else
+		cg_constloc_record(g, n);
 }

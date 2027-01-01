@@ -91,6 +91,7 @@ typedef struct BlccLoop {
 } BlccLoop;
 
 /* The emitter state (era Codegen + _FnState, T6a-carved fields). */
+typedef struct BlccCloEnt { const char *nm; long v; } BlccCloEnt;
 typedef struct BlccCodegen {
 	BlccCtx *c;
 	const char *path;          /* §8 face (era node.file: "<input>") */
@@ -144,6 +145,20 @@ typedef struct BlccCodegen {
 	int n_loops;
 	long temp_top;             /* era fn.temp_top (the T-slot stack) */
 	long temp_high;            /* expression temps: 0 on this slice */
+	/* T11-pre69 constprop last-write map (era _const_loc): live only
+	 * when cg_constloc_init accepts the body; never-track names
+	 * (address-taken / volatile / static / asm-bind) ride nt_*. */
+	int constloc_on;
+	const char **clo_name; long *clo_val; int n_clo, cap_clo;
+	const char **clo_nt; int n_nto, cap_nto;
+	/* T11-pre69 forward-goto join state (label pre-scan). */
+	const char **clo_lbl; int clo_nlbl, clo_caplbl;
+	BlccNode **clo_goto; const char **clo_goto_nm; int clo_ngoto, clo_capgoto;
+	long *clo_goto_ord; long *clo_lbl_ord;
+	int *clo_lbl_bwd; /* per label: a backward goto targets it */
+	int *clo_jsnap; /* per label: snapshot count */
+	BlccCloEnt **clo_jent;
+	int *clo_jent_n, *clo_jent_cap, **clo_jsnap_off;
 	/* era fn_labels + _lbl_depth (the _collect_labels pre-pass map) */
 	const char **lm_name;
 	const char **lm_asm;

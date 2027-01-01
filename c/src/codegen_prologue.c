@@ -240,6 +240,7 @@ void cg_emit_prologue(BlccCodegen *g)
 	if (g->fail) {
 		return;
 	}
+	cg_constloc_init(g, fd); /* T11-pre69: constprop map for the body */
 	cg_stmt(g, fd->kids[fd->n_kids - 1]); /* the COMPOUND body */
 	if (g->fail) {
 		return;
