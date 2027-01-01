@@ -585,6 +585,26 @@ void cg_init_local_at(BlccCodegen *g, const BlccTy *ty, long off,
 static void cg_init_local(BlccCodegen *g, const BlccTy *ty, long off,
                               BlccNode *init, BlccNode *vd)
 {
+	const BlccTy *u = ty;
+	const char *t;
+
+	while (u != 0 && u->kind == BLCC_TY_QUAL)
+		u = u->inner;
+	if (u != 0 && u->kind == BLCC_TY_STRUCT
+	    && init->kind != BLCC_AST_INIT_LIST) {
+		/* era _stmt_vardecl struct arm (W-H): source address
+		 * staged to a temp, destination via %rax -> %rdi,
+		 * bytes through the ONE block copy. */
+		cg_ex_addr(g, init);
+		t = cg_t(g);
+		cg_e(g, cg_fmt(g->c, "movq %%rax, %s", t));
+		cg_e(g, cg_fmt(g->c, "leaq %ld(%%rbp), %%rax", off));
+		cg_e(g, "movq %rax, %rdi");
+		cg_e(g, cg_fmt(g->c, "movq %s, %%rsi", t));
+		cg_copy_block(g, cg_size(g, u, vd));
+		cg_unt(g, 1);
+		return;
+	}
 	cg_init_local_at(g, ty, off, init, vd);
 }
 

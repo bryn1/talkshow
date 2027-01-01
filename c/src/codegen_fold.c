@@ -1,4 +1,7 @@
 /*
+ * reason: ONE condition-fold concern (the fold_expr_d evaluator +
+ * stub/constant_p doors) — >400 lines is that single evaluator, not
+ * a god file; splitting it would duplicate the fold law (T11-pre61).
  * c/src/codegen_fold.c — the M6o CONDITION-FOLD faces of CODEGEN-TEXT
  * (MC 13792 phase 2 / card 13857, T6b): _asm_const, the precise
  * _fold_unsafe walk and fold_ok (era types/_fold_unsafe.py +
@@ -6,9 +9,6 @@
  * is its own seam, the control-flow arms ride tail). The W20c effect-
  * free door is the NEIGHBOR seam in codegen_w20c.c. CENSUS:
  * .tmp/T6b-evidence.md.
- * reason: ONE condition-fold concern (the fold_expr_d evaluator +
- * stub/constant_p doors) — >400 lines is that single evaluator, not
- * a god file; splitting it would duplicate the fold law (T11-pre61).
  */
 #include "blcc/blcc.h"
 #include "blcc/ast.h"
@@ -201,8 +201,11 @@ static int fold_expr_d(BlccCodegen *g, BlccNode *n, long *k, int depth)
 	/* M4 W19 CL-5 const-stub CALL fold (era TypeMap._fold_const): a
 	 * TU-static fn whose whole body is one `return <closed const>;`
 	 * folds to that constant. Guards mirror the oracle: static,
-	 * has-body, no weak/asm_bind, depth cap, and no param name in
-	 * the returned expression. */
+	 * has-body, no weak/asm_bind, depth cap, and no param name
+	 * shadowing an enum in the returned expression (oracle
+	 * _pnames law: only a param the fold could resolve as an
+	 * enum constant is dangerous — a param passed to a nested
+	 * closed stub folds through that stub's own return). */
 	if (n->kind == BLCC_AST_CALL && n->n_kids >= 1
 	    && n->kids[0]->kind == BLCC_AST_IDENT && depth < 6) {
 		BlccNode *fd = 0, *scan;
@@ -233,7 +236,16 @@ static int fold_expr_d(BlccCodegen *g, BlccNode *n, long *k, int depth)
 					if (fd->kids[1 + i]->text != 0
 					    && fold_has_ident(ret,
 						fd->kids[1 + i]->text)) {
-						return 0;
+						/* Dangerous only when the fold
+						 * could resolve the param as
+						 * an enum constant. */
+						BlccSym *sym = g->fp != 0
+						    ? blcc_lookup(g->fp,
+							    fd->kids[1 + i]->text)
+						    : 0;
+						if (sym != 0
+						    && sym->kind == BLCC_SYM_ENUM)
+							return 0;
 					}
 				}
 				return fold_expr_d(g, ret, k, depth + 1);
