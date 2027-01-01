@@ -491,7 +491,13 @@ void cg_stmt_asm(BlccCodegen *g, BlccNode *stmt)
 	for (i = 0; i < n_T; i++) {
 		cg_e(g, asm_fmt(g, "movq %s, %%%s", tslot[i], T[i]));
 	}
-	/* (8) L9 belt */
-	cg_e(g, ".text");
+	/* (8) L9 belt: restore the CURRENT FUNCTION'S section
+	 * (oracle asmgen.py: fn.section) — a hardcoded .text strands
+	 * the tail of a section-attributed function into .text. */
+	{
+		const char *fsec = g->fd != 0 ? cg_attr_section(g->fd) : 0;
+
+		cg_e(g, fsec != 0 ? asm_fmt(g, ".section %s", fsec) : ".text");
+	}
 	cg_e(g, ".align 16");
 }
