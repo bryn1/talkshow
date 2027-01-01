@@ -70,6 +70,7 @@ void cg_constloc_forget_written(BlccCodegen *g, BlccNode *n);
 void cg_constloc_record(BlccCodegen *g, BlccNode *n);
 void cg_constloc_on_goto(BlccCodegen *g, BlccNode *n);
 void cg_constloc_on_label(BlccCodegen *g, BlccNode *n);
+void cg_constloc_seed(BlccCodegen *g, const char *name, long val, BlccNode *at);
 int cg_fold_bare(BlccNode *n);
 int cg_fold_unsafe(BlccCodegen *g, BlccNode *drop);
 int cg_fold_ok(BlccCodegen *g, BlccNode *keep, BlccNode *drop);

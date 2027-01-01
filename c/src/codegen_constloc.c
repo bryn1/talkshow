@@ -282,6 +282,15 @@ static void cl_record(BlccCodegen *g, const char *name, long val,
 	g->clo_name[g->n_clo] = name; g->clo_val[g->n_clo++] = val;
 }
 
+/* T11-pre78-r2: seed a spliced param's constant caller arg under its
+ * renamed binding, so fold_expr_d sees the constant the oracle
+ * substituted at the splice site. Caller (cg_inl_splice) restores
+ * n_clo on splice exit, so the seed never leaks into the caller. */
+void cg_constloc_seed(BlccCodegen *g, const char *name, long val, BlccNode *at)
+{
+	cl_record(g, name, val, at);
+}
+
 void cg_constloc_record(BlccCodegen *g, BlccNode *n)
 {
 	long v;

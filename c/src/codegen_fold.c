@@ -153,6 +153,15 @@ static int fold_expr_d(BlccCodegen *g, BlccNode *n, long *k, int depth)
 		/* T11-pre69: last-write constprop for locals. */
 		if (n->text != 0 && cg_constloc_lookup(g, n->text, k))
 			return 1;
+		/* T11-pre78-r2: a spliced param folds under its renamed
+		 * binding (g->inl_from -> g->inl_to). */
+		if (n->text != 0) {
+			long i;
+			for (i = 0; i < g->inl_n; i++)
+				if (strcmp(g->inl_from[i], n->text) == 0
+				    && cg_constloc_lookup(g, g->inl_to[i], k))
+					return 1;
+		}
 		return 0;
 	}
 	if (n->kind == BLCC_AST_SIZEOF || n->kind == BLCC_AST_ALIGNOF) {

@@ -306,6 +306,7 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 	const BlccTy *save_ret, *save_sret;
 	BlccLoc *save_loc;
 	int save_nloc, save_loops, save_rn, save_lab_n, save_imm_n, save_inl_arg, save_inl_arg_n;
+	long save_nclo;
 	BlccLoop save_loops_arr[16];
 	long frame_save;
 	char *renames[32];
@@ -349,6 +350,7 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 	g->inl_arg_n = g->inl_n;
 	save_lab_n = g->inl_lab_n;
 	save_imm_n = g->inl_imm_n;
+	save_nclo = g->n_clo;
 	frame_save = g->frame;
 	save_loc = blcc_arena_alloc(&g->c->arena,
 	    sizeof(BlccLoc) * (size_t)(save_nloc > 0 ? save_nloc : 1));
@@ -396,6 +398,8 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 		long off;
 		int k = 1;
 		char *nm;
+		int have_fv = 0;
+		long fv_seed = 0;
 
 		if (wrap->text == 0) {
 			return 0;
@@ -413,11 +417,18 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 			 * against this splice's own just-bound params would
 			 * poison the cg_expr_ty cache for the operand node. */
 			if (asm_fold(g, arg, &is_sym, &fv, &fsn, &fso)
-			    && !is_sym && g->inl_imm_n < 32) {
-				g->inl_imm_name[g->inl_imm_n] = wrap->text;
-				g->inl_imm_val[g->inl_imm_n] = fv;
-				g->inl_imm_n++;
+			    && !is_sym) {
+				have_fv = 1; fv_seed = fv;
+				if (g->inl_imm_n < 32) {
+					g->inl_imm_name[g->inl_imm_n] = wrap->text;
+					g->inl_imm_val[g->inl_imm_n] = fv;
+					g->inl_imm_n++;
+				}
 			}
+			/* T11-pre78-r2: full fold (arithmetic/shifts) for the
+			 * constloc seed — asm_fold answers literals only. */
+			if (!have_fv && cg_asm_const_fold(g, arg, &fv_seed))
+				have_fv = 1;
 		}
 		cg_expr(g, arg);
 		g->inl_arg = 0;
@@ -439,6 +450,7 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 			nm = cg_fmt(g->c, "%s__blccinl%ld", wrap->text, (long)k);
 		}
 		cg_loc_bind(g, nm, off, pty, wrap->kids[0]);
+		if (have_fv) cg_constloc_seed(g, nm, fv_seed, wrap->kids[0]);
 		if (g->inl_n < 32) {
 			g->inl_from[g->inl_n] = wrap->text;
 			g->inl_to[g->inl_n] = nm;
@@ -476,6 +488,7 @@ done:
 	 * as outside a loop. */
 	memcpy(g->loops, save_loops_arr, sizeof(BlccLoop) * (size_t)save_loops);
 	g->n_loops = save_loops;
+	g->n_clo = save_nclo; /* T11-pre78-r2: seeded splice params die here */
 	g->inl_n = save_rn;
 	g->inl_arg = save_inl_arg;
 	g->inl_arg_n = save_inl_arg_n;
