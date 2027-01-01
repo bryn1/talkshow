@@ -131,6 +131,12 @@ typedef struct BlccCodegen {
 	char **body;               /* fn.lines while emitting */
 	int n_body, cap_body;
 	long frame;
+	/* era fn.asm_t: callee-saved asm save slot per register,
+	 * cached for the whole function (one slot per register,
+	 * not one per asm statement). */
+	const char *asm_t_reg[6];
+	long asm_t_off[6];
+	int n_asm_t;
 	BlccLoc *loc;
 	int n_loc, cap_loc;
 	/* T11-pre16 (§3.10 file-scope binds): name -> phys reg.

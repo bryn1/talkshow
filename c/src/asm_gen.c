@@ -297,9 +297,28 @@ void cg_stmt_asm(BlccCodegen *g, BlccNode *stmt)
 		}
 		eval_in(g, &ops[i], stmt);
 	}
-	/* (3) T save */
+	/* (3) T save — era fn.asm_t: ONE save slot per callee-saved
+	 * register for the whole function, reused across asms. */
 	for (i = 0; i < n_T; i++) {
-		tslot[i] = asm_fmt(g, "%ld(%%rbp)", cg_slot_long(g, stmt));
+		int j, hit = -1;
+
+		for (j = 0; j < g->n_asm_t; j++) {
+			if (strcmp(g->asm_t_reg[j], T[i]) == 0) {
+				hit = j;
+				break;
+			}
+		}
+		if (hit < 0) {
+			if (g->n_asm_t < 6) {
+				g->asm_t_reg[g->n_asm_t] = T[i];
+				g->asm_t_off[g->n_asm_t] = cg_slot_long(g, stmt);
+				hit = g->n_asm_t++;
+			} else {
+				hit = -2; /* unreachable: 5 callee-saved regs */
+			}
+		}
+		tslot[i] = asm_fmt(g, "%ld(%%rbp)",
+		    hit >= 0 ? g->asm_t_off[hit] : cg_slot_long(g, stmt));
 		cg_e(g, asm_fmt(g, "movq %%%s, %s", T[i], tslot[i]));
 	}
 	/* (4) placement */

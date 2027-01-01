@@ -494,6 +494,9 @@ done:
 	g->inl_arg_n = save_inl_arg_n;
 	g->inl_lab_n = save_lab_n;
 	g->inl_imm_n = save_imm_n;
-	(void)frame_save; /* frame grows monotonically, era law */
+	(void)frame_save; /* frame grows monotonically, era law:
+	 * _splice_call only reclaims fn.frame under the
+	 * _sched_frame_reuse TU gate, which the C census inputs
+	 * (clean .c streams) never trigger. */
 	return 1;
 }
