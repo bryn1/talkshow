@@ -159,7 +159,11 @@ static int fold_expr_d(BlccCodegen *g, BlccNode *n, long *k, int depth)
 		return fold_sizeof(g, n, k);
 	}
 	if (n->kind == BLCC_AST_CAST && n->n_kids > 0) {
-		return fold_expr_d(g, n->kids[0], k, depth);
+		/* CAST kids: [type, operand] — fold the operand (last kid).
+		 * kids[0] is the type node; folding it always missed, so
+		 * __builtin_expect(...)-wrapped conditions (Cast(long, a))
+		 * never reached the const-stub CALL arm. */
+		return fold_expr_d(g, n->kids[n->n_kids - 1], k, depth);
 	}
 	if (n->kind == BLCC_AST_COND && n->n_kids >= 3) {
 		if (!fold_expr_d(g, n->kids[0], &a, depth)) {
