@@ -254,7 +254,10 @@ static void cg_stmt_vardecl(BlccCodegen *g, BlccNode *vd)
 
 		syn->text = sym;
 		syn->len = strlen(sym);
-		syn->imm = 1;            /* static: suppresses .globl */
+		/* imm bit 2: function-scope static local — the oracle's
+		 * _is_const_obj never sees the declarator-level const, so
+		 * these ride .data (not .rodata) via emit_global. */
+		syn->imm = 1 | (1L << 2);
 		syn->attrs = vd->attrs;  /* section/aligned placement law */
 		syn->n_attrs = vd->n_attrs;
 		blcc_ast_add(g->c, syn, tn);

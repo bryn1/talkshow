@@ -353,7 +353,11 @@ static void emit_global(BlccCodegen *g, BlccNode *vd, BlccDataBlock *db)
 		return;
 	}
 	total = df_bytelen(&items);
-	is_const = is_const_ty(vd->kids[0]);
+	/* Function-scope static locals (imm bit 2, cg_init_local): the
+	 * oracle's _is_const_obj reads only type-level const, which the
+	 * parser drops for function-scope declarations — a `static const`
+	 * local lands in .data, never .rodata (measured t.c). */
+	is_const = (vd->imm & (1L << 2)) ? 0 : is_const_ty(vd->kids[0]);
 	al = aligned_of(g, vd);
 	if (g->fail) {
 		return;

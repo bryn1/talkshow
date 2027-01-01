@@ -553,7 +553,7 @@ static void ex_assignop(BlccCodegen *g, BlccNode *n)
 	cg_load(g, ty, "(%rax)", n);
 	if (strcmp(op, "/=") == 0 || strcmp(op, "%=") == 0) {
 		cg_e(g, cg_fmt(g->c, "movq %s, %%rcx", t0));
-		if (is_uns(ty)) {
+		if (is_uns(assignop_promote(g, ty, n))) {
 			cg_e(g, "xorl %edx, %edx");
 			cg_e(g, "divq %rcx");
 		} else {
@@ -567,7 +567,7 @@ static void ex_assignop(BlccCodegen *g, BlccNode *n)
 		cg_e(g, cg_fmt(g->c, "movq %s, %%rcx", t0));
 		cg_e(g, cg_fmt(g->c, "%s %%cl, %%rax",
 		    strcmp(op, "<<=") == 0 ? "shlq"
-		    : (is_uns(ty) ? "shrq" : "sarq")));
+		    : (is_uns(assignop_promote(g, ty, n)) ? "shrq" : "sarq")));
 	} else if (strcmp(op, "*=") == 0) {
 		cg_e(g, cg_fmt(g->c, "imulq %s, %%rax", t0));
 	} else {
