@@ -49,7 +49,10 @@ static int ty_bad(BlccCodegen *g, const BlccTy *t)
  * / static locals / asm-goto-with-outputs / label-section-without-goto
  * refuse the splice (era _inl_universe). Plain Labels and asm-gotos
  * enter under the W-R flat-label law validated in inl_goto_ok. */
-static int body_bad(BlccNode *n)
+/* in_group: inside a statement-expression ({...}) — a __label__ +
+ * def + &&ref group is spliced as one unit (era W-S _inl_scoped);
+ * label faces OUTSIDE a group stay the CALL law. */
+static int body_bad(BlccNode *n, int in_group)
 {
 	long i;
 
@@ -58,10 +61,14 @@ static int body_bad(BlccNode *n)
 	}
 	switch (n->kind) {
 	case BLCC_AST_GOTO:
-	case BLCC_AST_LABEL_ADDR:
-	case BLCC_AST_LABEL_DECL:
 	case BLCC_AST_COMPUTED_GOTO:
 		return 1;
+	case BLCC_AST_LABEL_ADDR:
+	case BLCC_AST_LABEL_DECL:
+		if (!in_group) {
+			return 1;
+		}
+		break;
 	case BLCC_AST_VAR_DECL:
 		if ((n->imm & 1) != 0) {
 			return 1; /* static local */
@@ -79,7 +86,8 @@ static int body_bad(BlccNode *n)
 		break;
 	}
 	for (i = 0; i < n->n_kids; i++) {
-		if (body_bad(n->kids[i])) {
+		if (body_bad(n->kids[i],
+		    in_group || n->kind == BLCC_AST_STMT_EXPR)) {
 			return 1;
 		}
 	}
@@ -157,7 +165,14 @@ static int inl_goto_ok(BlccNode *body)
 		return 0;
 	}
 	if (ng == 0) {
-		return !inl_has_label(body);
+		/* group-local __label__ defs ride the W-S scoped law;
+		 * only a top-level plain label stays the CALL law. */
+		for (i = 0; i < body->n_kids; i++) {
+			if (body->kids[i]->kind == BLCC_AST_LABEL) {
+				return 0;
+			}
+		}
+		return 1;
 	}
 	for (i = 0; i < body->n_kids; i++) {
 		BlccNode *kid = body->kids[i];
@@ -239,7 +254,7 @@ int cg_inl_splicable(BlccCodegen *g, BlccNode *fd)
 	}
 	body = fd->kids[fd->n_kids - 1];
 	return body != 0 && body->kind == BLCC_AST_COMPOUND
-	    && !body_bad(body) && inl_goto_ok(body);
+	    && !body_bad(body, 0) && inl_goto_ok(body);
 }
 
 /* 1 = the splice universe refuses this fd ONLY on a struct/fp/i128
@@ -277,7 +292,7 @@ int cg_inl_unsplicable_types_only(BlccCodegen *g, BlccNode *fd)
 	}
 	body = fd->kids[fd->n_kids - 1];
 	return body != 0 && body->kind == BLCC_AST_COMPOUND
-	    && !body_bad(body) && inl_goto_ok(body);
+	    && !body_bad(body, 0) && inl_goto_ok(body);
 }
 
 /* 1 = spliced (or already failed); 0 = not eligible, caller falls
@@ -318,7 +333,7 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 	}
 	body = fd->kids[fd->n_kids - 1];
 	if (body == 0 || body->kind != BLCC_AST_COMPOUND) { return 0; }
-	if (body_bad(body)) { return 0; }
+	if (body_bad(body, 0)) { return 0; }
 	if (!inl_goto_ok(body)) { return 0; }
 	save_ep = g->epilogue;
 	save_ret = g->ret_ty;
@@ -437,6 +452,7 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 	 * (a refused splice that zeroed n_loops made every later
 	 * break/continue in the caller read as outside a loop). */
 	g->n_loops = 0;
+	cg_walk_labels(g, body, g->n_se);
 	cg_stmt(g, body);
 	if (g->fail) {
 		goto done;

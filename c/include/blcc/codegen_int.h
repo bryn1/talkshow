@@ -56,6 +56,7 @@ BlccNode *cg_sig_get(BlccCodegen *g, const char *name);
 /* era label_ref_counts + _collect_labels + _label_ref. */
 void cg_fn_refs(BlccCodegen *g);
 void cg_collect_labels(BlccCodegen *g);
+void cg_walk_labels(BlccCodegen *g, BlccNode *body, long base_depth);
 const char *cg_label_ref(BlccCodegen *g, BlccNode *at, const char *name);
 void cg_se_enter(BlccCodegen *g, BlccNode *n);
 void cg_se_leave(BlccCodegen *g);

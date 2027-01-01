@@ -97,6 +97,7 @@ typedef struct BlccCodegen {
 	const char *path;          /* §8 face (era node.file: "<input>") */
 	BlccTyMap tm;              /* struct layouts (era self.structs) */
 	int fail;                  /* a §8 diag fired: compile aborts */
+	int lbl_quiet;              /* splice label-walk: dup = already minted */
 	int label_n;               /* era _label_n (per-TU counter) */
 
 	char **out;                /* the TU text (era compile out list) */

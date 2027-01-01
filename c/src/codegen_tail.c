@@ -371,6 +371,12 @@ static void lbl_walk(BlccCodegen *g, BlccNode *n, long depth,
 	}
 	if (n->kind == BLCC_AST_LABEL) {
 		if (ldef_dup(g, scope, n->text)) {
+			if (g->lbl_quiet) {
+				if (n->n_kids > 0) {
+					lbl_walk(g, n->kids[0], depth, scope);
+				}
+				return;
+			}
 			cg_err(g, n, "sema", n->text,
 			    cg_fmt(g->c, "duplicate label '%s' in one function "
 			        "(\xc2\xa7" "2.5 \xe2\x80\x94 flat function-wide "
@@ -397,16 +403,27 @@ static void lbl_walk(BlccCodegen *g, BlccNode *n, long depth,
 	}
 }
 
+/* Append (no reset) the labels of `body` at base depth: spliced
+ * callee bodies register their defs here so cg_label_ref resolves
+ * &&refs inside the splice (era _inl_scoped law). Duplicate mints
+ * (asm-goto targets, repeat splices) are quiet — already minted. */
+void cg_walk_labels(BlccCodegen *g, BlccNode *body, long base_depth)
+{
+	long i;
+	int saved_quiet = g->lbl_quiet;
+
+	g->lbl_quiet = 1;
+	for (i = 0; i < body->n_kids; i++) {
+		lbl_walk(g, body->kids[i], base_depth, 0);
+	}
+	g->lbl_quiet = saved_quiet;
+}
+
 void cg_collect_labels(BlccCodegen *g)
 {
-	BlccNode *body = g->fd->kids[g->fd->n_kids - 1];
-	long i;
-
 	g->n_lm = 0;
 	g->n_ld = 0;
-	for (i = 0; i < body->n_kids; i++) {
-		lbl_walk(g, body->kids[i], 0, 0);
-	}
+	cg_walk_labels(g, g->fd->kids[g->fd->n_kids - 1], 0);
 }
 
 /* era _se_run overlay: push/pop the active statement-expression
