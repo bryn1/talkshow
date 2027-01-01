@@ -397,6 +397,16 @@ void cg_init_local_at(BlccCodegen *g, const BlccTy *ty, long off,
 					}
 					ut = blcc_ty_builtin(g->c, bid,
 					    g->path, vd->line, vd->col);
+					/* The RMW below reads the unit word; gap/
+					 * ZERO_FILL zeroing never covers the unit
+					 * word itself (gap stops at the slot's
+					 * byte offset). Zero it once, on first
+					 * use of the unit. */
+					if (bd->unit_byte >= placed) {
+						cg_zero_local(g,
+						    off + bd->unit_byte,
+						    cg_size(g, ut, vd));
+					}
 					cg_expr(g, init->kids[i]);
 					if (64 - bd->width) {
 						cg_e(g, cg_fmt(g->c, "shlq $%d, %%rax",
@@ -409,28 +419,36 @@ void cg_init_local_at(BlccCodegen *g, const BlccTy *ty, long off,
 						    bd->bit));
 					}
 					{
-						char *t = (char *)cg_t(g);
-						cg_e(g, cg_fmt(g->c, "movq %%rax, %s", t));
+						long long keep;
+						cg_e(g, "movq %rax, %rcx");
 						cg_load(g, ut,
 						    cg_fmt(g->c, "%ld(%%rbp)",
 						        off + bd->unit_byte), vd);
-						{
-							long long mask =
-							    ((1LL << bd->width) - 1)
-							    << bd->bit;
+						keep = (long long)(~((bd->width >= 64
+						    ? ~0ULL
+						    : ((1ULL << bd->width) - 1))
+						    << bd->bit));
+						if (keep >= (1LL << 63)) {
+							keep -= (1LL << 64);
+						}
+						if (keep >= -(1LL << 31)
+						    && keep < (1LL << 31)) {
 							cg_e(g, cg_fmt(g->c,
 							    "andq $%lld, %%rax",
-							    -mask));
+							    keep));
+						} else {
+							cg_e(g, cg_fmt(g->c,
+							    "movabsq $%lld, %%rsi",
+							    keep));
+							cg_e(g, "andq %rsi, %rax");
 						}
-						cg_e(g, cg_fmt(g->c, "movq %s, %%rcx", t));
 						cg_e(g, "orq %rcx, %rax");
 						cg_expr_store(g, ut,
 						    cg_fmt(g->c, "%ld(%%rbp)",
 						        off + bd->unit_byte),
 						    "%rax", vd);
-						cg_unt(g, 1);
 					}
-					placed = out.slots[i].off;
+					placed = bd->unit_byte + cg_size(g, ut, vd);
 					continue;
 				}
 				{
