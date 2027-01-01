@@ -340,6 +340,12 @@ void cg_zero_local(BlccCodegen *g, long off, long nbytes)
 void cg_init_local_at(BlccCodegen *g, const BlccTy *ty, long off,
                           BlccNode *init, BlccNode *vd)
 {
+	/* Peel QUAL (`const struct P` array elements arrive qualified;
+	 * the struct/array doors below key on the bare kind — the
+	 * era _untype law). */
+	while (ty != 0 && ty->kind == BLCC_TY_QUAL) {
+		ty = ty->inner;
+	}
 	if (init->kind == BLCC_AST_INIT_LIST && ty->kind == BLCC_TY_STRUCT) {
 		/* era _init_local struct walk: positional slots (the
 		 * parser resolves designators); gaps / unsupplied
@@ -532,6 +538,19 @@ void cg_init_local_at(BlccCodegen *g, const BlccTy *ty, long off,
 			for (i = 0; i < init->n_kids; i++) {
 				cg_init_local_at(g, el, off + i * esz,
 				    init->kids[i], vd);
+			}
+			/* era _init_local/_fill_plan: unsupplied tail is
+			 * ZERO (rep stosb), never stale frame bytes — the
+			 * `= {}` / partial-list zero run. */
+			if (bt->arrkind == BLCC_ARR_OK && bt->len > 0) {
+				long supplied = init->n_kids < bt->len
+				    ? (long)init->n_kids * esz
+				    : bt->len * esz;
+				long total = cg_size(g, bt, vd);
+				if (total > supplied) {
+					cg_zero_local(g, off + supplied,
+					    total - supplied);
+				}
 			}
 			return;
 		}
