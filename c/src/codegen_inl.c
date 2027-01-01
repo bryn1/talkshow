@@ -393,6 +393,10 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 			const char *fsn;
 			long fso;
 
+			g->inl_arg = 1; /* arg expr: caller scope (see codegen_value.c);
+			 * asm_fold must run under it too — typing an arg
+			 * against this splice's own just-bound params would
+			 * poison the cg_expr_ty cache for the operand node. */
 			if (asm_fold(g, arg, &is_sym, &fv, &fsn, &fso)
 			    && !is_sym && g->inl_imm_n < 32) {
 				g->inl_imm_name[g->inl_imm_n] = wrap->text;
@@ -400,7 +404,6 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 				g->inl_imm_n++;
 			}
 		}
-		g->inl_arg = 1; /* arg expr: caller scope (see codegen_value.c) */
 		cg_expr(g, arg);
 		g->inl_arg = 0;
 		if (g->fail) {

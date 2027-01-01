@@ -131,6 +131,34 @@ w20_frame_caller(BlccCodegen *g, W20Frame *fr)
 		fr->ty[fr->n] = g->loc[i].aty;
 		fr->n++;
 	}
+	/* Inside a splice, a callee param lives under its renamed
+	 * binding (`p__blccinl1`); the body still writes `p`. Map the
+	 * active rename table back to the original name so the
+	 * volatile check sees the param's declared type (era frame
+	 * lookup is by callee name; without this the door reads a
+	 * renamed volatile param as a non-volatile out-of-frame name
+	 * and discards a call the oracle keeps). */
+	for (i = 0; i < g->inl_n; i++) {
+		int j;
+
+		if (g->inl_from == 0 || g->inl_from[i] == 0
+		    || g->inl_to == 0 || g->inl_to[i] == 0) {
+			continue;
+		}
+		for (j = 0; j < g->n_loc; j++) {
+			if (g->loc[j].name != 0
+			    && strcmp(g->loc[j].name, g->inl_to[i]) == 0) {
+				if (fr->n >= W20_FRAME_MAX) {
+					fr->over = 1;
+					return;
+				}
+				fr->nm[fr->n] = g->inl_from[i];
+				fr->ty[fr->n] = g->loc[j].aty;
+				fr->n++;
+				break;
+			}
+		}
+	}
 }
 
 static void
@@ -201,7 +229,7 @@ w20_frame_has(const W20Frame *fr, const char *name, const BlccNode **ty)
 		return 0;
 	}
 
-	for (i = 0; i < fr->n; i++) {
+	for (i = fr->n - 1; i >= 0; i--) {
 		if (fr->nm[i] != 0 && strcmp(fr->nm[i], name) == 0) {
 			*ty = fr->ty[i];
 			return 1;

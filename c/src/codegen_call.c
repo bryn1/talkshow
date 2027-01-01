@@ -398,7 +398,7 @@ static void cg_call_indirect(BlccCodegen *g, BlccNode *call, BlccNode *callee)
 	/* (*fp)(x) IS fp(x): strip * arms whose type is a bare FuncType. */
 	while (ce->kind == BLCC_AST_UNARY && strcmp(ce->text, "*") == 0
 	    && ce->n_kids > 0) {
-		BlccNode *in = cg_expr_type_node(g, ce->kids[0]);
+		BlccNode *in = cg_expr_type_node(g, ce);
 
 		while (in != 0 && in->kind == BLCC_AST_QUALIFIED) {
 			in = in->kids[0];
