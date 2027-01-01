@@ -524,7 +524,9 @@ void cg_expr_store(BlccCodegen *g, const BlccTy *ty, const char *mem,
 }
 
 /* Array test through QUAL wrappers (era _decay sees the bare
- * ArrayType; cg_decay would already have turned it into a PTR). */
+ * ArrayType; cg_decay would already have turned it into a PTR).
+ * Array PARAMETERS bind decayed in the prologue, so a local array
+ * reaching here is a genuine object: leaq its slot. */
 static int is_array_ty(BlccCodegen *g, const BlccTy *ty)
 {
 	(void)g;

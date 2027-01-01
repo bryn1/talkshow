@@ -156,7 +156,22 @@ void cg_emit_prologue(BlccCodegen *g)
 		BlccNode *wrap = fd->kids[1 + i];
 		const BlccTy *ty = cg_conv_ty(g, wrap->kids[0]);
 		const BlccTy *pty = cg_decay(g, ty);
+		const BlccTy *bind_ty = ty;
 		long wsz = 1, off, psz;
+
+		/* Array parameters are stored decayed (a pointer value):
+		 * bind the decayed type so IDENT loads by value, not
+		 * leaqs the slot (era "param array already decayed"). */
+		{
+			const BlccTy *raw = ty;
+
+			while (raw != 0 && raw->kind == BLCC_TY_QUAL) {
+				raw = raw->inner;
+			}
+			if (raw != 0 && raw->kind == BLCC_TY_ARRAY) {
+				bind_ty = pty;
+			}
+		}
 
 		while (pty->kind == BLCC_TY_QUAL) {
 			pty = pty->inner; /* era W-X: the door unwraps */
@@ -194,7 +209,7 @@ void cg_emit_prologue(BlccCodegen *g)
 					return;
 				}
 				off = cg_slot(g, ty, wrap);
-				cg_loc_bind(g, wrap->text, off, ty, wrap->kids[0]);
+				cg_loc_bind(g, wrap->text, off, bind_ty, wrap->kids[0]);
 				full = psz / 8;
 				tailb = psz % 8;
 				for (w = 0; w < full; w++) {
@@ -215,7 +230,7 @@ void cg_emit_prologue(BlccCodegen *g)
 			wsz = psz > 8 ? 2 : 1;
 		}
 		off = cg_slot(g, ty, wrap);
-		cg_loc_bind(g, wrap->text, off, ty, wrap->kids[0]);
+		cg_loc_bind(g, wrap->text, off, bind_ty, wrap->kids[0]);
 		if (!stacked && gp + wsz <= 6) {
 			cg_e(g, cg_fmt(c, "movq %s, %ld(%%rbp)", rg[gp], off));
 			if (wsz == 2) {
