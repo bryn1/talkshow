@@ -624,21 +624,11 @@ static void cg_stmt_body(BlccCodegen *g, BlccNode *n)
 		if (n->n_kids == 0) {
 			return; /* bare ';' */
 		}
-		if (n->kids[0]->kind == BLCC_AST_CALL) {
-			if (cg_w20c_discard(g, n->kids[0])) {
-				return; /* W20c D-A2: a discarded evaluation
-				         * that touches nothing DOES NOT RUN
-				         * (era 2307-2368); the copy dies at
-				         * the fixpoint that already ships */
-			}
-			cg_call(g, n->kids[0]); /* the value dies (W11) */
-			return;
-		}
-		/* era _stmt ExprStmt: ANY expression rides the value face
-		 * with the result discarded — an INT literal answers the bare
-		 * `movq` (era _ex_int_lit never re-interns), a unary minus
-		 * answers movq+negq+narrow_int (§4: int negation wraps in
-		 * 32 bits). Shapes outside the value subset ICE (T7). */
+		/* era _stmt ExprStmt (W-V COMMIT-V): ANY expression rides
+		 * the value face with the ONE discard ask armed; the value
+		 * dies (W11) and the W20c door (era 2307-2368) answers a
+		 * direct call through cg_call's discard-parent check. */
+		g->disc = 1;
 		cg_val(g, n->kids[0]);
 		return;
 	case BLCC_AST_RETURN:

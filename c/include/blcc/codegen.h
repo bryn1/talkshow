@@ -99,6 +99,13 @@ typedef struct BlccCodegen {
 	int fail;                  /* a §8 diag fired: compile aborts */
 	int lbl_quiet;              /* splice label-walk: dup = already minted */
 	int label_n;               /* era _label_n (per-TU counter) */
+	/* era _discarding/_discarded_parent (W-V COMMIT-V): a one-level
+	 * ask from a discard context to the next expression dispatch.
+	 * `disc` is consumed at cg_expr dispatch into `disc_parent`; only
+	 * the immediate expression node sees `disc_parent`, and a handler
+	 * that descends into a value position clears it (dispatcher law). */
+	int disc;
+	int disc_parent;
 
 	char **out;                /* the TU text (era compile out list) */
 	int n_out, cap_out;

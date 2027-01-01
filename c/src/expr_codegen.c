@@ -540,6 +540,13 @@ static int is_array_ty(BlccCodegen *g, const BlccTy *ty)
 
 void cg_expr(BlccCodegen *g, BlccNode *n)
 {
+	int parent = g->disc;
+
+	/* W-V one-level law (era _emit_expr): consume the caller's ask
+	 * into THIS node's view, then clear the ask so every descent is a
+	 * value position unless the handler re-arms it by type law. */
+	g->disc = 0;
+	g->disc_parent = parent;
 	if (g->fail) {
 		return;
 	}
@@ -700,6 +707,18 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 		if (cg_i128_cast(g, n, ty)) {
 			return;
 		}
+		{
+			const BlccTy *dty = cg_decay(g, ty);
+
+			if (g->disc_parent && dty != 0
+			    && dty->kind == BLCC_TY_BUILTIN
+			    && dty->bid == BLCC_B_VOID) {
+				/* era _ex_cast (W11): a discarded void cast
+				 * drops its operand's value and re-arms the
+				 * one-level ask for that operand. */
+				g->disc = 1;
+			}
+		}
 		cg_expr(g, n->kids[1]);
 		if (ty->kind == BLCC_TY_BUILTIN) {
 			cg_conv(g, ty, n);
@@ -712,10 +731,17 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 	case BLCC_AST_COND:
 		ex_cond(g, n);
 		return;
-	case BLCC_AST_COMMA:
+	case BLCC_AST_COMMA: {
+		int d_keep = g->disc_parent;
+
+		/* era _ex_comma: LEFT is evaluated for its effects only,
+		 * RIGHT becomes the value and inherits the caller's view. */
+		g->disc = 1;
 		cg_expr(g, n->kids[0]);
+		g->disc = d_keep;
 		cg_expr(g, n->kids[1]);
 		return;
+	}
 	case BLCC_AST_SIZEOF:
 		if (n->n_kids > 0
 		    && (n->kids[0]->kind == BLCC_AST_BUILTIN_TYPE
@@ -760,14 +786,40 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 		return;
 	case BLCC_AST_STMT_EXPR: {
 		int i;
-		int last = (n->imm & 1) ? n->n_kids - 1 : n->n_kids;
+		int hasv = (n->imm & 1) != 0;
+		int last = hasv ? n->n_kids - 1 : n->n_kids;
+		int disc = g->disc_parent;
 
 		cg_se_enter(g, n);
 		for (i = 0; i < last; i++) {
 			cg_stmt(g, n->kids[i]);
 		}
-		if (n->imm & 1) {
-			cg_expr(g, n->kids[n->n_kids - 1]);
+		if (hasv) {
+			BlccNode *tail = n->kids[n->n_kids - 1];
+			int arm = 0;
+
+			/* era _se_run W11: the lifted tail is armed for
+			 * discard ONLY when the caller drops the value and
+			 * the tail itself is void (judged with the group's
+			 * scope alive) or a nested group. */
+			if (disc) {
+				if (tail->kind == BLCC_AST_STMT_EXPR) {
+					arm = 1;
+				} else {
+					const BlccTy *tty = cg_decay(g,
+					    cg_expr_ty(g, tail));
+
+					if (tty != 0
+					    && tty->kind == BLCC_TY_BUILTIN
+					    && tty->bid == BLCC_B_VOID) {
+						arm = 1;
+					}
+				}
+			}
+			if (arm) {
+				g->disc = 1;
+			}
+			cg_expr(g, tail);
 		}
 		cg_se_leave(g);
 		return;

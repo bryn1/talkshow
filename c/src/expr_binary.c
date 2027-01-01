@@ -199,6 +199,7 @@ void ex_cond(BlccCodegen *g, BlccNode *n)
 {
 	const char *l_else, *l_end;
 	const BlccTy *dty = cg_decay(g, cg_expr_ty(g, n));
+	int d_keep = g->disc_parent; /* era W-V e19: caller's view */
 
 	if (n->n_kids >= 3 && !(n->imm & 1)
 	    && dty != 0 && dty->kind != BLCC_TY_STRUCT
@@ -212,6 +213,7 @@ void ex_cond(BlccCodegen *g, BlccNode *n)
 
 		if (cg_asm_const_fold(g, n->kids[0], &k)
 		    && !cg_fold_unsafe(g, k != 0 ? n->kids[2] : n->kids[1])) {
+			g->disc = d_keep;
 			cg_expr(g, k != 0 ? n->kids[1] : n->kids[2]);
 			cg_conv(g, cg_expr_ty(g, n), n);
 			return;
@@ -265,6 +267,7 @@ void ex_cond(BlccCodegen *g, BlccNode *n)
 		l_end = cg_label(g, "ternend");
 		cg_e(g, cg_fmt(g->c, "jmp %s", l_end));
 		cg_line(g, cg_fmt(g->c, "%s:", l_else));
+		g->disc = d_keep;
 		cg_expr(g, n->kids[1]);
 		cg_conv(g, cg_expr_ty(g, n), n);
 		cg_line(g, cg_fmt(g->c, "%s:", l_end));
@@ -278,11 +281,13 @@ void ex_cond(BlccCodegen *g, BlccNode *n)
 	cg_truth(g, n->kids[0]);
 	l_else = cg_label(g, "tern");
 	cg_e(g, cg_fmt(g->c, "je %s", l_else));
+	g->disc = d_keep;
 	cg_expr(g, n->kids[1]);
 	cg_conv(g, cg_expr_ty(g, n), n);
 	l_end = cg_label(g, "ternend");
 	cg_e(g, cg_fmt(g->c, "jmp %s", l_end));
 	cg_line(g, cg_fmt(g->c, "%s:", l_else));
+	g->disc = d_keep;
 	cg_expr(g, n->kids[2]);
 	cg_conv(g, cg_expr_ty(g, n), n);
 	cg_line(g, cg_fmt(g->c, "%s:", l_end));

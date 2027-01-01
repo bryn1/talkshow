@@ -631,6 +631,7 @@ void cg_for(BlccCodegen *g, BlccNode *n)
 	l_end = cg_label(g, "endfor");
 	cg_line(g, cg_fmt(g->c, "%s:", l_top));
 	if (cond != 0) {
+		g->disc = 0;
 		cg_val(g, cond);
 		cg_truth(g, cond);
 		cg_e(g, cg_fmt(g->c, "je %s", l_end));
@@ -649,6 +650,9 @@ void cg_for(BlccCodegen *g, BlccNode *n)
 	}
 	cg_line(g, cg_fmt(g->c, "%s:", l_step));
 	if (step != 0) {
+		/* era _stmt_for (2820/2834): init and step are discard
+		 * contexts — arm the ONE ask for the step expression. */
+		g->disc = 1;
 		cg_val(g, step); /* the value dies (W11) */
 	}
 	cg_e(g, cg_fmt(g->c, "jmp %s", l_top));

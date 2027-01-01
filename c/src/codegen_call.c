@@ -1,4 +1,7 @@
 /*
+ * reason: one staging block (era _stage_call) + indirect resolver +
+ * dispatch must stay together — splitting the ladder from its tail
+ * would duplicate the slot-base law (T11-pre5, MC 13792).
  * c/src/codegen_call.c — the VALUE face + the staged CALL of the
  * CODEGEN-TEXT row (DESIGN-v2 §3; MC 13792 phase 2 / card 13857, T6b).
  * Ports the scalar/integer-struct slice of expr_emitter.py: _CONV
@@ -9,9 +12,6 @@
  * the §2.14 variadic %al=0). The general expression emitter (binops,
  * indirect targets, splices, builtins) rides T7 — CENSUS:
  * .tmp/T6b-evidence.md. §4.9: no libc includes; arena strings.
- * reason: one staging block (era _stage_call) + indirect resolver +
- * dispatch must stay together — splitting the ladder from its tail
- * would duplicate the slot-base law (T11-pre5, MC 13792).
  */
 #include "blcc/blcc.h"
 #include "blcc/ast.h"
@@ -448,6 +448,14 @@ void cg_call(BlccCodegen *g, BlccNode *call)
 
 	if (callee->kind != BLCC_AST_IDENT) {
 		cg_call_indirect(g, call, callee);
+		return;
+	}
+	/* era _ex_call (W20c D-A2 / W-V): a DIRECT call met in a discard
+	 * context is answered by the ONE discard door BEFORE any inline
+	 * splice — a pure, effect-free call that touches nothing DOES NOT
+	 * RUN. The door is armed only for the immediate call node; a
+	 * value position clears the parent view in cg_expr dispatch. */
+	if (g->disc_parent && cg_w20c_discard(g, call)) {
 		return;
 	}
 	fd = cg_sig_get(g, callee->text);
