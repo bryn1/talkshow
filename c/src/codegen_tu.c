@@ -168,6 +168,21 @@ static void defs_scan(BlccNode *n, BlccNode **defs, int n_def,
 	if (n == 0) {
 		return;
 	}
+	/* T11-pre70: type/declarator subtrees carry no value uses —
+	 * struct field names (u16 gs, fs) and param/declarator Idents
+	 * must not mark a same-named function address-taken. VAR_DECL
+	 * kids[0] is the type, kids[1] the init (the only value face). */
+	if (n->kind == BLCC_AST_VAR_DECL) {
+		if (n->n_kids > 1) {
+			defs_scan(n->kids[1], defs, n_def, src, edge, taken);
+		}
+		return;
+	}
+	if (n->kind == BLCC_AST_STRUCT_DECL
+	    || n->kind == BLCC_AST_ENUM_DECL
+	    || n->kind == BLCC_AST_TYPEDEF_DECL) {
+		return;
+	}
 	if (n->kind == BLCC_AST_CALL && n->n_kids > 0
 	    && n->kids[0]->kind == BLCC_AST_IDENT && n->kids[0]->text != 0) {
 		for (i = 0; i < n_def; i++) {
@@ -274,6 +289,10 @@ static int *defs_live(BlccCodegen *g, BlccNode *tu, BlccNode **defs,
 	for (i = 0; i < n_def; i++) {
 		if (taken[i]) {
 			live[i] = 1;
+			/* T11-pre70: address-taken mark (imm bit 21) — the
+			 * oracle excludes taken defs from _inl_map, so the
+			 * defer-skip and the call splice must not fire. */
+			defs[i]->imm |= (1L << 21);
 		}
 		for (j = 0; j < tu->n_kids; j++) {
 			if (tu->kids[j]->kind == BLCC_AST_TOP_ASM
@@ -675,7 +694,8 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 		if ((fd->imm & (1L << 20)) != 0) {
 			continue; /* K1a/K1b dead static (marked above) */
 		}
-		if (ik == 2 && ((cg_inl_splicable(g, fd)
+		if (ik == 2 && !(fd->imm & (1L << 21))
+		    && ((cg_inl_splicable(g, fd)
 		    && !generic_only_call(tu, fd->text))
 		    || !tu_calls_name(tu, fd->text))) {
 			continue; /* static-inline defer-set: spliced at

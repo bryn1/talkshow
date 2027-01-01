@@ -298,6 +298,8 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 
 	if (!(fd->imm & (1L << 4))) { return 0;
 	}
+	if (fd->imm & (1L << 21)) { return 0; /* T11-pre70: address-taken */
+	}
 	if (((fd->imm >> 1) & 1) != 0) { return 0;
 	}
 	if (active_has(g, fd->text)) { return 0; }
