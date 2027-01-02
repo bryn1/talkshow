@@ -387,6 +387,7 @@ void cg_loc_bind(BlccCodegen *g, const char *name, long off,
 	g->loc[g->n_loc].ty = ty;
 	g->loc[g->n_loc].aty = aty;
 	g->loc[g->n_loc].reg = 0;
+	g->loc[g->n_loc].tyof_lazy = 0;
 	g->n_loc++;
 }
 

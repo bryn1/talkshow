@@ -289,7 +289,22 @@ define_auto:
 		goto done;
 	}
 	pmark = p->n_pending;
-	base = pd_parse_base_type(p, &decl_sink, 0);
+	/* T11-pre88: the oracle keeps a bare EXPRESSION `typeof(...)` type
+	 * node LAZY in declarations (parser_core keeps ast.TypeOf; the
+	 * register-asm bind record stores the raw `vd.type`, so its
+	 * C-write law skips `_convert` and its `_load` answers signed).
+	 * A `register` declaration is the only declaration whose raw node
+	 * reaches codegen that way, so keep TYPE_OF for it; cg_conv_ty
+	 * resolves it for every other consumer (type/size/load). */
+	{
+		int keep_prev = p->keep_typeof;
+
+		if (is_register) {
+			p->keep_typeof = 1;
+		}
+		base = pd_parse_base_type(p, &decl_sink, 0);
+		p->keep_typeof = keep_prev;
+	}
 	if (base == 0) {
 		return 2;
 	}

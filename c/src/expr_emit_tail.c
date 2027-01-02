@@ -415,7 +415,11 @@ static void ex_assign(BlccCodegen *g, BlccNode *n)
 				cg_e(g, cg_fmt(g->c, "movq %%rax, %%%s",
 				    l->reg));
 			}
-			cg_conv(g, ty, n);
+			/* T11-pre88: a lazy-TypeOf bind's C-write law is
+			 * the oracle's _reintern_stored(TypeOf) = no-op. */
+			if (!l->tyof_lazy) {
+				cg_conv(g, ty, n);
+			}
 			return;
 		}
 		cg_expr(g, n->kids[1]);

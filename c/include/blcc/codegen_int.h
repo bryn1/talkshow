@@ -100,6 +100,9 @@ void cg_static_bind(BlccCodegen *g, const char *name, const char *sym,
 const BlccTy *cg_scalar_ty(BlccCodegen *g, BlccNode *n, int *known);
 void cg_load(BlccCodegen *g, const BlccTy *ty, const char *mem,
              BlccNode *at);
+/* T11-pre88: signed load (the oracle _load on a raw TypeOf node). */
+void cg_load_lazy(BlccCodegen *g, const BlccTy *ty, const char *mem,
+                  BlccNode *at);
 void cg_conv(BlccCodegen *g, const BlccTy *to, BlccNode *at);
 void cg_fp_guard(BlccCodegen *g, const BlccTy *src, const BlccTy *tgt,
                  BlccNode *at, const char *found);

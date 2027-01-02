@@ -36,6 +36,11 @@ typedef struct BlccLoc {
 	                              * keep the value in the register;
 	                              * scratch binds live in the shadow
 	                              * slot only. */
+	int tyof_lazy;               /* T11-pre88: the bind's declared type
+	                              * spelled a bare expression `typeof`
+	                              * — the oracle stores the raw TypeOf
+	                              * node (C-write skips _convert; _load
+	                              * treats it as non-unsigned/signed). */
 } BlccLoc;
 
 /* One function-scope `static` local (era fn.statics: name -> (sym, ty,

@@ -312,7 +312,19 @@ static void cg_stmt_vardecl(BlccCodegen *g, BlccNode *vd)
 	}
 	cg_loc_bind(g, vd->text, off, ty, vd->kids[0]);
 	if (bind_reg != 0) {
+		const BlccNode *at = vd->kids[0];
+
 		g->loc[g->n_loc - 1].reg = bind_reg;
+		/* T11-pre88: a bare expression `typeof` declaration stays
+		 * LAZY on the bind record (oracle stores the raw TypeOf
+		 * node): C-write skips _convert, _load is signed. */
+		while (at != 0 && at->kind == BLCC_AST_QUALIFIED
+		    && at->n_kids > 0) {
+			at = at->kids[0];
+		}
+		if (at != 0 && at->kind == BLCC_AST_TYPE_OF) {
+			g->loc[g->n_loc - 1].tyof_lazy = 1;
+		}
 	}
 	if (vd->n_kids > 1) {
 		cg_init_local(g, ty, off, vd->kids[1], vd);

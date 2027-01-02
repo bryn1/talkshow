@@ -229,8 +229,8 @@ const BlccTy *cg_scalar_ty(BlccCodegen *g, BlccNode *n, int *known)
 
 /* ---- era _load (codegen_core.py 687-725) --------------------------- */
 
-void cg_load(BlccCodegen *g, const BlccTy *ty, const char *mem,
-             BlccNode *at)
+static void cg_load_x(BlccCodegen *g, const BlccTy *ty, const char *mem,
+                      BlccNode *at, int force_signed)
 {
 	const BlccTy *d = cg_decay(g, ty);
 	long sz;
@@ -248,7 +248,7 @@ void cg_load(BlccCodegen *g, const BlccTy *ty, const char *mem,
 	if (g->fail) {
 		return;
 	}
-	uns = ty_unsigned_raw(ty) && sz < 8;
+	uns = !force_signed && ty_unsigned_raw(ty) && sz < 8;
 	if (sz == 0) {
 		/* the EMPTY struct has no content: the determinate 0
 		 * (era W-S measured posture) */
@@ -273,6 +273,21 @@ void cg_load(BlccCodegen *g, const BlccTy *ty, const char *mem,
 		    cg_fmt(g->c, "cannot load a %ld-byte value (\xc2\xa7" "4)",
 		        sz));
 	}
+}
+
+void cg_load(BlccCodegen *g, const BlccTy *ty, const char *mem,
+             BlccNode *at)
+{
+	cg_load_x(g, ty, mem, at, 0);
+}
+
+/* T11-pre88: the oracle's _load on a raw TypeOf node answers signed
+ * (is_unsigned(TypeOf) is False) — used by a lazy-TypeOf register-asm
+ * bind read (the oracle's _asm_c_read). */
+void cg_load_lazy(BlccCodegen *g, const BlccTy *ty, const char *mem,
+                  BlccNode *at)
+{
+	cg_load_x(g, ty, mem, at, 1);
 }
 
 /* ---- era _convert: the _CONV table (expr_tables.py 12-26) ---------- */

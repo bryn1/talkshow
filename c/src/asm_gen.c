@@ -344,7 +344,7 @@ void cg_stmt_asm(BlccCodegen *g, BlccNode *stmt)
 	 * binds need no move. */
 	for (i = 0; i < nops; i++) {
 		if (ops[i].form == 4 && !ops[i].bind_stable
-		    && ops[i].shadow >= 0
+		    && ops[i].shadow != -1
 		    && (i >= n_out || ops[i].ci.readwrite)) {
 			long w = op_width(g, &ops[i], stmt);
 
@@ -398,7 +398,7 @@ void cg_stmt_asm(BlccCodegen *g, BlccNode *stmt)
 				/* T11-pre16 §3.10(d): STABLE + global
 				 * binds skip write-back; scratch local
 				 * binds store C-width into the shadow. */
-				if (!ops[i].bind_stable && ops[i].shadow >= 0) {
+				if (!ops[i].bind_stable && ops[i].shadow != -1) {
 					long w = op_width(g, &ops[i], stmt);
 
 					cg_e(g, asm_fmt(g, "%s %s, %ld(%%rbp)",

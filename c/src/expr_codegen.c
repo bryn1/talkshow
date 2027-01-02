@@ -596,6 +596,11 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 				    l->off));
 				return;
 			}
+			if (l->tyof_lazy) {
+				cg_load_lazy(g, l->ty,
+				    cg_fmt(g->c, "%ld(%%rbp)", l->off), n);
+				return;
+			}
 			cg_load(g, l->ty, cg_fmt(g->c, "%ld(%%rbp)",
 			    l->off), n);
 			return;
