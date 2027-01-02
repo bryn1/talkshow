@@ -150,6 +150,21 @@ static int fold_expr_d(BlccCodegen *g, BlccNode *n, long *k, int depth)
 			*k = sym->val;
 			return 1;
 		}
+		/* T11-pre84: the splice-time imm map (era _inl_imm) — a
+		 * spliced param bound to a folded caller arg answers the
+		 * SAME constant inside the body (and inside a nested
+		 * splice's arg, which sees the enclosing splice's map).
+		 * The map is bounded to the ACTIVE splice: Python's
+		 * _inl_imm is replaced per splice and restored on exit. */
+		if (n->text != 0) {
+			long i;
+			for (i = g->inl_imm_hi - 1; i >= g->inl_imm_lo; i--)
+				if (g->inl_imm_name[i] != 0
+				    && strcmp(g->inl_imm_name[i], n->text) == 0) {
+					*k = g->inl_imm_val[i];
+					return 1;
+				}
+		}
 		/* T11-pre69: last-write constprop for locals. */
 		if (n->text != 0 && cg_constloc_lookup(g, n->text, k))
 			return 1;

@@ -17,6 +17,7 @@
 #include "blcc/codegen.h"
 #include "blcc/codegen_int.h"
 #include "blcc/asm_int.h"
+#include <string.h>
 
 extern int strcmp(const char *a, const char *b);
 
@@ -297,6 +298,77 @@ int cg_inl_unsplicable_types_only(BlccCodegen *g, BlccNode *fd)
 
 /* 1 = spliced (or already failed); 0 = not eligible, caller falls
  * through to the normal call path. */
+/* T11-pre84: era _inl_imm_off slot-only law — a callee param that the
+ * body WRITES (assign/assignop/incdec/asm output or +/= operand) is
+ * pinned to its slot, so its caller arg must NOT enter the splice-time
+ * imm map (nor the constloc seed). Without this, `if (nid == -1)`
+ * inside alloc_pages_node folds against the caller's 0 and drops the
+ * `nid = numa_mem_id()` arm the oracle keeps (block_blk-map /
+ * mm_readahead RED). */
+static void inl_mark_written(BlccNode *n, BlccNode *fd, int np, int *mask)
+{
+	long i;
+	if (n == 0) {
+		return;
+	}
+	if (n->kind == BLCC_AST_ASSIGN || n->kind == BLCC_AST_ASSIGN_OP
+	    || n->kind == BLCC_AST_INCDEC) {
+		BlccNode *t = n->n_kids > 0 ? n->kids[0] : 0;
+
+		while (t != 0 && t->kind == BLCC_AST_CAST) {
+			t = t->n_kids > 1 ? t->kids[1] : 0;
+		}
+		if (t != 0 && t->kind == BLCC_AST_IDENT && t->text != 0) {
+			for (i = 0; i < np; i++)
+				if (fd->kids[1 + i]->text != 0
+				    && strcmp(fd->kids[1 + i]->text, t->text) == 0) {
+					mask[i] = 1;
+				}
+		}
+	}
+	if (n->kind == BLCC_AST_ASM_STMT) {
+		int n_out = (int)(n->imm >> 8 & 0xff);
+		int n_ins = (int)(n->imm >> 16 & 0xff);
+		int k;
+
+		for (k = 0; k < n_out + n_ins && k < n->n_kids; k++) {
+			BlccNode *op = n->kids[k];
+			BlccNode *e;
+			int writes = k < n_out;
+
+			if (op == 0 || op->kind != BLCC_AST_ASM_OPERAND
+			    || op->n_kids == 0) {
+				continue;
+			}
+			if (!writes && op->n_kids > 1) {
+				const char *c = op->kids[1]->text;
+
+				if (c != 0 && (strchr(c, '=') != 0
+				    || strchr(c, '+') != 0)) {
+					writes = 1;
+				}
+			}
+			if (!writes) {
+				continue;
+			}
+			e = op->kids[0];
+			while (e != 0 && e->kind == BLCC_AST_CAST) {
+				e = e->n_kids > 1 ? e->kids[1] : 0;
+			}
+			if (e != 0 && e->kind == BLCC_AST_IDENT && e->text != 0) {
+				for (i = 0; i < np; i++)
+					if (fd->kids[1 + i]->text != 0
+					    && strcmp(fd->kids[1 + i]->text, e->text) == 0) {
+						mask[i] = 1;
+					}
+			}
+		}
+	}
+	for (i = 0; i < n->n_kids; i++) {
+		inl_mark_written(n->kids[i], fd, np, mask);
+	}
+}
+
 int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 {
 	long np, nargs, i;
@@ -306,6 +378,8 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 	const BlccTy *save_ret, *save_sret;
 	BlccLoc *save_loc;
 	int save_nloc, save_loops, save_rn, save_lab_n, save_imm_n, save_inl_arg, save_inl_arg_n;
+	int save_imm_lo, save_imm_hi;
+	int written[32];
 	long save_nclo;
 	BlccLoop save_loops_arr[16];
 	long frame_save;
@@ -336,6 +410,8 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 	if (body == 0 || body->kind != BLCC_AST_COMPOUND) { return 0; }
 	if (body_bad(body, 0)) { return 0; }
 	if (!inl_goto_ok(body)) { return 0; }
+	for (i = 0; i < np; i++) written[i] = 0;
+	inl_mark_written(body, fd, (int)np, written);
 	save_ep = g->epilogue;
 	save_ret = g->ret_ty;
 	save_sret = g->sret;
@@ -350,6 +426,8 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 	g->inl_arg_n = g->inl_n;
 	save_lab_n = g->inl_lab_n;
 	save_imm_n = g->inl_imm_n;
+	save_imm_lo = g->inl_imm_lo;
+	save_imm_hi = g->inl_imm_hi;
 	save_nclo = g->n_clo;
 	frame_save = g->frame;
 	save_loc = blcc_arena_alloc(&g->c->arena,
@@ -419,16 +497,20 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 			if (asm_fold(g, arg, &is_sym, &fv, &fsn, &fso)
 			    && !is_sym) {
 				have_fv = 1; fv_seed = fv;
-				if (g->inl_imm_n < 32) {
-					g->inl_imm_name[g->inl_imm_n] = wrap->text;
-					g->inl_imm_val[g->inl_imm_n] = fv;
-					g->inl_imm_n++;
-				}
 			}
 			/* T11-pre78-r2: full fold (arithmetic/shifts) for the
 			 * constloc seed — asm_fold answers literals only. */
 			if (!have_fv && cg_asm_const_fold(g, arg, &fv_seed))
 				have_fv = 1;
+			/* T11-pre84: the SAME folded arg seeds the splice-time
+			 * imm map (era _inl_imm: Python's _asm_fold falls back
+			 * to _fold_const, so enum/constant args answer there
+			 * even when the C asm_fold's literal arms do not). */
+			if (have_fv && !written[i] && g->inl_imm_n < 32) {
+				g->inl_imm_name[g->inl_imm_n] = wrap->text;
+				g->inl_imm_val[g->inl_imm_n] = fv_seed;
+				g->inl_imm_n++;
+			}
 		}
 		cg_expr(g, arg);
 		g->inl_arg = 0;
@@ -450,7 +532,7 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 			nm = cg_fmt(g->c, "%s__blccinl%ld", wrap->text, (long)k);
 		}
 		cg_loc_bind(g, nm, off, pty, wrap->kids[0]);
-		if (have_fv) cg_constloc_seed(g, nm, fv_seed, wrap->kids[0]);
+		if (have_fv && !written[i]) cg_constloc_seed(g, nm, fv_seed, wrap->kids[0]);
 		if (g->inl_n < 32) {
 			g->inl_from[g->inl_n] = wrap->text;
 			g->inl_to[g->inl_n] = nm;
@@ -458,6 +540,10 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 		}
 		(void)renames;
 	}
+	/* T11-pre84: the spliced body now sees ONLY this splice's
+	 * imm entries (the args above saw the enclosing window). */
+	g->inl_imm_lo = save_imm_n;
+	g->inl_imm_hi = g->inl_imm_n;
 	/* Reset the loop stack only for the spliced body itself: the
 	 * goto-collection refusals above fall through to the normal
 	 * call path, and the caller's loop context must survive them
@@ -494,6 +580,8 @@ done:
 	g->inl_arg_n = save_inl_arg_n;
 	g->inl_lab_n = save_lab_n;
 	g->inl_imm_n = save_imm_n;
+	g->inl_imm_lo = save_imm_lo;
+	g->inl_imm_hi = save_imm_hi;
 	(void)frame_save; /* frame grows monotonically, era law:
 	 * _splice_call only reclaims fn.frame under the
 	 * _sched_frame_reuse TU gate, which the C census inputs

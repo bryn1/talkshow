@@ -126,6 +126,8 @@ void cg_emit_prologue(BlccCodegen *g)
 	g->inl_n = 0;
 	g->inl_active_n = 0;
 	g->inl_imm_n = 0;
+	g->inl_imm_lo = 0;
+	g->inl_imm_hi = 0;
 	g->inl_lab_n = 0;
 	cg_fn_refs(g);
 	cg_collect_labels(g);
