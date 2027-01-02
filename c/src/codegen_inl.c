@@ -1,14 +1,11 @@
 /*
  * c/src/codegen_inl.c — the inline-splice pass (MC 13792 phase 2,
- * T11-pre2). Ports the codegen-time splice of
- * blcc/inliner/inliner_mixin.py `_splice_call` (eligibility universe
- * + alpha-renamed param binding + fresh `inlend` epilogue), minus
- * the asm const-fold imm-map (C operands take the runtime slot
- * value instead). One concern: decide eligibility, bind args, emit
- * the callee body, restore caller state.
- * reason: ONE splice concern (eligibility, binding, emission,
- * caller-state restore) — >400 lines is that single pass, not a
- * god file; the loop-stack save/restore rides it with the restore.
+ * T11-pre2). Ports blcc/inliner/inliner_mixin.py `_splice_call`
+ * (eligibility universe + alpha-renamed param binding + fresh `inlend`
+ * epilogue), minus the asm const-fold imm-map (C operands take the
+ * runtime slot value instead). reason: ONE splice concern (eligibility,
+ * binding, emission, caller-state restore) — >400 lines is that single
+ * pass, not a god file; the loop-stack save/restore rides it.
  */
 #include "blcc/blcc.h"
 #include "blcc/ast.h"
@@ -46,17 +43,15 @@ static int ty_bad(BlccCodegen *g, const BlccTy *t)
 	return 0;
 }
 
-/* Recursive body scan: goto / computed goto / label addr / __label__
- * / static locals / asm-goto-with-outputs / label-section-without-goto
- * refuse the splice (era _inl_universe). Plain Labels and asm-gotos
- * enter under the W-R flat-label law validated in inl_goto_ok. */
+/* Recursive body scan: goto / computed goto / label addr / __label__ /
+ * static or register-asm locals / value-return-in-void / asm-goto-with-
+ * outputs / label-section-without-goto refuse the splice (era _inl_universe). */
 /* in_group: inside a statement-expression ({...}) — a __label__ +
  * def + &&ref group is spliced as one unit (era W-S _inl_scoped);
  * label faces OUTSIDE a group stay the CALL law. */
-static int body_bad(BlccNode *n, int in_group)
+static int body_bad(BlccNode *n, int in_group, int void_fn)
 {
 	long i;
-
 	if (n == 0) {
 		return 0;
 	}
@@ -71,9 +66,10 @@ static int body_bad(BlccNode *n, int in_group)
 		}
 		break;
 	case BLCC_AST_VAR_DECL:
-		if ((n->imm & 1) != 0) {
-			return 1; /* static local */
-		}
+		if ((n->imm & 1) || cg_attr_has(n, "asm_bind")) return 1;
+		break;
+	case BLCC_AST_RETURN:
+		if (void_fn && n->n_kids > 0) return 1; /* value return in void */
 		break;
 	case BLCC_AST_ASM_STMT:
 		if ((n->imm & 2) == 0 && n->len > 0) {
@@ -88,11 +84,22 @@ static int body_bad(BlccNode *n, int in_group)
 	}
 	for (i = 0; i < n->n_kids; i++) {
 		if (body_bad(n->kids[i],
-		    in_group || n->kind == BLCC_AST_STMT_EXPR)) {
+		    in_group || n->kind == BLCC_AST_STMT_EXPR, void_fn)) {
 			return 1;
 		}
 	}
 	return 0;
+}
+
+/* era _inl_universe is_void: the decayed return type is void. */
+static int inl_void_ret(BlccCodegen *g, BlccNode *fd)
+{
+	const BlccTy *d = cg_conv_ty(g, fd->kids[0]);
+
+	if (d == 0) { return 0; }
+	d = cg_decay(g, d);
+	while (d != 0 && d->kind == BLCC_TY_QUAL) { d = d->inner; }
+	return d != 0 && d->kind == BLCC_TY_BUILTIN && d->bid == BLCC_B_VOID;
 }
 
 /* W-R flat-label law (era _inl_universe tail): every Label def sits
@@ -255,7 +262,7 @@ int cg_inl_splicable(BlccCodegen *g, BlccNode *fd)
 	}
 	body = fd->kids[fd->n_kids - 1];
 	return body != 0 && body->kind == BLCC_AST_COMPOUND
-	    && !body_bad(body, 0) && inl_goto_ok(body);
+	    && !body_bad(body, 0, inl_void_ret(g, fd)) && inl_goto_ok(body);
 }
 
 /* 1 = the splice universe refuses this fd ONLY on a struct/fp/i128
@@ -293,7 +300,7 @@ int cg_inl_unsplicable_types_only(BlccCodegen *g, BlccNode *fd)
 	}
 	body = fd->kids[fd->n_kids - 1];
 	return body != 0 && body->kind == BLCC_AST_COMPOUND
-	    && !body_bad(body, 0) && inl_goto_ok(body);
+	    && !body_bad(body, 0, inl_void_ret(g, fd)) && inl_goto_ok(body);
 }
 
 /* 1 = spliced (or already failed); 0 = not eligible, caller falls
@@ -408,7 +415,7 @@ int cg_inl_splice(BlccCodegen *g, BlccNode *call, BlccNode *fd)
 	}
 	body = fd->kids[fd->n_kids - 1];
 	if (body == 0 || body->kind != BLCC_AST_COMPOUND) { return 0; }
-	if (body_bad(body, 0)) { return 0; }
+	if (body_bad(body, 0, inl_void_ret(g, fd))) { return 0; }
 	if (!inl_goto_ok(body)) { return 0; }
 	for (i = 0; i < np; i++) written[i] = 0;
 	inl_mark_written(body, fd, (int)np, written);

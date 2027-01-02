@@ -84,33 +84,6 @@ static int fold_sizeof(BlccCodegen *g, BlccNode *n, long *k)
 	return *k >= 0;
 }
 
-/* Effect-carrying subtree kinds the &&/|| constant-side identity may
- * not drop (era blcc/types/_fold_pure.py _FOLD_IMPURE). */
-static int fold_impure(BlccNode *n)
-{
-	long i;
-
-	switch (n->kind) {
-	case BLCC_AST_CALL:
-	case BLCC_AST_ASSIGN:
-	case BLCC_AST_ASSIGN_OP:
-	case BLCC_AST_INCDEC:
-	case BLCC_AST_ASM_STMT:
-	case BLCC_AST_STMT_EXPR:
-	case BLCC_AST_LABEL_ADDR:
-	case BLCC_AST_COMPOUND_LIT:
-		return 1;
-	default:
-		break;
-	}
-	for (i = 0; i < n->n_kids; i++) {
-		if (fold_impure(n->kids[i])) {
-			return 1;
-		}
-	}
-	return 0;
-}
-
 static int fold_has_ident(BlccNode *n, const char *name)
 {
 	long i;
@@ -123,6 +96,97 @@ static int fold_has_ident(BlccNode *n, const char *name)
 		if (fold_has_ident(n->kids[i], name)) {
 			return 1;
 		}
+	}
+	return 0;
+}
+
+static int fold_expr_d(BlccCodegen *g, BlccNode *n, long *k, int depth);
+
+/* CL-8 dead-prologue stub law (era _stmt_folds_dead): a re-entry marker
+ * in a dead arm — label/case marker anywhere below — keeps the statement
+ * live (era _tail_reachable). */
+static int fold_tail_marker(BlccNode *n)
+{
+	long i;
+
+	if (n->kind == BLCC_AST_LABEL || n->kind == BLCC_AST_LABEL_ADDR
+	    || n->kind == BLCC_AST_LABEL_DECL
+	    || n->kind == BLCC_AST_CASE || n->kind == BLCC_AST_CASE_RANGE
+	    || n->kind == BLCC_AST_DEFAULT) {
+		return 1;
+	}
+	for (i = 0; i < n->n_kids; i++) {
+		if (fold_tail_marker(n->kids[i])) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
+/* A callee param that also names an enum constant is dangerous where it
+ * is resolved (era _pnames): refuse to fold if one appears in the node. */
+static int fold_param_shadow(BlccCodegen *g, BlccNode *fd, BlccNode *n)
+{
+	long i, np = fd->n_kids - 2;
+
+	for (i = 0; i < np; i++) {
+		const char *pn = fd->kids[1 + i]->text;
+		BlccSym *sym;
+
+		if (pn == 0) {
+			continue;
+		}
+		sym = g->fp != 0 ? blcc_lookup(g->fp, pn) : 0;
+		if (sym != 0 && sym->kind == BLCC_SYM_ENUM
+		    && fold_has_ident(n, pn)) {
+			return 1;
+		}
+	}
+	return 0;
+}
+
+/* May a statement before a closed stub's final return be discarded?
+ * Mirrors oracle _stmt_folds_dead: a false constant if with no else and
+ * no re-entry surface in its arm, a Compound of dead members, a
+ * do BODY while (0) with a dead body, or a tag declaration. */
+static int fold_stmt_dead(BlccCodegen *g, BlccNode *fd, BlccNode *s,
+    int depth)
+{
+	long k, i;
+
+	if (s->kind == BLCC_AST_IF) {
+		if (s->n_kids != 2) {
+			return 0;
+		}
+		if (!fold_expr_d(g, s->kids[0], &k, depth) || k != 0) {
+			return 0;
+		}
+		if (fold_param_shadow(g, fd, s->kids[0])
+		    || fold_tail_marker(s->kids[1])) {
+			return 0;
+		}
+		return 1;
+	}
+	if (s->kind == BLCC_AST_COMPOUND) {
+		for (i = 0; i < s->n_kids; i++) {
+			if (!fold_stmt_dead(g, fd, s->kids[i], depth)) {
+				return 0;
+			}
+		}
+		return 1;
+	}
+	if (s->kind == BLCC_AST_DO_WHILE) {
+		if (!fold_expr_d(g, s->kids[1], &k, depth) || k != 0) {
+			return 0;
+		}
+		if (!fold_stmt_dead(g, fd, s->kids[0], depth)
+		    || fold_tail_marker(s->kids[0])) {
+			return 0;
+		}
+		return 1;
+	}
+	if (s->kind == BLCC_AST_STRUCT_DECL) {
+		return 1;
 	}
 	return 0;
 }
@@ -213,55 +277,47 @@ static int fold_expr_d(BlccCodegen *g, BlccNode *n, long *k, int depth)
 		*k = fold_expr_d(g, n->kids[1], &a, depth) ? 1 : 0;
 		return 1;
 	}
-	/* M4 W19 CL-5 const-stub CALL fold (era TypeMap._fold_const): a
-	 * TU-static fn whose whole body is one `return <closed const>;`
-	 * folds to that constant. Guards mirror the oracle: static,
-	 * has-body, no weak/asm_bind, depth cap, and no param name
-	 * shadowing an enum in the returned expression (oracle
-	 * _pnames law: only a param the fold could resolve as an
-	 * enum constant is dangerous — a param passed to a nested
-	 * closed stub folds through that stub's own return). */
+	/* M4 W19 CL-5/CL-8 const-stub CALL fold (era TypeMap._fold_const):
+	 * a TU-static fn whose final `return <closed const>;` is preceded
+	 * only by statements that fold dead (`_stmt_folds_dead`) folds to
+	 * that constant. Guards mirror the oracle: static, has-body, no
+	 * weak/asm_bind, depth cap, and no param name shadowing an enum in
+	 * the returned expression or a dead-if control (oracle _pnames law:
+	 * only a param the fold could resolve as an enum constant is
+	 * dangerous — a param passed to a nested closed stub folds through
+	 * that stub's own return). */
 	if (n->kind == BLCC_AST_CALL && n->n_kids >= 1
 	    && n->kids[0]->kind == BLCC_AST_IDENT && depth < 6) {
-		BlccNode *fd = 0, *scan;
+		BlccNode *fd = cg_fold_find_body(g, n->kids[0]->text);
 		BlccNode *body, *ret;
 		long np, i;
 
 		/* cg_sig_get returns the FIRST entry (a prototype has no
-		 * body); scan for the body-bearing definition, the
-		 * Python funcs-dict last-wins posture. */
-		for (i = 0; i < g->n_sig; i++) {
-			if (strcmp(g->sig_name[i], n->kids[0]->text) == 0
-			    && (g->sig_fd[i]->imm & (1L << 4))) {
-				fd = g->sig_fd[i];
-				break;
-			}
-		}
-		(void)scan;
+		 * body); fold_find_body scans for the body-bearing
+		 * definition, the Python funcs-dict last-wins posture. */
 		if (fd != 0 && (fd->imm & 1) && (fd->imm & (1L << 4))
 		    && !cg_attr_has(fd, "weak") && !cg_attr_has(fd, "asm_bind")) {
 			np = fd->n_kids - 2;
 			body = fd->kids[fd->n_kids - 1];
 			if (np >= 0 && body->kind == BLCC_AST_COMPOUND
-			    && body->n_kids == 1
-			    && body->kids[0]->kind == BLCC_AST_RETURN
-			    && body->kids[0]->n_kids == 1) {
-				ret = body->kids[0]->kids[0];
-				for (i = 0; i < np; i++) {
-					if (fd->kids[1 + i]->text != 0
-					    && fold_has_ident(ret,
-						fd->kids[1 + i]->text)) {
-						/* Dangerous only when the fold
-						 * could resolve the param as
-						 * an enum constant. */
-						BlccSym *sym = g->fp != 0
-						    ? blcc_lookup(g->fp,
-							    fd->kids[1 + i]->text)
-						    : 0;
-						if (sym != 0
-						    && sym->kind == BLCC_SYM_ENUM)
-							return 0;
+			    && body->n_kids >= 1) {
+				BlccNode *last = body->kids[body->n_kids - 1];
+				int dead = 1;
+
+				for (i = 0; i < body->n_kids - 1; i++) {
+					if (!fold_stmt_dead(g, fd,
+					    body->kids[i], depth)) {
+						dead = 0;
+						break;
 					}
+				}
+				if (!dead || last->kind != BLCC_AST_RETURN
+				    || last->n_kids != 1) {
+					return 0;
+				}
+				ret = last->kids[0];
+				if (fold_param_shadow(g, fd, ret)) {
+					return 0;
 				}
 				return fold_expr_d(g, ret, k, depth + 1);
 			}
@@ -284,7 +340,7 @@ static int fold_expr_d(BlccCodegen *g, BlccNode *n, long *k, int depth)
 			if (has_l && strcmp(n->text, "||") == 0 && a != 0) {
 				*k = 1; return 1;
 			}
-			if (has_r && !fold_impure(n->kids[0])) {
+			if (has_r && cg_fold_pure(g, n->kids[0])) {
 				if (strcmp(n->text, "&&") == 0 && b == 0) {
 					*k = 0; return 1;
 				}
@@ -299,6 +355,23 @@ static int fold_expr_d(BlccCodegen *g, BlccNode *n, long *k, int depth)
 			}
 		}
 		return 0;
+	}
+	if (n->kind == BLCC_AST_BINARY && n->n_kids >= 2
+	    && strcmp(n->text, "&") == 0) {
+		/* M4 W20 DCE-1 ROOT-2: the AND-WITH-ZERO identity — a folded
+		 * zero side answers 0 when the other side is pure (era
+		 * _and_zero_side + _fold_pure); the two-sided path rides
+		 * below when neither side folds zero. */
+		if (fold_expr_d(g, n->kids[0], &a, depth) && a == 0
+		    && cg_fold_pure(g, n->kids[1])) {
+			*k = 0;
+			return 1;
+		}
+		if (fold_expr_d(g, n->kids[1], &b, depth) && b == 0
+		    && cg_fold_pure(g, n->kids[0])) {
+			*k = 0;
+			return 1;
+		}
 	}
 	if (n->kind == BLCC_AST_BINARY && n->n_kids >= 2
 	    && fold_expr_d(g, n->kids[0], &a, depth)

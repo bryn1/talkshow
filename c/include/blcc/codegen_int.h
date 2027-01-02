@@ -63,6 +63,8 @@ void cg_se_leave(BlccCodegen *g);
 /* the M6o fold law (types/_fold_unsafe.py + codegen/fold_ok.py). */
 int cg_asm_const(BlccNode *n, long *k);
 int cg_asm_const_fold(BlccCodegen *g, BlccNode *n, long *k);
+BlccNode *cg_fold_find_body(BlccCodegen *g, const char *name);
+int cg_fold_pure(BlccCodegen *g, BlccNode *n);
 /* T11-pre69 constprop last-write map (codegen_constloc.c). */
 void cg_constloc_init(BlccCodegen *g, BlccNode *fd);
 int cg_constloc_lookup(BlccCodegen *g, const char *name, long *k);
