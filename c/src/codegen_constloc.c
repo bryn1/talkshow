@@ -8,8 +8,11 @@
  * sound, only less folding). Recorded values are re-interned through
  * the local's declared width/signedness (blcc_wrapw, the ONE wrap
  * law); any Cast in the recorded subtree refuses (the oracle's
- * W20b narrowing law). Conditional constructs forget every name
- * their subtree writes, before and after emission.
+ * W20b narrowing law). Every statement in a sequence forgets the names
+ * its subtree writes before emission and forgets (or records, for a
+ * plain store) after; a FOLDED IF reads only its surviving arm (era
+ * _w20_deadarm_view), so a write in the deleted arm never erases the
+ * recorded value and its post-forget is skipped.
  */
 #include "blcc/blcc.h"
 #include "blcc/ast.h"
@@ -289,6 +292,56 @@ static void cl_record(BlccCodegen *g, const char *name, long val,
 void cg_constloc_seed(BlccCodegen *g, const char *name, long val, BlccNode *at)
 {
 	cl_record(g, name, val, at);
+}
+
+/* era _w20_deadarm_view: an IF whose condition folds at the ONE
+ * dead-branch entry executes only its surviving arm, so the pre-forget
+ * must not read the deleted arm's writes; the post-forget is skipped
+ * for the same reason (the surviving arm's records ride). A fold that
+ * refuses returns the whole statement, keeping the shipped forget. */
+static int clo_folded_if(BlccCodegen *g, BlccNode *n, BlccNode **keep)
+{
+	long k;
+	BlccNode *kp, *dr;
+	if (n->kind != BLCC_AST_IF || n->n_kids < 2) return 0;
+	if (!cg_asm_const_fold(g, n->kids[0], &k)) return 0;
+	kp = k != 0 ? n->kids[1] : (n->n_kids > 2 ? n->kids[2] : 0);
+	dr = k != 0 ? (n->n_kids > 2 ? n->kids[2] : 0) : n->kids[1];
+	if (!cg_fold_ok(g, kp, dr)) return 0;
+	*keep = kp;
+	return 1;
+}
+
+static int clo_cond(BlccNode *n)
+{
+	return n->kind == BLCC_AST_IF || n->kind == BLCC_AST_WHILE
+	    || n->kind == BLCC_AST_DO_WHILE || n->kind == BLCC_AST_FOR
+	    || n->kind == BLCC_AST_SWITCH;
+}
+
+/* The bracket runs at SEQUENCE positions only (era _stmt_seq), so a
+ * bare single-statement arm (cg_if keep / loop body) is emitted without
+ * pre/post, exactly as the oracle's _stmt(arm) call does. */
+void cg_constloc_before(BlccCodegen *g, BlccNode *n)
+{
+	BlccNode *keep;
+	if (!g->constloc_on) return;
+	if (clo_folded_if(g, n, &keep))
+		cg_constloc_forget_written(g, keep != 0 ? keep : n->kids[0]);
+	else
+		cg_constloc_forget_written(g, n);
+}
+
+void cg_constloc_after(BlccCodegen *g, BlccNode *n)
+{
+	BlccNode *keep;
+	if (!g->constloc_on) return;
+	if (clo_cond(n)) {
+		if (clo_folded_if(g, n, &keep)) return;
+		cg_constloc_forget_written(g, n);
+		return;
+	}
+	cg_constloc_record(g, n);
 }
 
 void cg_constloc_record(BlccCodegen *g, BlccNode *n)

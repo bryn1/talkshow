@@ -147,7 +147,9 @@ void cg_stmt_seq(BlccCodegen *g, BlccNode **stmts, int n)
 	while (i < n) {
 		int cut;
 
+		cg_constloc_before(g, stmts[i]);
 		cg_stmt(g, stmts[i]);
+		cg_constloc_after(g, stmts[i]);
 		if (g->fail) {
 			return;
 		}
@@ -738,23 +740,14 @@ static void cg_stmt_body(BlccCodegen *g, BlccNode *n)
 	}
 }
 
-/* T11-pre69 constprop bracket (era _w20_pre/_w20_post at _stmt):
- * conditional constructs forget what they may write, before and
- * after; plain stores record their constant through the ONE fold. */
+/* T11-pre85: the constprop bracket (era _w20_pre/_w20_post) now rides
+ * cg_stmt_seq only, matching the oracle's _stmt_seq site; cg_stmt is
+ * the bare _stmt dispatch (goto/label bookkeeping included). */
 void cg_stmt(BlccCodegen *g, BlccNode *n)
 {
-	int cond = n->kind == BLCC_AST_IF || n->kind == BLCC_AST_WHILE
-	    || n->kind == BLCC_AST_DO_WHILE || n->kind == BLCC_AST_FOR
-	    || n->kind == BLCC_AST_SWITCH;
 	if (n->kind == BLCC_AST_GOTO)
 		cg_constloc_on_goto(g, n);
 	if (n->kind == BLCC_AST_LABEL)
 		cg_constloc_on_label(g, n);
-	if (cond)
-		cg_constloc_forget_written(g, n);
 	cg_stmt_body(g, n);
-	if (cond)
-		cg_constloc_forget_written(g, n);
-	else
-		cg_constloc_record(g, n);
 }

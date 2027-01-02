@@ -67,6 +67,8 @@ int cg_asm_const_fold(BlccCodegen *g, BlccNode *n, long *k);
 void cg_constloc_init(BlccCodegen *g, BlccNode *fd);
 int cg_constloc_lookup(BlccCodegen *g, const char *name, long *k);
 void cg_constloc_forget_written(BlccCodegen *g, BlccNode *n);
+void cg_constloc_before(BlccCodegen *g, BlccNode *n);
+void cg_constloc_after(BlccCodegen *g, BlccNode *n);
 void cg_constloc_record(BlccCodegen *g, BlccNode *n);
 void cg_constloc_on_goto(BlccCodegen *g, BlccNode *n);
 void cg_constloc_on_label(BlccCodegen *g, BlccNode *n);
