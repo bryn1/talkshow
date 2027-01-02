@@ -1,11 +1,11 @@
 /*
  * c/src/codegen_constloc.c — the last-write constprop map (era
- * _const_loc, M4 W20 DCE-1 ROOT-3; C port, T11-pre69). Conservative
- * subset of the oracle law: a body carrying ANY re-entry surface
- * (goto / computed goto / label / label decl / label addr / asm stmt)
- * refuses tracking wholesale, as the oracle's first law did; forward-
- * goto joins and asm-name granularity are NOT ported (refusing is
- * sound, only less folding). Recorded values are re-interned through
+ * _const_loc, M4 W20 DCE-1 ROOT-3; C port, T11-pre69). The body scan
+ * follows the oracle's _w20_body_facts: plain goto/label pairs keep the
+ * map alive (their edge law lives in codegen_constloc_goto.c), a plain
+ * asm statement blacklists only the locals it names, and the remaining
+ * re-entry shapes (computed goto, label address, label decl, asm goto)
+ * refuse tracking wholesale. Recorded values are re-interned through
  * the local's declared width/signedness (blcc_wrapw, the ONE wrap
  * law); any Cast in the recorded subtree refuses (the oracle's
  * W20b narrowing law). Every statement in a sequence forgets the names
@@ -65,44 +65,75 @@ static void collect_idents(BlccCodegen *g, BlccNode *n)
 	for (i = 0; i < n->n_kids; i++) collect_idents(g, n->kids[i]);
 }
 
-static void scan_never(BlccCodegen *g, BlccNode *n)
+static int ty_has_qual(BlccNode *ty, const char *q)
+{
+	while (ty != 0 && ty->kind == BLCC_AST_QUALIFIED) {
+		if (ty->text != 0 && !strcmp(ty->text, q)) return 1;
+		ty = ty->n_kids > 0 ? ty->kids[0] : 0;
+	}
+	return 0;
+}
+
+/* Scan the body for never-track names and re-entry surfaces (era
+ * _w20_body_facts). Plain Label/Goto pairs are NOT refused here: the
+ * survey (cg_constloc_survey) accepts them and prices their edges; the
+ * other re-entry shapes (computed goto, label address, label decl,
+ * asm goto) refuse tracking outright, and a plain asm statement
+ * blacklists only the locals it names. */
+static void scan_never(BlccCodegen *g, BlccNode *n, int *reentry)
 {
 	long i;
 	if (n == 0) return;
 	clo_scan_order++;
 	switch (n->kind) {
-	case BLCC_AST_GOTO: case BLCC_AST_COMPUTED_GOTO:
-	case BLCC_AST_LABEL: case BLCC_AST_LABEL_DECL:
-	case BLCC_AST_LABEL_ADDR: case BLCC_AST_ASM_STMT:
+	case BLCC_AST_COMPUTED_GOTO: case BLCC_AST_LABEL_DECL:
+	case BLCC_AST_LABEL_ADDR:
 		g->constloc_on = 0; break;
+	case BLCC_AST_GOTO: case BLCC_AST_LABEL:
+		*reentry = 1; break;
+	case BLCC_AST_ASM_STMT:
+		if (n->imm & 2) { g->constloc_on = 0; return; }
+		{
+			long nops = ((n->imm >> 8) & 0xff)
+			    + ((n->imm >> 16) & 0xff);
+			for (i = 0; i < nops && i < n->n_kids; i++)
+				collect_idents(g, n->kids[i]);
+		}
+		return; /* the asm NAMES its operands; no descent */
 	case BLCC_AST_UNARY:
+		if (n->text && !strcmp(n->text, "*") && n->n_kids > 0
+		    && n->kids[0]->kind == BLCC_AST_UNARY
+		    && n->kids[0]->text && !strcmp(n->kids[0]->text, "&")
+		    && n->kids[0]->n_kids > 0
+		    && n->kids[0]->kids[0]->kind == BLCC_AST_IDENT)
+			return; /* DOOR-14: *(&x) is the plain object x */
 		if (n->text && !strcmp(n->text, "&") && n->n_kids > 0
 		    && n->kids[0]->kind == BLCC_AST_IDENT)
 			nt_add(g, n->kids[0]->text);
 		break;
 	case BLCC_AST_VAR_DECL:
 		if (cg_attr_has(n, "asm_bind")) nt_add(g, n->text);
-		/* qualified type node: kids[0] is QUALIFIED with text */
-		if (n->n_kids > 0 && n->kids[0]->kind == BLCC_AST_QUALIFIED
-		    && n->kids[0]->text
-		    && (!strcmp(n->kids[0]->text, "volatile")
-		        || !strcmp(n->kids[0]->text, "restrict")))
+		if (n->n_kids > 0 && (ty_has_qual(n->kids[0], "volatile")
+		    || ty_has_qual(n->kids[0], "restrict")))
 			nt_add(g, n->text);
 		break;
 	default: break;
 	}
-	for (i = 0; i < n->n_kids; i++) scan_never(g, n->kids[i]);
+	for (i = 0; i < n->n_kids; i++) scan_never(g, n->kids[i], reentry);
 }
 
 void cg_constloc_init(BlccCodegen *g, BlccNode *fd)
 {
-	int i, j;
+	int i, j, reentry = 0;
 	g->constloc_on = 1;
 	g->n_clo = 0; g->n_nto = 0;
 	g->clo_nlbl = 0; g->clo_ngoto = 0;
 	clo_scan_order = 0;
 	if (fd != 0 && fd->n_kids > 0)
-		scan_never(g, fd->kids[fd->n_kids - 1]);
+		scan_never(g, fd->kids[fd->n_kids - 1], &reentry);
+	if (g->constloc_on && reentry
+	    && !cg_constloc_survey(g, fd->kids[fd->n_kids - 1]))
+		g->constloc_on = 0;
 	if (g->clo_nlbl > 0) {
 		g->clo_lbl_bwd = blcc_arena_alloc(&g->c->arena,
 		    sizeof(int) * (size_t)g->clo_nlbl);
@@ -130,82 +161,31 @@ void cg_constloc_init(BlccCodegen *g, BlccNode *fd)
 	}
 }
 
-static int clo_lbl_index(BlccCodegen *g, const char *name)
+/* The ONE write law (era _w20_written): the name a direct write node
+ * writes, or NULL. Both the per-statement pre-forget and the backward
+ * span collection ride this (codegen_constloc_goto.c). */
+const char *cg_constloc_write_name(BlccNode *n)
 {
-	int i;
-	for (i = 0; i < g->clo_nlbl; i++)
-		if (!strcmp(g->clo_lbl[i], name)) return i;
-	return -1;
-}
-
-void cg_constloc_on_goto(BlccCodegen *g, BlccNode *n)
-{
-	int li, i, j, start;
-	if (!g->constloc_on || n->text == 0) return;
-	li = clo_lbl_index(g, n->text);
-	if (li < 0) return;
-	/* forward only: goto order < label order */
-	for (j = 0; j < g->clo_ngoto; j++)
-		if (g->clo_goto[j] == n && g->clo_goto_ord[j] < g->clo_lbl_ord[li])
-			break;
-	if (j == g->clo_ngoto) return; /* backward: carries nothing */
-	start = g->clo_jent_n[li];
-	if (start + g->n_clo > g->clo_jent_cap[li]) {
-		int nc = g->clo_jent_cap[li] ? g->clo_jent_cap[li] * 2 : 32;
-		while (start + g->n_clo > nc) nc *= 2;
-		{
-			BlccCloEnt *nv =
-			    blcc_arena_alloc(&g->c->arena,
-				sizeof(BlccCloEnt) * (size_t)nc);
-			int k;
-			for (k = 0; k < start; k++) nv[k] = g->clo_jent[li][k];
-			g->clo_jent[li] = nv; g->clo_jent_cap[li] = nc;
-		}
+	if (n == 0) return 0;
+	switch (n->kind) {
+	case BLCC_AST_ASSIGN: case BLCC_AST_ASSIGN_OP:
+		if (n->n_kids > 0 && n->kids[0]->kind == BLCC_AST_IDENT)
+			return n->kids[0]->text;
+		break;
+	case BLCC_AST_INCDEC:
+		if (n->n_kids > 0 && n->kids[0]->kind == BLCC_AST_IDENT)
+			return n->kids[0]->text;
+		break;
+	case BLCC_AST_UNARY:
+		if (n->text && !strcmp(n->text, "&") && n->n_kids > 0
+		    && n->kids[0]->kind == BLCC_AST_IDENT)
+			return n->kids[0]->text;
+		break;
+	case BLCC_AST_VAR_DECL:
+		return n->text;
+	default: break;
 	}
-	for (i = 0; i < g->n_clo; i++) {
-		g->clo_jent[li][start + i].nm = g->clo_name[i];
-		g->clo_jent[li][start + i].v = g->clo_val[i];
-	}
-	g->clo_jent_n[li] = start + g->n_clo;
-	g->clo_jsnap[li]++;
-}
-
-void cg_constloc_on_label(BlccCodegen *g, BlccNode *n)
-{
-	int li, i, k, bad;
-	if (!g->constloc_on || n->text == 0) return;
-	li = clo_lbl_index(g, n->text);
-	if (li < 0) return;
-	if (g->clo_lbl_bwd[li]) { /* backward-edge head: forget all (bw law) */
-		g->n_clo = 0; return;
-	}
-	if (g->clo_jsnap[li] == 0) return;
-	/* keep a name only if every snapshot and the fall-through agree */
-	for (i = g->n_clo - 1; i >= 0; i--) {
-		const char *nm = g->clo_name[i]; long v = g->clo_val[i];
-		bad = 0;
-		/* snapshots are contiguous runs; without offsets we check
-		 * membership: require nm=v in at least one run per snap.
-		 * Simplest sound check: nm must appear with v in the
-		 * entry set of EACH snapshot — recompute via counts:
-		 * use total occurrences >= nsnaps with all values v. */
-		{
-			int cnt = 0, other = 0, m;
-			for (m = 0; m < g->clo_jent_n[li]; m++)
-				if (!strcmp(g->clo_jent[li][m].nm, nm)) {
-					cnt++;
-					if (g->clo_jent[li][m].v != v) other = 1;
-				}
-			if (other || cnt < g->clo_jsnap[li]) bad = 1;
-		}
-		if (bad) {
-			for (k = i; k + 1 < g->n_clo; k++) {
-				g->clo_name[k] = g->clo_name[k + 1];
-				g->clo_val[k] = g->clo_val[k + 1];
-			}
-			g->n_clo--;
-		}
-	}
+	return 0;
 }
 
 int cg_constloc_lookup(BlccCodegen *g, const char *name, long *k)
@@ -217,9 +197,13 @@ int cg_constloc_lookup(BlccCodegen *g, const char *name, long *k)
 	return 0;
 }
 
-static void cl_forget_name(BlccCodegen *g, const char *name)
+/* The ONE forget law: drop a name from the live map (a no-op when
+ * absent). Shared by the pre-forget, the backward-edge head forget and
+ * the shadow/vardecl forget. */
+void cg_constloc_forget_name(BlccCodegen *g, const char *name)
 {
 	int i, j;
+	if (name == 0) return;
 	for (i = 0; i < g->n_clo; i++)
 		if (!strcmp(g->clo_name[i], name)) {
 			for (j = i; j + 1 < g->n_clo; j++) {
@@ -234,25 +218,10 @@ static void cl_forget_name(BlccCodegen *g, const char *name)
 void cg_constloc_forget_written(BlccCodegen *g, BlccNode *n)
 {
 	long i;
+	const char *nm;
 	if (!g->constloc_on || n == 0) return;
-	switch (n->kind) {
-	case BLCC_AST_ASSIGN: case BLCC_AST_ASSIGN_OP:
-		if (n->n_kids > 0 && n->kids[0]->kind == BLCC_AST_IDENT)
-			cl_forget_name(g, n->kids[0]->text);
-		break;
-	case BLCC_AST_INCDEC:
-		if (n->n_kids > 0 && n->kids[0]->kind == BLCC_AST_IDENT)
-			cl_forget_name(g, n->kids[0]->text);
-		break;
-	case BLCC_AST_UNARY:
-		if (n->text && !strcmp(n->text, "&") && n->n_kids > 0
-		    && n->kids[0]->kind == BLCC_AST_IDENT)
-			cl_forget_name(g, n->kids[0]->text);
-		break;
-	case BLCC_AST_VAR_DECL:
-		cl_forget_name(g, n->text); break;
-	default: break;
-	}
+	nm = cg_constloc_write_name(n);
+	if (nm != 0) cg_constloc_forget_name(g, nm);
 	for (i = 0; i < n->n_kids; i++)
 		cg_constloc_forget_written(g, n->kids[i]);
 }

@@ -73,6 +73,12 @@ void cg_constloc_record(BlccCodegen *g, BlccNode *n);
 void cg_constloc_on_goto(BlccCodegen *g, BlccNode *n);
 void cg_constloc_on_label(BlccCodegen *g, BlccNode *n);
 void cg_constloc_seed(BlccCodegen *g, const char *name, long val, BlccNode *at);
+/* T11-pre86 re-entry law: the goto/label survey (codegen_constloc_goto.c)
+ * fills the label/goto tables and the backward-edge spans; the two shared
+ * helpers keep ONE write law and ONE forget law. */
+int cg_constloc_survey(BlccCodegen *g, BlccNode *body);
+const char *cg_constloc_write_name(BlccNode *n);
+void cg_constloc_forget_name(BlccCodegen *g, const char *name);
 int cg_fold_bare(BlccNode *n);
 int cg_fold_unsafe(BlccCodegen *g, BlccNode *drop);
 int cg_fold_ok(BlccCodegen *g, BlccNode *keep, BlccNode *drop);

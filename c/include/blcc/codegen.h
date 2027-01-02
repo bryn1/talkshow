@@ -173,6 +173,10 @@ typedef struct BlccCodegen {
 	int *clo_jsnap; /* per label: snapshot count */
 	BlccCloEnt **clo_jent;
 	int *clo_jent_n, *clo_jent_cap, **clo_jsnap_off;
+	/* T11-pre86 backward-edge spans (era _w20d_bw): per label, the
+	 * names its [label, goto] regions write; forgotten at the head. */
+	const char ***clo_bw;
+	int *clo_bw_n, *clo_bw_cap;
 	/* era fn_labels + _lbl_depth (the _collect_labels pre-pass map) */
 	const char **lm_name;
 	const char **lm_asm;
