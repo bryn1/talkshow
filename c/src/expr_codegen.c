@@ -552,9 +552,27 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 	}
 	switch (n->kind) {
 	case BLCC_AST_INT_LIT:
-	case BLCC_AST_CHAR_LIT:
-		cg_imm(g, (long)n->imm);
+		/* era _imm tests the era python-int VALUE (positive for a
+		 * source literal, arbitrary precision), not the wrapped
+		 * 64-bit image: a literal in [2^31, 2^64) whose low 32 bits
+		 * sign-extend (e.g. 0xffffffff80000000UL) is still movabs
+		 * in the oracle, while the wrapped long would pick mov. */
+		if (n->imm >= -2147483648 && n->imm < 2147483648) {
+			cg_e(g, cg_fmt(g->c, "movq $%ld, %%rax",
+			    (long)n->imm));
+		} else {
+			cg_e(g, cg_fmt(g->c, "movabsq $%ld, %%rax",
+			    (long)n->imm));
+		}
 		return;
+	case BLCC_AST_CHAR_LIT: {
+		/* era _ex_charlit: the signed-char value (0-255 -> -128..127)
+		 * — a high-bit escape emits sign-extended, not 0..255. */
+		long v = (long)n->imm;
+
+		cg_imm(g, v > 127 ? v - 256 : v);
+		return;
+	}
 	case BLCC_AST_IDENT: {
 		const BlccLoc *l = cg_loc_find(g, n->text);
 		int gi;
@@ -720,7 +738,11 @@ void cg_expr(BlccCodegen *g, BlccNode *n)
 			}
 		}
 		cg_expr(g, n->kids[1]);
-		if (ty->kind == BLCC_TY_BUILTIN) {
+		/* era _ex_cast: the cast-site wrap keys on the SPELLED type
+		 * node — a typeof(expr) cast converts in its parent context,
+		 * never at the cast site (golden asm oracle). */
+		if (n->kids[0]->kind != BLCC_AST_TYPE_OF
+		    && ty->kind == BLCC_TY_BUILTIN) {
 			cg_conv(g, ty, n);
 		}
 		return;

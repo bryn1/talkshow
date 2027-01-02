@@ -205,7 +205,8 @@ BlccNode *ep_parse_unary(BlccExpr *e)
 		BlccNode *typ, *nd;
 
 		blcc_ts_next(&e->s);                        /* '(' */
-		typ = h->parse_type(h->ud);
+		typ = h->parse_type_cast != 0 ? h->parse_type_cast(h->ud)
+		    : h->parse_type(h->ud);
 		if (typ == 0) {
 			return 0;
 		}

@@ -15,17 +15,38 @@
 
 extern int strcmp(const char *a, const char *b);
 
-/* Unwrap QUALIFIED; if PTR, unwrap its pointee too. Answers FUNC_TYPE. */
-static BlccNode *unwrap_func(BlccNode *ty)
+/* Resolve the lazy TYPE_OF / QUALIFIED spine of an AST type node to its
+ * concrete shape (era _untype). The cast face keeps expression typeof
+ * nodes (T11-pre83), so the callable doors must materialize them here. */
+static BlccNode *ast_untype(BlccCodegen *g, BlccNode *ty)
 {
-	while (ty != 0 && ty->kind == BLCC_AST_QUALIFIED) {
-		ty = ty->kids[0];
-	}
-	if (ty != 0 && ty->kind == BLCC_AST_PTR_TYPE) {
-		ty = ty->kids[0];
-		while (ty != 0 && ty->kind == BLCC_AST_QUALIFIED) {
+	int guard = 0;
+
+	while (ty != 0 && guard++ < 16) {
+		if (ty->kind == BLCC_AST_QUALIFIED) {
 			ty = ty->kids[0];
+			continue;
 		}
+		if (ty->kind == BLCC_AST_TYPE_OF) {
+			BlccNode *m = blcc_expr_type_light(g->fp, ty);
+
+			if (m == 0 || m == ty) {
+				return 0;
+			}
+			ty = m;
+			continue;
+		}
+		break;
+	}
+	return ty;
+}
+
+/* Unwrap QUALIFIED; if PTR, unwrap its pointee too. Answers FUNC_TYPE. */
+static BlccNode *unwrap_func(BlccCodegen *g, BlccNode *ty)
+{
+	ty = ast_untype(g, ty);
+	if (ty != 0 && ty->kind == BLCC_AST_PTR_TYPE) {
+		ty = ast_untype(g, ty->kids[0]);
 	}
 	return ty != 0 && ty->kind == BLCC_AST_FUNC_TYPE ? ty : 0;
 }
@@ -185,6 +206,20 @@ BlccNode *cg_expr_type_node(BlccCodegen *g, BlccNode *n)
 		return n->n_kids >= 2 ? cg_expr_type_node(g, n->kids[1]) : 0;
 	case BLCC_AST_COMMA:
 		return n->n_kids > 1 ? cg_expr_type_node(g, n->kids[1]) : 0;
+	case BLCC_AST_TYPE_OF:
+		/* T11-pre83: a cast type keeps its expression typeof node
+		 * (the golden oracle's lazy TypeOf); resolve it here for the
+		 * callable doors, mirroring the era _ty(TypeOf). */
+		if (n->n_kids > 0) {
+			BlccNode *t = cg_expr_type_node(g, n->kids[0]);
+
+			if (t != 0) {
+				return t;
+			}
+		}
+		return blcc_expr_type_light(g->fp, n);
+	case BLCC_AST_GENERIC:
+		return blcc_expr_type_light(g->fp, n);
 	default:
 		return 0;
 	}
@@ -194,6 +229,6 @@ BlccNode *cg_func_type_of(BlccCodegen *g, BlccNode *n)
 {
 	BlccNode *ty = cg_expr_type_node(g, n);
 
-	return ty != 0 ? unwrap_func(ty) : 0;
+	return ty != 0 ? unwrap_func(g, ty) : 0;
 }
 

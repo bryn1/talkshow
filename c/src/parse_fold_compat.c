@@ -48,6 +48,12 @@ static BlccNode *resolve_tyof(BlccParser *p, BlccNode *ty)
 {
 	(void)p;
 	while (ty != 0 && ty->kind == BLCC_AST_TYPE_OF) {
+		BlccNode *m = blcc_tyof_resolved(ty);
+
+		if (m != 0 && m != ty) {
+			ty = m;
+			continue;
+		}
 		ty = ty->kids[0];   /* era: typ slot, else materialize */
 	}
 	return ty;

@@ -94,11 +94,17 @@ static void bf_addr(BlccCodegen *g, BlccNode *n)
 	if (n->imm != 0) cg_expr(g, n->kids[0]);
 	else cg_ex_addr(g, n->kids[0]);
 }
-/* %rax = field value; base address (incl. unit_byte) is in %rax. */
-static void bf_read_at_base(BlccCodegen *g, BlccNode *n, const BfD *d)
+/* %rax = field value; base address (incl. unit_byte) is in %rax.
+ * base_slot (non-null) reloads the parked unit base first — era
+ * _bf_field_at_base `movq base_slot, %rax`, shared by assignop/incdec. */
+static void bf_read_at_base(BlccCodegen *g, BlccNode *n, const BfD *d,
+    const char *base_slot)
 {
 	const char *u = 0; int left, right;
 	bf_uns_name(d->unit, &u);
+	if (base_slot != 0) {
+		cg_e(g, cg_fmt(g->c, "movq %s, %%rax", base_slot));
+	}
 	if (d->unit_byte) cg_e(g, cg_fmt(g->c, "addq $%ld, %%rax", d->unit_byte));
 	cg_load(g, mkb(g, u, n), "(%rax)", n);
 	left = 64 - d->bit - d->width;
@@ -123,7 +129,7 @@ int cg_bf_read(BlccCodegen *g, BlccNode *n)
 	BfD d;
 	if (!cg_bf_find(g, n, &d)) return 0;
 	bf_addr(g, n);
-	bf_read_at_base(g, n, &d);
+	bf_read_at_base(g, n, &d, 0);
 	return 1;
 }
 /* value in %rax when value_ready; else evaluate kids[1] (plain assign).
@@ -204,23 +210,22 @@ void cg_bf_assignop(BlccCodegen *g, BlccNode *n)
 	bf_addr(g, n->kids[0]);
 	t1 = cg_t(g);
 	cg_e(g, cg_fmt(g->c, "movq %%rax, %s", t1));
-	bf_read_at_base(g, n, &d);
+	bf_read_at_base(g, n, &d, t1);
+	cg_e(g, cg_fmt(g->c, "movq %s, %%rcx", t0));   /* era E2: t0 -> rcx */
 	if (strcmp(op, "/=") == 0 || strcmp(op, "%=") == 0) {
-		cg_e(g, cg_fmt(g->c, "movq %s, %%rcx", t0));
 		if (blcc_ty_is_unsigned(nty)) { cg_e(g, "xorl %edx, %edx"); cg_e(g, "divq %rcx"); }
 		else { cg_e(g, "cqto"); cg_e(g, "idivq %rcx"); }
 		if (strcmp(op, "%=") == 0) cg_e(g, "movq %rdx, %rax");
 	} else if (strcmp(op, "<<=") == 0 || strcmp(op, ">>=") == 0) {
-		cg_e(g, cg_fmt(g->c, "movq %s, %%rcx", t0));
 		cg_e(g, cg_fmt(g->c, "%s %%cl, %%rax",
 		    strcmp(op, "<<=") == 0 ? "shlq"
 		    : (blcc_ty_is_unsigned(nty) ? "shrq" : "sarq")));
 	} else if (strcmp(op, "*=") == 0) {
-		cg_e(g, cg_fmt(g->c, "imulq %s, %%rax", t0));
+		cg_e(g, "imulq %rcx, %rax");
 	} else {
-		cg_e(g, cg_fmt(g->c, "%s %s, %%rax", op[0] == '+' ? "addq"
+		cg_e(g, cg_fmt(g->c, "%s %%rcx, %%rax", op[0] == '+' ? "addq"
 		    : op[0] == '-' ? "subq" : op[0] == '&' ? "andq"
-		    : op[0] == '|' ? "orq" : "xorq", t0));
+		    : op[0] == '|' ? "orq" : "xorq"));
 	}
 	bf_store(g, n->kids[0], n, &d, 1, t1);
 	cg_unt(g, 2);
@@ -232,7 +237,7 @@ void cg_bf_incdec(BlccCodegen *g, BlccNode *n)
 	bf_addr(g, n->kids[0]);
 	t1 = cg_t(g);
 	cg_e(g, cg_fmt(g->c, "movq %%rax, %s", t1));
-	bf_read_at_base(g, n, &d);
+	bf_read_at_base(g, n, &d, t1);
 	if (n->imm == 0) { /* postfix: yield the old value */
 		t2 = cg_t(g);
 		cg_e(g, cg_fmt(g->c, "movq %%rax, %s", t2));

@@ -1,4 +1,6 @@
 /*
+ * reason: the specifier face is one era seam (commutative spec words,
+ * pd_parse_base_type, static-assert); splitting it would be a law edit.
  * c/src/parser_decl_spec.c — the SPECIFIER face: qualifiers, starts_decl, the attr probes, the C11 static assertion, the constant-expression arm, pd_parse_base_type (the commutative spec-word entry) (MC 13792 phase 2 / card 13841 — the post-T5 hygiene sweep HY2: the §3 PARSER-SEMA row's scheduled concern split; the moves are byte-faithful, zero behavior change).
  * §3 law: files not named never exist — DESIGN-v2 §3 PARSER-SEMA row
  * names this TU and its concern; the row's internal shared surface rides
@@ -364,7 +366,8 @@ BlccNode *pd_parse_base_type(BlccParser *p, BlccAttrSink *sink,
 	if (!pd_base_type_core(p, quals, &nq, sink, &ty)) {
 		return 0;
 	}
-	if (ty != 0 && ty->kind == BLCC_AST_TYPE_OF && ty->n_kids > 0) {
+	if (!p->keep_typeof && ty != 0 && ty->kind == BLCC_AST_TYPE_OF
+	    && ty->n_kids > 0) {
 		/* T11-pre gap 1: typeof(expr) resolves HERE through the
 		 * light type mirror (era _untype's _ty(ty.expr) face;
 		 * the operand is typed, never evaluated). An untypeable

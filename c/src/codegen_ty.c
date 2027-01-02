@@ -195,6 +195,7 @@ void cg_reg_struct(BlccCodegen *g, BlccNode *sdn, int at_file)
 		return;
 	}
 	blcc_tm_def(&g->tm, sdn->text, is_union, sd->ms, sd->n);
+	blcc_tm_packed(&g->tm, sdn->text, (int)((sdn->imm >> 2) & 1));
 }
 
 /* era _struct_has_fp (types/type_map.py:1314): float/double ANYWHERE

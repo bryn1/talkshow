@@ -282,7 +282,9 @@ static BlccNode *fx_parse_type(void *ud)
 }
 
 static BlccExprHooks fx_hooks = {
-	0, fx_is_typename, fx_parse_type, fx_callable_known, fx_expr_type,
+	0, fx_is_typename, fx_parse_type,
+	0 /* parse_type_cast: T11-pre83 cast face */,
+	fx_callable_known, fx_expr_type,
 	0 /* parse_stmt_expr: T5d */, fx_fold_truthy,
 	0 /* fold_offset: T5e */, 0 /* parse_init: T5c */, 0, 0, 0
 };

@@ -32,6 +32,7 @@ typedef struct BlccTyDef {
 	    * EMPTY W-S shape; n < 0: the era `None` — fwd only */
 	int n;
 	int is_union;
+	int packed;                  /* T11-pre83: tag carries __attribute__((packed)) */
 	struct BlccTyDef *next;
 } BlccTyDef;
 
@@ -170,6 +171,7 @@ BlccTyMap *blcc_tm_init(BlccCtx *c);
 int blcc_tm_fwd(BlccTyMap *tm, const char *tag);
 int blcc_tm_def(BlccTyMap *tm, const char *tag, int is_union,
                 const BlccTyMember *ms, int n);
+void blcc_tm_packed(BlccTyMap *tm, const char *tag, int packed);
 
 /* size/align: the ported _size/_align laws; answers >= 0 or -1 with the
  * §8 line ALREADY emitted (the rc 2 tier rides c->rc via blcc_diag).

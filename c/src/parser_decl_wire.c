@@ -56,6 +56,20 @@ static BlccNode *hook_parse_type(void *ud)
 	return n;
 }
 
+static BlccNode *hook_parse_type_cast(void *ud)
+{
+	BlccParser *p = (BlccParser *)ud;
+	BlccNode *n;
+	int old = p->keep_typeof;
+
+	p->keep_typeof = 1;
+	pd_sync_pull(p);                    /* ride the expression cursor */
+	n = pd_parse_type_cast(p);
+	pd_sync_push(p);
+	p->keep_typeof = old;
+	return n;
+}
+
 /* the LIT door: the ExprParser compound-literal injection. */
 static BlccNode *norm_init_lit_hook(void *ud, BlccNode *ty, BlccNode *init,
                                     const Tok *at)
@@ -128,6 +142,7 @@ void blcc_parser_wire(BlccParser *p)
 	p->hooks.ud = p;
 	p->hooks.is_typename = hook_is_typename;
 	p->hooks.parse_type = hook_parse_type;
+	p->hooks.parse_type_cast = hook_parse_type_cast;
 	p->hooks.callable_known = hook_callable_known;
 	p->hooks.expr_type = hook_expr_type;
 	p->hooks.parse_stmt_expr = blcc_stmt_expr_host;

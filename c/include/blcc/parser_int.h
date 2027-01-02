@@ -92,6 +92,14 @@ int blcc_uac_name_light(const char *ln, const char *rn, const char **out);
 typedef __int128_t I128;
 typedef unsigned __int128 U128;
 
+/* T11-pre83: a cast keeps a BARE expression typeof(expr) as a lazy
+ * TYPE_OF node, but parse-time scopes are gone when the later fold
+ * re-types the cast. Capture the light-mirror resolution on the node
+ * (pointer << 1, bit 0 stays the __auto_type marker) so fold-time
+ * callers see the same type without materializing the node. */
+BlccNode *blcc_tyof_resolved(const BlccNode *n);
+void blcc_tyof_set_resolved(BlccNode *n, BlccNode *ty);
+
 /* ---- the era python-int value: (bits, sgn) canonical -------------------
  * sgn==1: the era value is the SIGN-EXTENDED pattern; sgn==0: the era
  * value is the raw unsigned pattern (non-negative). Every fold answer

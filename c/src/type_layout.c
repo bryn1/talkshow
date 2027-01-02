@@ -169,6 +169,7 @@ static long struct_align_walk(BlccTyMap *tm, const BlccTy *ty,
 	BlccCtx *c = tm->c;
 	const BlccTyDef *d = tm_find_def(tm, ty->tag);
 	long a = 1, i, u, ma;
+	int packed;
 
 	if (d == 0 || d->n < 0) {
 		/* M4 W-S: the DEFINED/INCOMPLETE law keys on the None arm —
@@ -178,6 +179,7 @@ static long struct_align_walk(BlccTyMap *tm, const BlccTy *ty,
 		          "structs are in the subset (\u00a74)", ty->tag);
 		return -1;
 	}
+	packed = d->packed;
 	for (i = 0; i < d->n; i++) {
 		const BlccTyMember *m = &d->ms[i];
 		const char *uname;
@@ -190,10 +192,12 @@ static long struct_align_walk(BlccTyMap *tm, const BlccTy *ty,
 			if (m->width == 0 || m->name == 0) {
 				continue; /* padding / anon: contributes nothing */
 			}
-			a = (u > a) ? u : a; /* _malign natural arm (r=0, unpacked) */
+			if (!packed) {
+				a = (u > a) ? u : a; /* natural arm (unpacked) */
+			}
 			continue;
 		}
-		ma = blcc_ty_align(tm, m->ty, at);
+		ma = packed ? 1 : blcc_ty_align(tm, m->ty, at);
 		if (ma < 0) {
 			return -1;
 		}
@@ -223,6 +227,7 @@ static int layout_walk(BlccTyMap *tm, const BlccTy *ty, const BlccTy *at,
 	BlccCtx *c = tm->c;
 	const BlccTyDef *d = tm_find_def(tm, ty->tag);
 	long bit = 0, align = 1, i, msz, mal, off;
+	int packed;
 
 	if (d == 0 || d->n < 0) {
 		blcc_diag(c, "sema", at->file, at->line, at->col, ty->tag,
@@ -230,6 +235,7 @@ static int layout_walk(BlccTyMap *tm, const BlccTy *ty, const BlccTy *at,
 		          "structs are in the subset (\u00a74)", ty->tag);
 		return -1;
 	}
+	packed = d->packed;
 	if (ty->is_union) {
 		long tot = 0;
 
@@ -266,7 +272,9 @@ static int layout_walk(BlccTyMap *tm, const BlccTy *ty, const BlccTy *at,
 					b.bit = sl.bit.bit;
 					b.width = sl.bit.width;
 					b.unit_name = sl.bit.unit_name;
-					align = (u > align) ? u : align;
+					if (!packed) {
+						align = (u > align) ? u : align;
+					}
 					if (bits_put(c, o, &b) != 0) {
 						return -1;
 					}
@@ -283,7 +291,7 @@ static int layout_walk(BlccTyMap *tm, const BlccTy *ty, const BlccTy *at,
 			if (msz < 0) {
 				return -1;
 			}
-			mal = blcc_ty_align(tm, m->ty, at);
+			mal = packed ? 1 : blcc_ty_align(tm, m->ty, at);
 			if (mal < 0) {
 				return -1;
 			}
@@ -333,6 +341,34 @@ static int layout_walk(BlccTyMap *tm, const BlccTy *ty, const BlccTy *at,
 				}
 				continue;
 			}
+			if (packed) {
+				/* W-F packed law: cursor runs bit-contiguous;
+				 * descriptor is (first byte, bit-in-byte, w). */
+				sl.is_bit = 1;
+				sl.off = bit / 8;
+				sl.bit.name = m->name;
+				sl.bit.unit_byte = bit / 8;
+				sl.bit.bit = (int)(bit % 8);
+				sl.bit.width = (int)w;
+				sl.bit.unit_name = uname;
+				if (m->name != 0) {
+					BlccTyBit b;
+
+					b.name = sl.bit.name;
+					b.unit_byte = sl.bit.unit_byte;
+					b.bit = sl.bit.bit;
+					b.width = sl.bit.width;
+					b.unit_name = sl.bit.unit_name;
+					if (bits_put(c, o, &b) != 0) {
+						return -1;
+					}
+				}
+				if (slots_push(c, o, &sl) != 0) {
+					return -1;
+				}
+				bit += w;
+				continue;
+			}
 			base = (bit / ub) * ub;
 			if (bit + w > base + ub) {
 				bit = base + ub; /* FIX-G1: the field RIDES the next
@@ -368,7 +404,7 @@ static int layout_walk(BlccTyMap *tm, const BlccTy *ty, const BlccTy *at,
 		if (m->ty->kind == BLCC_TY_ARRAY && m->ty->arrkind == BLCC_ARR_FAM) {
 			/* §1 row 13 (M46): the header ends HERE — the member
 			 * contributes 0 bytes but its element alignment joins. */
-			mal = blcc_ty_align(tm, m->ty, at);
+			mal = packed ? 1 : blcc_ty_align(tm, m->ty, at);
 			if (mal < 0) {
 				return -1;
 			}
@@ -396,7 +432,7 @@ static int layout_walk(BlccTyMap *tm, const BlccTy *ty, const BlccTy *at,
 		if (msz < 0) {
 			return -1;
 		}
-		mal = blcc_ty_align(tm, m->ty, at); /* _malign natural arm */
+		mal = packed ? 1 : blcc_ty_align(tm, m->ty, at);
 		if (mal < 0) {
 			return -1;
 		}

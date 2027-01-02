@@ -90,8 +90,13 @@ BlccNode *blcc_light_type_view(BlccParser *p, BlccNode *ty)
 		return 0;
 	}
 	if (ty->kind == BLCC_AST_TYPE_OF && ty->n_kids > 0) {
-		/* T11-pre gap 1: materialize through the light mirror. */
-		BlccNode *m = blcc_expr_type_light(p, ty->kids[0]);
+		/* T11-pre gap 1: materialize through the light mirror; a
+		 * cast-site TYPE_OF carries its parse-time resolution. */
+		BlccNode *m = blcc_tyof_resolved(ty);
+
+		if (m == 0) {
+			m = blcc_expr_type_light(p, ty->kids[0]);
+		}
 
 		if ((ty->imm & 1) != 0 && m != 0) {
 			/* T11-pre29: __auto_type value conversion. */

@@ -82,6 +82,7 @@ typedef struct BlccExprHooks {
 	void *ud;
 	int (*is_typename)(void *ud, const char *name);
 	BlccNode *(*parse_type)(void *ud);
+	BlccNode *(*parse_type_cast)(void *ud);   /* cast face: keeps expr typeof */
 	int (*callable_known)(void *ud, const char *name);
 	BlccNode *(*expr_type)(void *ud, const BlccNode *n);
 	BlccNode *(*parse_stmt_expr)(void *ud, const Tok *open);
@@ -240,6 +241,10 @@ typedef struct BlccParser {
 	 * the light mirror answers sizeof/alignof (the LP64 size type)
 	 * then, and only then; fold callers keep the §2.12 None. */
 	int light_sizeof;
+	/* T11-pre83: set only while a CAST's type is parsed — an expression
+	 * typeof(expr) keeps its TYPE_OF node (golden asm oracle: the
+	 * cast-site wrap keys on the spelled type, not the resolved one). */
+	int keep_typeof;
 	/* T11-pre37: blcc_expr_type_light memo (node pointer -> type).
 	 * lt_epoch bumps on every symbol/tag/scope change, so a cached
 	 * answer is never served across a scope-table mutation. */

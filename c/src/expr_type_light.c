@@ -42,6 +42,17 @@ BlccNode *blcc_generic_match_light(BlccParser *p, const BlccNode *gen,
 
 extern int strcmp(const char *a, const char *b);
 
+/* T11-pre83: cast-site TYPE_OF captured resolution (see parser_int.h). */
+BlccNode *blcc_tyof_resolved(const BlccNode *n)
+{
+	return (BlccNode *)(unsigned long)(((U128)n->imm) >> 1);
+}
+void blcc_tyof_set_resolved(BlccNode *n, BlccNode *ty)
+{
+	n->imm = (I128)((((U128)(unsigned long)ty) << 1)
+	    | (((U128)n->imm) & 1));
+}
+
 /* ======================================================================
  * THE LIGHT TYPE MIRROR — the C home of the era
  * blcc/parser/parser_core.py:1164-1683 face (M8 T5e; DESIGN-v2 §3
@@ -146,8 +157,12 @@ static BlccNode *blcc_expr_type_light_slow(BlccParser *p, const BlccNode *node)
 	}
 	if (node->kind == BLCC_AST_TYPE_OF && node->n_kids > 0) {
 		/* T11-pre gap 1: nested typeof(expr) — the operand's
-		 * type, typed never evaluated. */
-		ty = blcc_expr_type_light(p, node->kids[0]);
+		 * type, typed never evaluated. A cast-site TYPE_OF may
+		 * carry the parse-time resolution (T11-pre83). */
+		ty = blcc_tyof_resolved(node);
+		if (ty == 0) {
+			ty = blcc_expr_type_light(p, node->kids[0]);
+		}
 		if ((node->imm & 1) != 0 && ty != 0) {
 			/* __auto_type (T11-pre29): value conversion —
 			 * top quals drop, arrays decay to pointers. */

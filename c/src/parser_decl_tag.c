@@ -132,7 +132,17 @@ int parse_struct_type(BlccParser *p, BlccNode **out)
 				return 0;
 			}
 			sd->text = tag;
-			sd->imm = (is_union ? 2 : 0) | 1;   /* defined=1 */
+			{
+				int ip, packed = 0;
+
+				for (ip = 0; ip < tsink.n; ip++) {
+					if (strcmp(tsink.a[ip].nm, "packed") == 0) {
+						packed = 1;
+					}
+				}
+				sd->imm = (is_union ? 2 : 0) | 1
+				    | (packed ? 4 : 0);  /* defined=1, packed */
+			}
 			for (i2 = 0; i2 < m_n; i2++) {
 				blcc_ast_add(p->c, sd, members[i2]);
 			}

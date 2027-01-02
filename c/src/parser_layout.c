@@ -74,6 +74,7 @@ long blcc_calign(BlccParser *p, BlccNode *ty)
 		BlccNode **m = blcc_tag_members(p, ty->text, &n);
 		long a = 1;
 		int i;
+		int packed = blcc_tag_packed(p, ty->text);
 
 		if (m == 0 || n == -1) {
 			return -1;
@@ -96,9 +97,12 @@ long blcc_calign(BlccParser *p, BlccNode *ty)
 				if (u <= 0) {
 					return -1;
 				}
+				if (packed) {
+					continue;  /* W-F: packed bitfields add no align */
+				}
 				ma = u;
 			} else {
-				ma = blcc_calign(p, w->kids[0]);
+				ma = packed ? 1 : blcc_calign(p, w->kids[0]);
 			}
 			if (ma < 0) {
 				return -1;

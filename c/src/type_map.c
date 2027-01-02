@@ -80,6 +80,7 @@ int blcc_tm_fwd(BlccTyMap *tm, const char *tag)
 	d->ms = 0;
 	d->n = -1;
 	d->is_union = 0;
+	d->packed = 0;
 	d->next = tm->defs;
 	tm->defs = d;
 	return 0;
@@ -100,6 +101,7 @@ int blcc_tm_def(BlccTyMap *tm, const char *tag, int is_union,
 		d->next = tm->defs;
 		tm->defs = d;
 	}
+	d->packed = 0; /* set separately by blcc_tm_packed (tag attr) */
 	d->is_union = is_union; /* law-posture: the registry keys on the
 	    * TAG alone (the codegen self.structs shape); union-ness rides
 	    * the VIEW node — the entry merely remembers its last def. */
@@ -111,6 +113,17 @@ int blcc_tm_def(BlccTyMap *tm, const char *tag, int is_union,
 	d->ms = copy;
 	d->n = n; /* n == 0 with ms != 0 is the defined-EMPTY W-S shape */
 	return 0;
+}
+
+/* T11-pre83: the tag's packed attr is carried on the registry entry so
+ * the layout walk (which sees only the map) can apply the §1 row 9 law. */
+void blcc_tm_packed(BlccTyMap *tm, const char *tag, int packed)
+{
+	BlccTyDef *d = tm_find_def(tm, tag);
+
+	if (d != 0) {
+		d->packed = packed != 0;
+	}
 }
 
 /* ---- the §2.13 cycle guard (era _guard_layout/_release_layout) ---------- */

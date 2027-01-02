@@ -44,6 +44,43 @@ extern void *memset(void *d, int c, size_t n);
  * keeps its LOUD wall; quals are TAKEN + WRAPPED in this context). */
 static void *ops_dummy(void *x) { return x; }
 
+/* T11-pre83: a cast keeps a BARE expression typeof(expr) as TYPE_OF (the
+ * golden oracle's lazy node — the cast-site wrap keys on the spelled
+ * type); any typeof nested inside a pointer/array/qualified wrapper is
+ * materialized eagerly as before so every other consumer sees the
+ * concrete type. */
+static BlccNode *pd_materialize_tyof(BlccParser *p, BlccNode *ty)
+{
+	long i;
+
+	if (ty == 0) {
+		return 0;
+	}
+	if (ty->kind == BLCC_AST_TYPE_OF) {
+		BlccNode *resolved = ty->n_kids > 0
+		    ? blcc_expr_type_light(p, ty->kids[0]) : 0;
+
+		return resolved != 0 ? resolved : ty;
+	}
+	if (ty->kind == BLCC_AST_QUALIFIED || ty->kind == BLCC_AST_PTR_TYPE
+	    || ty->kind == BLCC_AST_ARRAY_TYPE
+	    || ty->kind == BLCC_AST_FUNC_TYPE) {
+		for (i = 0; i < ty->n_kids; i++) {
+			BlccNode *k = ty->kids[i];
+
+			if (k != 0 && k->kind == BLCC_AST_TYPE_OF) {
+				ty->kids[i] = pd_materialize_tyof(p, k);
+			} else if (k != 0 && (k->kind == BLCC_AST_QUALIFIED
+			    || k->kind == BLCC_AST_PTR_TYPE
+			    || k->kind == BLCC_AST_ARRAY_TYPE
+			    || k->kind == BLCC_AST_FUNC_TYPE)) {
+				pd_materialize_tyof(p, k);
+			}
+		}
+	}
+	return ty;
+}
+
 BlccNode *pd_parse_type_cast(BlccParser *p)
 {
 	BlccNode *ty = pd_parse_base_type(p, 0, 1);
@@ -52,6 +89,14 @@ BlccNode *pd_parse_type_cast(BlccParser *p)
 
 	if (ty == 0) {
 		return 0;
+	}
+	if (p->keep_typeof && ty->kind == BLCC_AST_TYPE_OF
+	    && ty->n_kids > 0) {
+		BlccNode *res = blcc_expr_type_light(p, ty->kids[0]);
+
+		if (res != 0) {
+			blcc_tyof_set_resolved(ty, res);
+		}
 	}
 	while (1) {
 		Tok *star, *lb;
@@ -144,8 +189,16 @@ BlccNode *pd_parse_type_cast(BlccParser *p)
 				if (!pd_declarator_walk(p, "cast", 0, &name, ops_dummy(&ops))) {
 					return 0;
 				}
+				if (p->keep_typeof && ty != 0
+				    && ty->kind != BLCC_AST_TYPE_OF) {
+					pd_materialize_tyof(p, ty);
+				}
 				return pd_fold_ops(p, ty, &ops, 0, "cast");
 			}
+		}
+		if (p->keep_typeof && ty != 0
+		    && ty->kind != BLCC_AST_TYPE_OF) {
+			pd_materialize_tyof(p, ty);
 		}
 		return ty;
 	}

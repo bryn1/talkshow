@@ -119,6 +119,14 @@ void cg_sig_add(BlccCodegen *g, BlccNode *fd)
 
 	for (i = 0; i < g->n_sig; i++) {
 		if (strcmp(g->sig_name[i], fd->text) == 0) {
+			/* era funcs table keeps the DEFINITION: a later
+			 * bodyless redeclaration (e.g. `static inline`
+			 * then an extern prototype) must not hide the
+			 * body from the inline pass / call law. */
+			if ((g->sig_fd[i]->imm & (1L << 4)) != 0
+			    && (fd->imm & (1L << 4)) == 0) {
+				return;
+			}
 			g->sig_fd[i] = fd; /* era: last write wins */
 			return;
 		}

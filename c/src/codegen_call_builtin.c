@@ -1,4 +1,6 @@
 /*
+ * reason: cg_call's builtin/intrinsic families are one era dispatch
+ * seam (expr_emitter.py 546-853); splitting it would be a law edit.
  * c/src/codegen_call_builtin.c — the builtin hint/intrinsic families
  * of cg_call (era _ex_call, expr_emitter.py 546-853, 712-732): the
  * §2.7 va intrinsics, the §1 row 19 bit-manipulation intrinsics,
@@ -347,7 +349,9 @@ static int builtin_mem(BlccCodegen *g, BlccNode *call, const char *name)
 			return 1;
 		}
 	}
-	if (is_set && cg_asm_const_fold(g, call->kids[2], &cf)) {
+	/* era _mem_fold: the memset fill byte folds ONLY when the size is
+	 * a constant too (a variable size keeps the runtime temp load). */
+	if (is_set && have_cn && cg_asm_const_fold(g, call->kids[2], &cf)) {
 		have_cf = 1;
 	}
 	if (is_cmp) {
