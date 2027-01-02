@@ -968,6 +968,12 @@ char *blcc_compile_tu(BlccCtx *c, const char *path, BlccNode *tu)
 
 					q += w;
 				}
+				/* Oracle joins with "," then appends ",0"; an
+				 * empty literal therefore emits ".byte ,0" —
+				 * gas reads the empty field as a second zero
+				 * byte, shifting every later .rodata offset. */
+				if (g->str_len[si] == 0)
+					*q++ = ',';
 				*q++ = '0';
 				*q = '\0';
 				cg_vec_add(c, &g->out, &g->n_out, &g->cap_out,
