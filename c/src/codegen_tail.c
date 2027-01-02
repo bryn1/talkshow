@@ -435,10 +435,14 @@ void cg_collect_labels(BlccCodegen *g)
 }
 
 /* era _se_run overlay: push/pop the active statement-expression
- * group so cg_label_ref resolves group-local definitions first. */
+ * group so cg_label_ref resolves group-local definitions first.
+ * era _se_run also saves/restores fn.locals: a group's locals die
+ * at its boundary (the same scope law as a Compound block), so a
+ * later lookup of a shadowed name must find the outer binding. */
 void cg_se_enter(BlccCodegen *g, BlccNode *n)
 {
 	if (g->n_se < 16) {
+		g->se_loc[g->n_se] = g->n_loc;
 		g->se_stack[g->n_se++] = n;
 	} else {
 		g->se_skip++;
@@ -451,6 +455,7 @@ void cg_se_leave(BlccCodegen *g)
 		g->se_skip--;
 	} else if (g->n_se > 0) {
 		g->n_se--;
+		g->n_loc = g->se_loc[g->n_se]; /* scope: names die, slots STAY */
 	}
 }
 
